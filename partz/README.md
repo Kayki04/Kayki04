@@ -40,7 +40,7 @@ Para entrar pelo WhatsApp no teste, use (11) 98888-1001 (cliente), (11) 97777-20
 
 | Para quem | O que tem |
 |---|---|
-| Todos | Entrar com o WhatsApp (código de 4 números, sem senha); dicas na primeira vez em cada tela; aviso de sem internet; avaliação com comentário |
+| Todos | **Ver peças sem cadastro** (o cadastro só é pedido ao pagar, mandar foto ou ver pedidos, e depois volta para onde a pessoa estava); entrar com o WhatsApp (código de 4 números, sem senha); dicas na primeira vez em cada tela; aviso de sem internet; avaliação com comentário |
 | Cliente | Busca por sintoma ("barulho ao frear") e cotação por foto, que as lojas respondem; cada peça aparece uma vez com "N lojas · a partir de"; selo "Serve no seu carro"; ordenar por mais perto, mais barato ou chega antes; garagem com vários carros; endereço com complemento e referência; retirar na loja; código de entrega; mapa do motoboy; falar com loja e motoboy; comprar de novo; pedir troca em até 7 dias; aviso a cada mudança no pedido |
 | Mecânico | Peças da própria oficina no orçamento; modelos de orçamento; editar e duplicar; saber se o cliente abriu o link; botão para lembrar o cliente |
 | Lojista | Alerta de pedido em tela cheia que toca até aceitar (cancelado sozinho em 3 min); aba Cotações; trocas e devoluções; estoque sim/não direto na lista; importar planilha; duplicar peça; horário de funcionamento; etiqueta do pacote |

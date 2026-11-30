@@ -341,7 +341,7 @@ const myStore = () => { const u = me(); return u && u.role === 'lojista' ? store
 const ui = {
   car: null, q: '', cat: '', lojaTab: 'pedidos', adminTab: 'aprovacoes', payMethod: 'pix', cart: loadCart(),
   address: JSON.parse(safe.get('partz:addr') || 'null') || { ...CONFIG.CENTER },
-  quote: null, alerted: new Set(), muted: true, installEvt: null, sort: 'perto', symptom: '', fulfil: 'entrega', seen: null, login: null, prefillPhone: '', alarmMuted: false, prodFilter: ''
+  quote: null, alerted: new Set(), muted: true, installEvt: null, sort: 'perto', symptom: '', fulfil: 'entrega', seen: null, login: null, prefillPhone: '', alarmMuted: false, prodFilter: '', guest: safe.get('partz:guest') === '1', afterLogin: '', needLogin: false
 };
 function loadCart() { try { return JSON.parse(safe.get('partz:cart') || '[]'); } catch (e) { return []; } }
 function saveCart() { safe.set('partz:cart', JSON.stringify(ui.cart)); }
@@ -541,15 +541,24 @@ function parseHash() {
   for (const r of SORTED_ROUTES) { if (h === r) return { r, arg: '' }; if (h.startsWith(r + '-')) return { r, arg: h.slice(r.length + 1) }; }
   return { r: '', arg: '' };
 }
+function goAfterLogin(u) {
+  const to = ui.afterLogin; ui.afterLogin = ''; ui.needLogin = false;
+  const ok = to && ['cliente', 'mecanico', 'admin'].includes(u.role) && !(ROLE_ONLY[parseRoute(to)] && !ROLE_ONLY[parseRoute(to)].includes(u.role));
+  go(ok ? to : homeFor(u));
+}
+function parseRoute(h) { for (const r of SORTED_ROUTES) if (h === r || h.startsWith(r + '-')) return r; return ''; }
 function homeFor(u) {
-  if (!u) return 'boas-vindas';
+  if (!u) return ui.guest ? 'inicio' : 'boas-vindas';
   return { cliente: 'inicio', mecanico: 'inicio', lojista: 'loja', motoboy: 'motoboy', admin: 'admin' }[u.role] || 'inicio';
 }
-const PUBLIC = new Set(['boas-vindas', 'entrar', 'demo', 'cadastro', 'pagar', 'descobrir', 'produto', 'inicio']);
+const PUBLIC = new Set(['boas-vindas', 'entrar', 'demo', 'cadastro', 'carrinho', 'pagar', 'descobrir', 'produto', 'inicio']);
 const ROLE_ONLY = { loja: ['lojista'], 'loja-produto': ['lojista'], oficina: ['mecanico'], 'orcamento-novo': ['mecanico'], orcamento: ['mecanico'], motoboy: ['motoboy'], corrida: ['motoboy'], admin: ['admin'], 'postar-video': ['lojista', 'mecanico'], garagem: ['cliente', 'mecanico', 'admin'], 'cotacao-nova': ['cliente', 'mecanico', 'admin'], cotacao: ['cliente', 'mecanico', 'admin'] };
 
 function navFor(u, r) {
-  if (!u) return '';
+  if (!u) {
+    const n = ui.cart.reduce((a, i) => a + i.qty, 0), act = { produto: 'inicio', pagamento: 'carrinho' }[r] || r;
+    return `<nav class="bottomnav" aria-label="Navegação">${[['inicio', 'home', 'Início'], ['descobrir', 'play', 'Descobrir'], ['carrinho', 'cart', n ? `Carrinho (${n})` : 'Carrinho'], ['entrar', 'user', 'Entrar']].map(([h, i, l]) => `<a href="#${h}" class="${act === h ? 'on' : ''}" ${act === h ? 'aria-current="page"' : ''}>${ico(i)}${l}</a>`).join('')}</nav>`;
+  }
   const items = {
     cliente: [['inicio', 'home', 'Início'], ['descobrir', 'play', 'Descobrir'], ['pedidos', 'receipt', 'Pedidos'], ['conta', 'user', 'Conta']],
     mecanico: [['inicio', 'home', 'Início'], ['descobrir', 'play', 'Descobrir'], ['oficina', 'wrench', 'Orçamentos'], ['pedidos', 'receipt', 'Pedidos'], ['conta', 'user', 'Conta']],
@@ -577,7 +586,10 @@ function render() {
   const u = me();
   let r = r0;
   if (!r) { r = homeFor(u); history.replaceState(null, '', '#' + r); }
-  if (!u && !PUBLIC.has(r)) r = 'boas-vindas';
+  if (!u && !PUBLIC.has(r)) {
+    if (ui.guest) { ui.afterLogin = location.hash.slice(1); ui.needLogin = true; r = 'entrar'; history.replaceState(null, '', '#entrar'); }
+    else r = 'boas-vindas';
+  }
   if (u && ROLE_ONLY[r] && !ROLE_ONLY[r].includes(u.role)) r = homeFor(u);
   currentRoute = r;
   const V = VIEWS[r] || VIEWS.inicio;
@@ -585,9 +597,9 @@ function render() {
   try { const res = V(arg, u); html = typeof res === 'string' ? res : res.html; opts = typeof res === 'string' ? {} : res; }
   catch (e) { console.error(e); html = `<div class="view"><div class="empty"><h3>Algo deu errado nesta tela</h3><p>${esc(e.message)}</p><a class="btn" href="#${homeFor(u)}">Voltar ao início</a></div></div>`; }
   const app = $('#app');
-  const showNav = u && !opts.noNav;
+  const showNav = (u || ui.guest) && !opts.noNav;
   app.className = 'app' + (showNav ? '' : ' nonav') + (opts.noTop && !showNav ? ' bare' : '');
-  app.innerHTML = (opts.noTop ? '' : topbar(u)) + html + (showNav ? navFor(u, r) : '') + (u ? tipHTML(r) : '');
+  app.innerHTML = (opts.noTop ? '' : topbar(u)) + html + (showNav ? navFor(u, r) : '') + (u || ui.guest ? tipHTML(r) : '');
   if (!opts.keepScroll) window.scrollTo(0, 0);
   opts.after && opts.after();
   if (r === 'cadastro' && ui.prefillPhone) { const w = $('#f-whatsapp'); if (w && !w.value) w.value = ui.prefillPhone; }
@@ -607,6 +619,8 @@ VIEWS['boas-vindas'] = () => ({
       <div class="speed" aria-hidden="true"></div>
       <p class="tagline">A peça certa,<br><em>em 30 minutos.</em></p>
       <p class="note">Autopeças das lojas perto de você, com entrega por motoboy. Para quem dirige, para quem conserta e para quem vende.</p>
+      <button class="btn block xl guestbtn" data-act="guest">Ver peças sem cadastro ${ico('chev')}</button>
+      <p class="note" style="margin-top:-6px">Busque, compare e monte o carrinho. O cadastro só é pedido na hora de pagar.</p>
     </div>
     <div class="stack">
       <p class="label" style="color:#AEB4BF">Como você vai usar o Partz?</p>
@@ -679,7 +693,7 @@ async function submitSignup(form) {
     DB.users.push(u); save(); setMe(u.id);
     ui.car = { plate, ...car };
     toast(`${ico('check')} Cadastro liberado. Bem-vindo ao Partz!`);
-    return go('inicio');
+    return goAfterLogin(u);
   }
   if (type === 'mecanico') {
     const doc = onlyDigits(d.doc), isCNPJ = doc.length === 14;
@@ -752,6 +766,7 @@ VIEWS.inicio = (_, u) => {
     <label class="searchbox">${ico('search')}<input id="q" type="search" placeholder="Pastilha, filtro, bateria, lâmpada…" value="${esc(ui.q)}" data-act-input="q" aria-label="Buscar peça"></label>
   </section>
   <div class="view stack">
+    ${!u ? `<div class="banner info">${ico('user')}<div class="grow small">Você está vendo sem cadastro. Para comprar, é só entrar com o WhatsApp.</div><a class="btn sm" href="#entrar">Entrar</a></div>` : ''}
     ${pendingMec ? `<div class="banner warn">${ico('info')}<div><b>Preço Parceiro em aprovação.</b> Até lá você vê o preço de cliente. <a class="link" href="#aguardando">Ver status</a></div></div>` : ''}
     ${ui.installEvt ? `<div class="banner info">${ico('plus')}<div class="grow"><b>Instale o Partz</b><br><span class="small">Abre como app, direto da tela inicial.</span></div><button class="btn sm" data-act="install">Instalar</button></div>` : ''}
     <div class="helpbox stack" style="gap:10px">
@@ -851,7 +866,7 @@ VIEWS.carrinho = (_, u) => {
       <div class="kv total"><span>Total</span><span class="num">${brl(c.total)}</span></div>
     </div>
     <div class="banner good">${ico('check')}<div class="small"><b>Peça não serviu?</b> Troca ou dinheiro de volta em até ${CONFIG.RETURN_DAYS} dias.</div></div>
-    ${u ? `<button class="btn primary block" data-act="checkout" ${open ? '' : 'disabled'}>Pagar ${brl(c.total)}</button>` : `<a class="btn primary block" href="#entrar">Entre ou cadastre-se para pagar</a>`}
+    ${u ? `<button class="btn primary block" data-act="checkout" ${open ? '' : 'disabled'}>Pagar ${brl(c.total)}</button>` : `<button class="btn primary block xl" data-act="need-login" data-to="pagamento">Entrar para pagar ${brl(c.total)}</button><p class="small muted" style="text-align:center">Sem senha: só um código no WhatsApp. Seu carrinho fica guardado.</p>`}
   </div>`;
 };
 function fakePixCode(total, ref) { return `00020126580014BR.GOV.BCB.PIX0136partz-demo-${ref}5204000053039865406${total.toFixed(2)}5802BR5905PARTZ6009SAO PAULO62070503***6304DEMO`; }
@@ -1368,7 +1383,6 @@ function payQuote(id) {
 /* ---------- Cotação por foto (cliente) ---------- */
 let reqPhoto = '';
 VIEWS['cotacao-nova'] = (_, u) => {
-  if (!u) return VIEWS['boas-vindas']();
   reqPhoto = '';
   const car = ui.car;
   return `<div class="view stack lg">
@@ -1582,6 +1596,7 @@ VIEWS.entrar = () => {
   return { noNav: true, html: `<div class="view stack lg">
     ${backBtn('boas-vindas')}
     <div class="pagehead"><h1>Entrar</h1><p class="muted">Sem senha: mandamos um código de 4 números no seu WhatsApp.</p></div>
+    ${ui.needLogin ? `<div class="banner info">${ico('info')}<div class="small"><b>${ui.afterLogin === 'pagamento' || ui.afterLogin === 'carrinho' ? 'Para pagar, entre ou crie sua conta.' : 'Para continuar, entre ou crie sua conta.'}</b> Leva 1 minuto e seu carrinho fica guardado.</div></div>` : ''}
     ${step === 1 ? `<form class="stack lg" data-form="login1" novalidate>
       ${field('phone', 'Seu WhatsApp', `inputmode="tel" data-mask="phone" placeholder="(11) 90000-0000" autocomplete="tel" value="${esc((ui.login || {}).phone || '')}"`)}
       <p class="err-msg" id="form-err" role="alert"></p>
@@ -1593,6 +1608,8 @@ VIEWS.entrar = () => {
       <p class="err-msg" id="form-err" role="alert"></p>
       <button class="btn primary block xl" type="submit">Entrar</button>
       <button type="button" class="link" data-act="login-back">Usar outro número</button></form>`}
+    <p class="small muted">Ainda não tem conta? <a class="link" href="#boas-vindas">Criar cadastro</a></p>
+    ${me() ? '' : `<button class="btn ghost block" data-act="guest">Continuar sem cadastro</button>`}
     <p class="small muted">Só testando? <a class="link" href="#demo">Entrar com um perfil de demonstração</a></p>
   </div>` };
 };
@@ -1929,8 +1946,10 @@ const ACTIONS = {
     save(); render();
   },
   'modal-close': (el, e) => { if (e.target.closest('[data-stop]') && !el.matches('button')) return; modal(''); },
-  login: el => { setMe(el.dataset.id); ui.alerted = new Set(); ui.seen = null; ui.login = null; ui.prefillPhone = ''; const u = me(); ui.car = u.plate && lookupPlate(u.plate) ? { plate: u.plate, ...lookupPlate(u.plate) } : null; go(homeFor(u)); setTimeout(checkAlerts, 50); },
-  logout: () => { setMe(null); go('boas-vindas'); },
+  login: el => { setMe(el.dataset.id); ui.alerted = new Set(); ui.seen = null; ui.login = null; ui.prefillPhone = ''; const u = me(); ui.car = u.plate && lookupPlate(u.plate) ? { plate: u.plate, ...lookupPlate(u.plate) } : ui.car; goAfterLogin(u); setTimeout(checkAlerts, 50); },
+  logout: () => { setMe(null); ui.guest = false; safe.del('partz:guest'); go('boas-vindas'); },
+  guest: () => { ui.guest = true; ui.needLogin = false; safe.set('partz:guest', '1'); modal(''); go('inicio'); },
+  'need-login': el => { ui.afterLogin = el.dataset.to || ''; ui.needLogin = true; go('entrar'); },
   cat: el => { ui.cat = el.dataset.cat; $$('.chip').forEach(c => c.classList.toggle('on', c === el)); refreshResults(); },
   'car-clear': () => { ui.car = null; render(); },
   'pick-car': () => {
