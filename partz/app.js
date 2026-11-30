@@ -2086,6 +2086,7 @@ const ACTIONS = {
   'owner-lock': () => { setOwnerOk(false); setAs(''); go('dono'); },
   backup: () => {
     const data = JSON.stringify(DB);
+    if (window.PARTZ_NO_SW) return fallbackCopy(data);  // na prévia do Claude não dá para baixar arquivo
     try {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
       a.download = `partz-copia-${new Date().toISOString().slice(0, 10)}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
