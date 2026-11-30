@@ -423,6 +423,7 @@ body.adm::before{background:#F1F5FB}
 .vhbtx{display:grid;gap:7px}
 .vhbtx b{font-size:20px;line-height:1.1}
 .vhbtx span{font-size:13px;line-height:1.35;opacity:.92;max-width:none}
+.vhrot{transition:opacity .26s ease;min-height:2.6em}
 .vhbtn{justify-self:start;margin-top:4px;background:#fff;color:var(--brand);border:0;border-radius:999px;padding:8px 16px;font-weight:800;font-size:13.5px;cursor:pointer}
 .vhart{position:absolute;right:-6px;bottom:-10px;width:120px;height:120px;color:rgba(255,255,255,.18)}
 .vmscroll{margin-top:10px}
@@ -2926,6 +2927,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       view.innerHTML=h;
       shopBind();
       bnMount();
+      vhMount();
       return;
     }
     h+='<div class="sec" id="shopRes"><h2>'+(q?'Resultados para “'+esc(q)+'”':state.cat==='Todos'?(state.f.fav&&nF===1?'Seus favoritos':'Todos os produtos'):esc(state.cat))+'</h2><span>'+list.length+' produto'+(list.length===1?'':'s')+'</span></div>';
@@ -5495,14 +5497,28 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       '<span class="vmhd">'+vetAvatar(p,'sm')+'<span class="vmn"><b>'+esc(vetDisplay(p))+'</b><span class="muted">'+esc(p.especialidade||p.tipo||'Parceiro')+'</span></span></span>'+
       media+(po.text?'<span class="vmtx">'+esc(po.text)+'</span>':'')+'</button>';
   }
+  var VHROT=[],_vhT=null;
   function vetHomeBlock(){
     var all=approvedVets();if(!all.length)return '';
     var posts=feedPosts({}).slice(0,8),n24=all.filter(function(p){return p.h24}).length;
-    var sub=n24?('Veterinários e clínicas parceiras — inclusive '+n24+' que atende'+(n24>1?'m':'')+' 24 horas. Tire dúvidas, veja dicas e ache um profissional.'):'Veterinários e clínicas parceiras: tire dúvidas com o assistente, veja dicas e ache um profissional perto de você.';
-    var h='<section class="vhblock"><div class="vhbanner"><div class="vhbtx"><b>Meu parceiro vet</b><span>'+esc(sub)+'</span><button class="vhbtn" data-act="mais_vets">Explorar parceiros ›</button></div>'+svg('shield','vhart')+'</div>';
+    var msgs=['Tire dúvidas sobre o seu pet com o nosso assistente.','Veja dicas e novidades das clínicas parceiras.','Ache um veterinário por bairro, perto de você.','Fale no WhatsApp com um veterinário parceiro.'];
+    if(n24)msgs.unshift('Precisa de atendimento 24 horas? Ache um parceiro agora.');
+    VHROT=msgs;
+    var h='<section class="vhblock"><div class="vhbanner"><div class="vhbtx"><b>Meu parceiro vet</b><span class="vhrot" id="vhRot">'+esc(msgs[0])+'</span><button class="vhbtn" data-act="mais_vets">Explorar parceiros ›</button></div>'+svg('shield','vhart')+'</div>';
     if(posts.length)h+='<div class="hscroll vmscroll">'+posts.map(vetPostMini).join('')+'</div>';
     else h+='<div class="vdstories" style="margin-top:10px">'+all.slice(0,12).map(function(p){return '<button class="vdstory" data-act="homeVetProf" data-id="'+esc(vetUid(p))+'">'+vetAvatar(p)+'<span>'+esc((p.name||p.clinica||'Vet').split(' ')[0])+'</span></button>'}).join('')+'</div>';
     return h+'</section>';
+  }
+  function vhMount(){
+    if(_vhT){clearInterval(_vhT);_vhT=null}
+    var el=document.getElementById('vhRot');
+    if(!el||VHROT.length<2||reduced())return;
+    var i=0;
+    _vhT=setInterval(function(){
+      var e=document.getElementById('vhRot');if(!e){clearInterval(_vhT);_vhT=null;return}
+      i=(i+1)%VHROT.length;e.style.opacity='0';
+      setTimeout(function(){var e2=document.getElementById('vhRot');if(e2){e2.textContent=VHROT[i];e2.style.opacity='1'}},260);
+    },4200);
   }
   function renderVetDir(){
     if(D.nodb){view.innerHTML=noDbBox();return}
