@@ -207,6 +207,8 @@ const I = {
   pix: '<path d="M12 2l4 4-4 4-4-4zM12 14l4 4-4 4-4-4zM2 12l4-4 4 4-4 4zM14 12l4-4 4 4-4 4z"/>',
   card: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>'
 };
+/* Logo Partz (gerado por partz/brand/make_brand.py) */
+const LOGO = '<svg class="logo" viewBox="-22 0 420 100" aria-hidden="true" focusable="false"><g transform="skewX(-12)"><g fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linejoin="miter"><path d="M11 100V11H55V52H11"/><path d="M93 100V11H137V100M93 60H137"/><path d="M175 100V11H219V52H175"/><path d="M245 11H315M280 11V100"/></g><polygon fill="#FFFFFF" points="196,63 220,63 232,100 208,100"/><polygon fill="#FFC20E" transform="translate(328 0)" points="0,0 70,0 70,22 40,50 66,50 36,78 70,78 70,100 0,100 0,78 30,50 4,50 34,22 0,22"/></g></svg>';
 const ico = (n, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 
 /* ============================ DADOS DE DEMONSTRAÇÃO ============================ */
@@ -574,7 +576,7 @@ function topbar(u) {
   const cartN = ui.cart.reduce((a, i) => a + i.qty, 0);
   const shop = !u || ['cliente', 'mecanico', 'admin'].includes(u.role);
   return `<header class="topbar">
-    <a class="wordmark" href="#${homeFor(u)}" aria-label="Partz, início">PART<span class="z">Z</span>${I.bolt}</a>
+    <a class="wordmark" href="#${homeFor(u)}" aria-label="Partz, início">${LOGO}</a>
     ${shop ? `<button class="addr" data-act="addr"><span class="label">Entregar em</span><span class="val">${esc(ui.address.label)} ▾</span></button>
     <a class="iconbtn" href="#carrinho" aria-label="Carrinho, ${cartN} itens">${ico('cart')}${cartN ? `<span class="badge">${cartN}</span>` : ''}</a>` : `<div class="grow"></div><span class="small" style="color:#AEB4BF">${esc(u.role === 'lojista' ? (myStore() || {}).name || '' : u.name)}</span>`}
   </header>`;
@@ -615,7 +617,7 @@ VIEWS['boas-vindas'] = () => ({
   noTop: true, noNav: true,
   html: `<section class="welcome">
     <div class="stack" style="gap:14px">
-      <div class="mark" aria-label="Partz">PART<span class="z">Z</span></div>
+      <h1 class="mark" aria-label="Partz">${LOGO}</h1>
       <div class="speed" aria-hidden="true"></div>
       <p class="tagline">A peça certa,<br><em>em 30 minutos.</em></p>
       <p class="note">Autopeças das lojas perto de você, com entrega por motoboy. Para quem dirige, para quem conserta e para quem vende.</p>
