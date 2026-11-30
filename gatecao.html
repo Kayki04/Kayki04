@@ -5425,7 +5425,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   async function askVetAI(q){
     var key=normTxt(q);
     if(AIQ.key===key&&(AIQ.answer||AIQ.loading||AIQ.error))return;
-    AIQ={key:key,q:q,loading:true,answer:'',error:''};vetResultsUpdate();
+    AIQ={key:key,q:q,loading:true,answer:'',error:'',detail:''};vetResultsUpdate();
     try{
       var ans='';
       if(window.GCFB&&GCFB.fnBase){
@@ -5436,7 +5436,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
           var er=(j&&j.error)||'';
           if(er==='auth')er='login';
           if(!er)er=(r.status===404?'nao_configurado':r.status===401?'login':'falha');
-          if(AIQ.key===key){AIQ=Object.assign({},AIQ,{loading:false,error:er});vetResultsUpdate()}return;
+          if(AIQ.key===key){AIQ=Object.assign({},AIQ,{loading:false,error:er,detail:(j&&j.detail)||('HTTP '+r.status)});vetResultsUpdate()}return;
         }
         ans=String(j.answer||'');
       }else{
@@ -5446,7 +5446,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
         ans=String((out&&out.text)||'');
       }
       if(AIQ.key===key){AIQ=Object.assign({},AIQ,{loading:false,answer:ans});vetResultsUpdate()}
-    }catch(e){if(AIQ.key===key){AIQ=Object.assign({},AIQ,{loading:false,error:'falha'});vetResultsUpdate()}}
+    }catch(e){if(AIQ.key===key){AIQ=Object.assign({},AIQ,{loading:false,error:'falha',detail:'sem conexão com o servidor (fetch/CORS)'});vetResultsUpdate()}}
   }
   function postMedia(po){
     var h='';var imgs=po.imgs||(po.img?[po.img]:[]);
@@ -5492,7 +5492,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     else if(cur&&AIQ.error==='indisponivel')h+='<p class="aians muted">O tira-dúvidas com IA responde no app publicado (gatecao.com.br). Aqui na prévia ele fica desativado.</p>';
     else if(cur&&AIQ.error==='nao_configurado')h+='<p class="aians muted">O assistente de dúvidas ainda não foi ativado. Em breve a loja libera.</p>';
     else if(cur&&AIQ.error==='login')h+='<p class="aians muted">Entre na sua conta para usar o assistente de dúvidas.</p>';
-    else if(cur&&AIQ.error)h+='<p class="aians muted">Não consegui responder agora. Tente de novo em instantes.</p><button class="btn line" data-act="vetAiAsk">Tentar de novo</button>';
+    else if(cur&&AIQ.error)h+='<p class="aians muted">Não consegui responder agora. Tente de novo em instantes.</p>'+(X.isAdmin&&AIQ.detail?'<p class="aifoot" style="color:#B91C1C">Diagnóstico (só você vê): '+esc(AIQ.detail)+'</p>':'')+'<button class="btn line" data-act="vetAiAsk">Tentar de novo</button>';
     else h+='<p class="aians muted">Nenhuma publicação dos parceiros sobre isso. Quer que o assistente responda?</p><button class="btn" data-act="vetAiAsk">Responder com IA</button>';
     return h+'</div>';
   }

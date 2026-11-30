@@ -257,7 +257,7 @@ exports.mpCardPay = onRequest({ secrets: [MP_TOKEN], cors: true, region: 'southa
 // Precisa do segredo ANTHROPIC_API_KEY. O modelo pode ser trocado no segredo/variável VET_AI_MODEL.
 const { defineString } = require('firebase-functions/params');
 const AI_KEY = defineSecret('ANTHROPIC_API_KEY');
-const AI_MODEL = defineString('VET_AI_MODEL', { default: 'claude-haiku-4-5' });
+const AI_MODEL = defineString('VET_AI_MODEL', { default: 'claude-3-5-haiku-latest' });
 const VET_AI_SYS = 'Você é o assistente de dúvidas de pets da Gatecão Pet Shop, uma loja e rede de veterinários parceiros no Brasil. Responda em português do Brasil, de forma curta, acolhedora e prática (no máximo ~130 palavras). Dê orientações gerais e seguras de primeiros cuidados, mas NUNCA dê diagnóstico fechado nem prescreva medicamento ou dose. Quando o caso puder ser sério (sangramento, dificuldade para respirar, convulsão, não come há mais de 1 dia, filhote ou idoso debilitado, suspeita de intoxicação, dor forte), oriente procurar um veterinário com urgência. Termine lembrando que o tutor pode falar com um dos veterinários parceiros aqui no app. Não invente nomes de clínicas nem preços.';
 
 exports.vetAsk = onRequest({ secrets: [AI_KEY], cors: true, region: 'southamerica-east1' }, async (req, res) => {
@@ -281,5 +281,5 @@ exports.vetAsk = onRequest({ secrets: [AI_KEY], cors: true, region: 'southameric
     const answer = (j.content && j.content[0] && j.content[0].text) ? String(j.content[0].text).trim() : '';
     if (!answer) { res.status(502).json({ ok: false, error: 'vazia' }); return; }
     res.json({ ok: true, answer: answer });
-  } catch (e) { res.status(500).json({ ok: false, error: 'erro' }); }
+  } catch (e) { res.status(500).json({ ok: false, error: 'erro', detail: (e && e.message) ? String(e.message).slice(0, 160) : 'exception' }); }
 });
