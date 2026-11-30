@@ -255,9 +255,10 @@ exports.mpCardPay = onRequest({ secrets: [MP_TOKEN], cors: true, region: 'southa
 
 // ===== Tira-dúvidas com IA (usado em "Meu parceiro vet" quando não há postagem sobre o assunto) =====
 // Precisa do segredo ANTHROPIC_API_KEY. O modelo pode ser trocado no segredo/variável VET_AI_MODEL.
-const { defineString } = require('firebase-functions/params');
 const AI_KEY = defineSecret('ANTHROPIC_API_KEY');
-const AI_MODEL = defineString('VET_AI_MODEL', { default: 'claude-3-5-haiku-latest' });
+// Modelo da IA: constante simples (evita o sistema de "params" que trava o deploy em CI).
+// Pode ser trocado por uma variável de ambiente VET_AI_MODEL, se um dia quiser.
+const AI_MODEL = process.env.VET_AI_MODEL || 'claude-3-5-haiku-latest';
 const VET_AI_SYS = 'Você é o assistente de dúvidas de pets da Gatecão Pet Shop, uma loja e rede de veterinários parceiros no Brasil. Responda em português do Brasil, de forma curta, acolhedora e prática (no máximo ~130 palavras). Dê orientações gerais e seguras de primeiros cuidados, mas NUNCA dê diagnóstico fechado nem prescreva medicamento ou dose. Quando o caso puder ser sério (sangramento, dificuldade para respirar, convulsão, não come há mais de 1 dia, filhote ou idoso debilitado, suspeita de intoxicação, dor forte), oriente procurar um veterinário com urgência. Termine lembrando que o tutor pode falar com um dos veterinários parceiros aqui no app. Não invente nomes de clínicas nem preços.';
 
 exports.vetAsk = onRequest({ secrets: [AI_KEY], cors: true, region: 'southamerica-east1' }, async (req, res) => {
@@ -274,7 +275,7 @@ exports.vetAsk = onRequest({ secrets: [AI_KEY], cors: true, region: 'southameric
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: AI_MODEL.value(), max_tokens: 500, system: VET_AI_SYS, messages: [{ role: 'user', content: 'Dúvida do tutor: ' + q }] })
+      body: JSON.stringify({ model: AI_MODEL, max_tokens: 500, system: VET_AI_SYS, messages: [{ role: 'user', content: 'Dúvida do tutor: ' + q }] })
     });
     let j = null; try { j = await r.json(); } catch (e) {}
     if (!r.ok || !j) { res.status(502).json({ ok: false, error: 'ia', detail: (j && j.error && j.error.message) || ('status ' + r.status) }); return; }
