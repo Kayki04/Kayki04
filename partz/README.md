@@ -36,6 +36,24 @@ Para entrar pelo WhatsApp no teste, use (11) 98888-1001 (cliente), (11) 97777-20
 | 7. Aba Descobrir estilo vídeo curto com COMPRAR AGORA; lojista e mecânico postam vídeos de até 60 s | `VIEWS.descobrir`, `VIEWS['postar-video']` |
 | 8. Taxas: 6% sobre a venda, entrega Partz paga pelo cliente, Patrocinado à parte; painel financeiro da loja e números do admin | `CONFIG`, `lojaConfig`, `VIEWS.admin` |
 
+### Painel do dono
+
+Na primeira tela, embaixo, toque em **Acesso do dono**. No primeiro acesso você cria um PIN de 6 números; depois ele é pedido sempre que o painel é aberto numa aba nova (5 erros travam por 1 minuto). O dono não aparece na lista de perfis de demonstração.
+
+| Aba | O que dá para fazer |
+|---|---|
+| Resumo | **Ver o app como** cliente, oficina, loja, motoboy ou visitante (uma barra amarela leva de volta ao painel); o que precisa de atenção; vendas do dia e receita |
+| Pedidos | Todos os pedidos e cotações, com filtro e busca; abrir qualquer pedido, mudar a situação, tirar o motoboy, cancelar com estorno, ver como cliente ou loja |
+| Pessoas | Todos os cadastros; editar dados, aprovar, bloquear (a pessoa não entra e a loja some da busca), ver como |
+| Aprovações | Aprovar ou recusar oficinas, lojas e motoboys, com atalho para o WhatsApp |
+| Lojas | Abrir/fechar, modo de entrega, dar dias de Patrocinado, registrar atraso, zerar TURBO, ver como loja |
+| Produtos | Mudar preço, estoque, prazo, Patrocinado ou esconder qualquer peça; tirar vídeos do ar |
+| Catálogo | Revisar marcas, modelos, categorias e placas adicionadas pelos usuários |
+| Configurações | Taxa da plataforma, preço do Patrocinado, taxa de entrega, raios, prazos, regra do TURBO, WhatsApp do Partz, ligar/desligar a demonstração; trocar o PIN; trancar o painel |
+| Dados | Baixar cópia de tudo, restaurar de um arquivo, recomeçar (mantém o dono e as configurações) |
+
+Nesta versão sem servidor, o PIN protege a tela do aparelho. Com servidor, o acesso do dono passa a ser conferido lá.
+
 ### Facilidade de uso (versão 3)
 
 | Para quem | O que tem |

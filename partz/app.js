@@ -6,6 +6,7 @@
 
 /* ============================ CONFIG E REGRAS ============================ */
 const CONFIG = {
+  SHOW_DEMO: true,                   // lista de perfis de demonstração (desligar no lançamento)
   PARTZ_WHATSAPP: '5511900000000',   // número do Partz que recebe os pedidos de aprovação
   FEE_RATE: 0.06,                    // taxa da plataforma sobre a venda
   SPONSOR_DAILY: 5,                  // R$ por dia de Patrocinado
@@ -326,22 +327,27 @@ const lookupPlate = p => (p && (PLATES[p] || (DB.plates || {})[p])) || null;
 /* ============================ ESTADO ============================ */
 const KEY = 'partz:db:v2';
 let DB = loadDB();
+Object.assign(CONFIG, DB.config);
 function loadDB() { let d = null; const raw = safe.get(KEY); if (raw) { try { d = JSON.parse(raw); } catch (e) {} } return migrate(d || seed()); }
-function migrate(d) { d.extra = d.extra || {}; d.extra.brands = d.extra.brands || []; d.extra.models = d.extra.models || {}; d.extra.cats = d.extra.cats || []; d.plates = d.plates || {}; d.requests = d.requests || []; d.reviews = d.reviews || []; d.templates = d.templates || [];
+function migrate(d) { d.extra = d.extra || {}; d.extra.brands = d.extra.brands || []; d.extra.models = d.extra.models || {}; d.extra.cats = d.extra.cats || []; d.plates = d.plates || {}; d.requests = d.requests || []; d.reviews = d.reviews || []; d.templates = d.templates || []; d.owner = d.owner || {}; d.config = d.config || {};
   d.orders.forEach(o => { if (!o.deliveryCode) o.deliveryCode = newCode(); }); return d; }
 let bc = null; try { bc = new BroadcastChannel('partz'); } catch (e) {}
 function save() { DB.rev = (DB.rev || 0) + 1; safe.set(KEY, JSON.stringify(DB)); try { bc && bc.postMessage({ t: 'db' }); } catch (e) {} checkAlerts(true); }
 
 let meId = (SS && safe.get('partz:me', SS)) || safe.get('partz:me');
-function setMe(id) { meId = id; if (id) { SS && safe.set('partz:me', id, SS); safe.set('partz:me', id); } else { SS && safe.del('partz:me', SS); safe.del('partz:me'); } }
-const me = () => DB.users.find(u => u.id === meId) || null;
+function setMe(id) { meId = id; setAs(''); if (id) { SS && safe.set('partz:me', id, SS); safe.set('partz:me', id); } else { SS && safe.del('partz:me', SS); safe.del('partz:me'); } }
+let asId = (SS && safe.get('partz:as', SS)) || '';
+function setAs(id) { asId = id || ''; if (SS) { if (asId) safe.set('partz:as', asId, SS); else safe.del('partz:as', SS); } }
+const realMe = () => DB.users.find(u => u.id === meId) || null;
+/* O dono pode "ver como" qualquer pessoa: o app inteiro passa a se comportar como ela. */
+const me = () => { const r = realMe(); if (r && r.role === 'admin' && asId) return asId === 'visitante' ? null : (DB.users.find(u => u.id === asId) || r); return r; };
 const storeById = id => DB.stores.find(s => s.id === id);
 const productById = id => DB.products.find(p => p.id === id);
 const userById = id => DB.users.find(u => u.id === id);
 const myStore = () => { const u = me(); return u && u.role === 'lojista' ? storeById(u.storeId) : null; };
 
 const ui = {
-  car: null, q: '', cat: '', lojaTab: 'pedidos', adminTab: 'aprovacoes', payMethod: 'pix', cart: loadCart(),
+  car: null, q: '', cat: '', lojaTab: 'pedidos', adminTab: 'resumo', payMethod: 'pix', cart: loadCart(),
   address: JSON.parse(safe.get('partz:addr') || 'null') || { ...CONFIG.CENTER },
   quote: null, alerted: new Set(), muted: true, installEvt: null, sort: 'perto', symptom: '', fulfil: 'entrega', seen: null, login: null, prefillPhone: '', alarmMuted: false, prodFilter: '', guest: safe.get('partz:guest') === '1', afterLogin: '', needLogin: false
 };
@@ -487,7 +493,7 @@ function offersFor({ car, q, cat, onlyStore, words } = {}) {
   const out = [];
   for (const p of DB.products) {
     const s = storeById(p.storeId);
-    if (!s || !s.approved || (onlyStore && s.id !== onlyStore)) continue;
+    if (!s || !s.approved || s.blocked || p.hidden || (onlyStore && s.id !== onlyStore)) continue;
     if (cat && p.cat !== cat) continue;
     const hay = normTxt(p.name + ' ' + p.cat + ' ' + s.name);
     if (qn && !hay.includes(qn)) continue;
@@ -536,7 +542,7 @@ function groupCard(g) {
 function offerCard(o) { return groupCard({ lead: o, list: [o], n: 1, sponsored: !!o.sponsored, inStock: !!o.inStock, min: o, fastest: o.tier, near: o.dist }); }
 
 /* ============================ ROTAS ============================ */
-const ROUTES = ['boas-vindas', 'entrar', 'cadastro', 'inicio', 'produto', 'carrinho', 'pagamento', 'pedidos', 'pedido', 'descobrir', 'postar-video', 'conta', 'loja-produto', 'loja', 'oficina', 'orcamento-novo', 'orcamento', 'pagar', 'motoboy', 'corrida', 'admin', 'aguardando', 'garagem', 'demo', 'cotacao-nova', 'cotacao'];
+const ROUTES = ['boas-vindas', 'entrar', 'cadastro', 'inicio', 'produto', 'carrinho', 'pagamento', 'pedidos', 'pedido', 'descobrir', 'postar-video', 'conta', 'loja-produto', 'loja', 'oficina', 'orcamento-novo', 'orcamento', 'pagar', 'motoboy', 'corrida', 'admin', 'aguardando', 'garagem', 'demo', 'cotacao-nova', 'cotacao', 'dono'];
 const SORTED_ROUTES = ROUTES.slice().sort((a, b) => b.length - a.length);
 function parseHash() {
   const h = decodeURIComponent(location.hash.slice(1));
@@ -553,7 +559,7 @@ function homeFor(u) {
   if (!u) return ui.guest ? 'inicio' : 'boas-vindas';
   return { cliente: 'inicio', mecanico: 'inicio', lojista: 'loja', motoboy: 'motoboy', admin: 'admin' }[u.role] || 'inicio';
 }
-const PUBLIC = new Set(['boas-vindas', 'entrar', 'demo', 'cadastro', 'carrinho', 'pagar', 'descobrir', 'produto', 'inicio']);
+const PUBLIC = new Set(['boas-vindas', 'entrar', 'demo', 'dono', 'cadastro', 'carrinho', 'pagar', 'descobrir', 'produto', 'inicio']);
 const ROLE_ONLY = { loja: ['lojista'], 'loja-produto': ['lojista'], oficina: ['mecanico'], 'orcamento-novo': ['mecanico'], orcamento: ['mecanico'], motoboy: ['motoboy'], corrida: ['motoboy'], admin: ['admin'], 'postar-video': ['lojista', 'mecanico'], garagem: ['cliente', 'mecanico', 'admin'], 'cotacao-nova': ['cliente', 'mecanico', 'admin'], cotacao: ['cliente', 'mecanico', 'admin'] };
 
 function navFor(u, r) {
@@ -566,7 +572,7 @@ function navFor(u, r) {
     mecanico: [['inicio', 'home', 'Início'], ['descobrir', 'play', 'Descobrir'], ['oficina', 'wrench', 'Orçamentos'], ['pedidos', 'receipt', 'Pedidos'], ['conta', 'user', 'Conta']],
     lojista: [['loja', 'store', 'Minha loja'], ['descobrir', 'play', 'Descobrir'], ['conta', 'user', 'Conta']],
     motoboy: [['motoboy', 'bike', 'Entregas'], ['conta', 'user', 'Conta']],
-    admin: [['admin', 'shield', 'Admin'], ['inicio', 'home', 'Busca'], ['descobrir', 'play', 'Descobrir'], ['conta', 'user', 'Conta']]
+    admin: [['admin', 'shield', 'Painel'], ['inicio', 'home', 'Busca'], ['descobrir', 'play', 'Descobrir'], ['conta', 'user', 'Conta']]
   }[u.role];
   const active = { produto: 'inicio', carrinho: 'inicio', pagamento: 'inicio', pedido: 'pedidos', 'loja-produto': 'loja', 'orcamento-novo': 'oficina', orcamento: 'oficina', corrida: 'motoboy', 'postar-video': 'descobrir', garagem: 'inicio', 'cotacao-nova': 'inicio', cotacao: 'pedidos' }[r] || r;
   const newOrders = u.role === 'lojista' && (DB.orders.some(o => o.storeId === u.storeId && (o.status === 'novo' || (o.ret && o.ret.status === 'solicitada'))) || openRequestsFor(storeById(u.storeId)).some(r => !r.replies.some(x => x.storeId === u.storeId)));
@@ -583,10 +589,18 @@ function topbar(u) {
 }
 
 let currentRoute = '';
+function asBar() {
+  const u = me();
+  return `<div class="asbar" role="status">${ico('user')}<span class="grow small">Vendo como <b>${u ? esc(displayName(u)) : 'visitante'}</b>${u ? ' · ' + ROLE_NAME[u.role] : ''}</span><button class="btn sm dark" data-act="as-exit">Voltar ao painel</button></div>`;
+}
 function render() {
   const { r: r0, arg } = parseHash();
+  const rm = realMe();
+  if (rm && rm.blocked) { setMe(null); toast('Esta conta está bloqueada. Fale com o Partz.'); }
   const u = me();
   let r = r0;
+  if (rm && rm.role === 'admin' && !ownerOk() && r0 !== 'dono') { r0 && (ui.afterLogin = location.hash.slice(1)); history.replaceState(null, '', '#dono'); return render(); }
+  if (r === 'demo' && !CONFIG.SHOW_DEMO) { r = 'entrar'; history.replaceState(null, '', '#entrar'); }
   if (!r) { r = homeFor(u); history.replaceState(null, '', '#' + r); }
   if (!u && !PUBLIC.has(r)) {
     if (ui.guest) { ui.afterLogin = location.hash.slice(1); ui.needLogin = true; r = 'entrar'; history.replaceState(null, '', '#entrar'); }
@@ -601,7 +615,7 @@ function render() {
   const app = $('#app');
   const showNav = (u || ui.guest) && !opts.noNav;
   app.className = 'app' + (showNav ? '' : ' nonav') + (opts.noTop && !showNav ? ' bare' : '');
-  app.innerHTML = (opts.noTop ? '' : topbar(u)) + html + (showNav ? navFor(u, r) : '') + (u || ui.guest ? tipHTML(r) : '');
+  app.innerHTML = (opts.noTop ? '' : topbar(u)) + html + (showNav ? navFor(u, r) : '') + (asId ? asBar() : (u || ui.guest ? tipHTML(r) : ''));
   if (!opts.keepScroll) window.scrollTo(0, 0);
   opts.after && opts.after();
   if (r === 'cadastro' && ui.prefillPhone) { const w = $('#f-whatsapp'); if (w && !w.value) w.value = ui.prefillPhone; }
@@ -633,7 +647,8 @@ VIEWS['boas-vindas'] = () => ({
     <div class="stack" style="gap:8px">
       <p class="note">Faz entregas de moto? <a class="link" href="#cadastro-motoboy">Seja motoboy parceiro</a></p>
       <a class="btn primary block xl" href="#entrar">Já tenho conta · Entrar</a>
-      <p class="note">Quer só testar? <a class="link" href="#demo">Entrar com um perfil de demonstração</a></p>
+      ${CONFIG.SHOW_DEMO ? '<p class="note">Quer só testar? <a class="link" href="#demo">Entrar com um perfil de demonstração</a></p>' : ''}
+      <p class="note" style="text-align:center;margin-top:8px"><a class="link" style="color:#AEB4BF" href="#dono">${ico('shield')} Acesso do dono</a></p>
     </div>
   </section>`
 });
@@ -931,6 +946,7 @@ function confirmPayment() {
 /* ---------- Pedidos (cliente / mecânico) ---------- */
 function statusText(o) {
   if (o.status === 'recusado' && o.reason === 'sem_resposta') return 'Cancelado: loja não respondeu';
+  if (o.status === 'recusado' && o.reason === 'cancelado_partz') return 'Cancelado pelo Partz';
   if (o.status === 'entregue' && o.deliveryMode === 'retirada') return 'Retirado';
   return STATUS[o.status];
 }
@@ -1492,29 +1508,192 @@ VIEWS.corrida = (id, u) => {
 };
 
 /* ---------- Admin ---------- */
+/* ---------- Painel do dono ---------- */
+const ROLE_NAME = { cliente: 'Cliente', mecanico: 'Oficina', lojista: 'Loja', motoboy: 'Motoboy', admin: 'Dono' };
+const displayName = u => u.role === 'lojista' ? ((storeById(u.storeId) || {}).name || u.name) : u.role === 'mecanico' ? (u.workshop || u.name) : u.name;
+const phoneOf = u => u.role === 'lojista' ? ((storeById(u.storeId) || {}).whatsapp || '') : (u.whatsapp || '');
+const CONFIG_FIELDS = [
+  ['FEE_RATE', 'Taxa da plataforma sobre a venda', '%', v => round2(v * 100), v => v / 100],
+  ['SPONSOR_DAILY', 'Patrocinado: preço por dia', 'R$'],
+  ['DELIVERY_BASE', 'Entrega Partz: valor fixo', 'R$'],
+  ['DELIVERY_PER_KM', 'Entrega Partz: por km', 'R$'],
+  ['COURIER_RADIUS_KM', 'Raio em que o motoboy vê entregas', 'km'],
+  ['REQUEST_RADIUS_KM', 'Raio das lojas que recebem cotação por foto', 'km'],
+  ['ACCEPT_MIN', 'Tempo para a loja aceitar antes de cancelar', 'min'],
+  ['TURBO_MAX_LATE', 'Atrasos até a loja perder o TURBO', 'vezes'],
+  ['SPONSOR_MIN_RATING', 'Avaliação mínima para o Patrocinado ficar no ar', '★'],
+  ['SPONSOR_LATE_WINDOW_DAYS', 'Atraso pausa o Patrocinado por', 'dias'],
+  ['RETURN_DAYS', 'Prazo do cliente para pedir troca', 'dias']
+];
+async function pinHash(pin) {
+  const txt = 'partz:' + pin;
+  try { const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)); return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+  catch (e) { let h = 5381; for (const c of txt) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return 'd' + h.toString(16); }
+}
+const ownerOk = () => !!(SS && safe.get('partz:owner-ok', SS));
+function setOwnerOk(v) { if (SS) v ? safe.set('partz:owner-ok', '1', SS) : safe.del('partz:owner-ok', SS); }
+const ownerUser = () => DB.users.find(u => u.id === (DB.owner.userId || 'u_admin')) || DB.users.find(u => u.role === 'admin');
+
+VIEWS.dono = () => {
+  const first = !DB.owner.pin;
+  const locked = (ui.ownerLock || 0) > now();
+  return { noNav: true, html: `<div class="view stack lg">
+    ${backBtn('boas-vindas')}
+    <div class="pagehead"><span class="pill accent" style="align-self:flex-start">${ico('shield')} Acesso do dono</span><h1>${first ? 'Crie seu acesso' : 'Painel do dono'}</h1>
+      <p class="muted">${first ? 'Primeiro acesso: escolha um PIN de 6 números. Ele é pedido sempre que o painel for aberto numa aba nova.' : 'Digite seu PIN de 6 números.'}</p></div>
+    ${first ? `<form class="stack lg" data-form="owner-setup" novalidate>
+      ${field('oname', 'Seu nome', 'autocomplete="name"')}
+      ${field('ophone', 'Seu WhatsApp', 'inputmode="tel" data-mask="phone" autocomplete="tel"')}
+      <label class="field"><span>PIN (6 números)</span><input class="input codeinput num" id="f-pin" name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></label>
+      <label class="field"><span>Repita o PIN</span><input class="input codeinput num" id="f-pin2" name="pin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></label>
+      <p class="err-msg" id="form-err" role="alert"></p>
+      <button class="btn primary block xl" type="submit">Criar acesso e entrar</button></form>`
+    : `<form class="stack lg" data-form="owner-login" novalidate>
+      <label class="field"><span>PIN</span><input class="input codeinput num" id="f-pin" name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" ${locked ? 'disabled' : ''}></label>
+      <p class="err-msg" id="form-err" role="alert">${locked ? 'Muitas tentativas. Espere 1 minuto.' : ''}</p>
+      <button class="btn primary block xl" type="submit" ${locked ? 'disabled' : ''}>Entrar no painel</button></form>`}
+    <p class="small muted">${ico('info')} Nesta versão de teste os dados ficam neste aparelho, então o PIN protege a tela deste aparelho. Quando o Partz tiver servidor, o acesso do dono passa a ser conferido lá.</p>
+  </div>` };
+};
+
+function adminOrderRow(o) {
+  const s = storeById(o.storeId) || {};
+  return `<button class="card row" style="width:100%;text-align:left;cursor:pointer;border:0;color:inherit" data-act="admin-order" data-id="${o.id}">
+    <div class="grow stack" style="gap:3px;min-width:0"><div class="row between"><b class="num">${o.code}</b>${statusPill(o)}</div>
+      <span class="small ellipsis">${esc(o.buyerName)} → ${esc(s.name || '')}</span>
+      <span class="small muted num">${dateShort(o.createdAt)} ${time(o.createdAt)} · ${brl(o.total)} · ${o.deliveryMode === 'retirada' ? 'Retirada' : o.deliveryMode === 'partz' ? 'Entrega Partz' : 'Entrega própria'}${o.ret ? ' · ' + RETURN_TXT[o.ret.status] : ''}</span></div>${ico('chev')}</button>`;
+}
+function adminOrderModal(id) {
+  const o = DB.orders.find(x => x.id === id); if (!o) return;
+  const s = storeById(o.storeId) || {}, c = o.courierId && userById(o.courierId), buyer = userById(o.buyerId), owner = DB.users.find(u => u.role === 'lojista' && u.storeId === o.storeId);
+  modal(`<div class="row between"><h3>Pedido ${o.code}</h3><button class="iconbtn" style="background:var(--surface-2);color:var(--ink)" data-act="modal-close" aria-label="Fechar">${ico('x')}</button></div>
+    <div class="row wrap" style="gap:6px">${statusPill(o)}${o.deliveryMode === 'retirada' ? '<span class="pill neutral">Retirada</span>' : tierBadge(o.tier)}<span class="pill neutral">Código ${o.deliveryCode}</span></div>
+    <div class="small"><b>Comprador:</b> ${esc(o.buyerName)} (${ROLE_NAME[o.buyerRole] || ''}) · ${esc(o.buyerPhone || '')}<br><b>Loja:</b> ${esc(s.name || '')}<br>${c ? `<b>Motoboy:</b> ${esc(c.name)}<br>` : ''}<b>Endereço:</b> ${esc(o.address.label)}${o.address.comp ? ', ' + esc(o.address.comp) : ''}</div>
+    <div class="card flat stack" style="gap:2px">${o.items.map(i => `<div class="kv small"><span>${i.qty}× ${esc(i.name)}</span><span class="num">${brl(i.unit * i.qty)}</span></div>`).join('')}
+      <div class="kv small"><span>Entrega</span><span class="num">${brl(o.deliveryFee)}</span></div><div class="kv small"><span>Taxa Partz</span><span class="num">${brl(o.fee)}</span></div><div class="kv total"><span>Total pago</span><span class="num">${brl(o.total)}</span></div></div>
+    <div class="small muted">${o.history.map(h => `${time(h.t)} · ${esc(STATUS[h.s] || h.s)}`).join('<br>')}</div>
+    <div class="field"><span>Mudar a situação</span><div class="grid-own" style="grid-template-columns:1fr auto"><select class="input" id="ao-status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select><button class="btn sm" data-act="ao-status" data-id="${o.id}">Aplicar</button></div></div>
+    ${o.courierId && o.status !== 'entregue' ? `<button class="btn ghost block" data-act="ao-uncourier" data-id="${o.id}">Tirar o motoboy e procurar outro</button>` : ''}
+    ${o.status !== 'recusado' ? `<button class="btn danger block" data-act="ao-cancel" data-id="${o.id}">Cancelar e devolver ${brl(o.total)} ao cliente</button>` : ''}
+    <div class="grid2">${buyer ? `<button class="btn ghost sm" data-act="as" data-id="${buyer.id}" data-to="pedido-${o.id}">Ver como cliente</button>` : ''}${owner ? `<button class="btn ghost sm" data-act="as" data-id="${owner.id}" data-to="loja">Ver como loja</button>` : ''}</div>`);
+}
+function adminUserModal(id) {
+  const u = userById(id); if (!u) return;
+  const s = u.role === 'lojista' ? storeById(u.storeId) : null;
+  const f = (k, label, v, attrs = '') => `<label class="field"><span>${label}</span><input class="input" id="au-${k}" value="${esc(v || '')}" ${attrs}></label>`;
+  modal(`<div class="row between"><h3>${esc(displayName(u))}</h3><button class="iconbtn" style="background:var(--surface-2);color:var(--ink)" data-act="modal-close" aria-label="Fechar">${ico('x')}</button></div>
+    <p class="small muted">${ROLE_NAME[u.role]} · desde ${dateShort(u.createdAt)}</p>
+    ${f('name', 'Nome', u.name)}
+    ${u.role === 'mecanico' ? f('workshop', 'Nome da oficina', u.workshop) + f('address', 'Endereço da oficina', u.address) : ''}
+    ${s ? f('store', 'Nome da loja', s.name) + f('address', 'Endereço da loja', s.address) : ''}
+    ${f('whatsapp', 'WhatsApp', s ? s.whatsapp : u.whatsapp, 'inputmode="tel" data-mask="phone"')}
+    ${u.role === 'motoboy' ? f('pix', 'Chave PIX', u.pix) : ''}
+    ${u.role !== 'admin' && u.role !== 'cliente' ? `<label class="check"><input type="checkbox" id="au-approved" ${u.approved ? 'checked' : ''}><span>Aprovado${u.role === 'mecanico' ? ' (vê o Preço Parceiro)' : ''}</span></label>` : ''}
+    ${u.role !== 'admin' ? `<label class="check"><input type="checkbox" id="au-blocked" ${u.blocked ? 'checked' : ''}><span>Bloqueado (não consegue entrar${s ? ' e a loja some da busca' : ''})</span></label>` : ''}
+    <button class="btn primary block" data-act="au-save" data-id="${u.id}">Salvar</button>
+    ${u.role !== 'admin' ? `<button class="btn ghost block" data-act="as" data-id="${u.id}">${ico('user')} Ver o app como ${esc(displayName(u))}</button>` : ''}
+    ${phoneOf(u) ? `<a class="btn ghost block" href="${waLink(phoneOf(u), 'Olá! Aqui é do Partz.')}" target="_blank" rel="noopener">${ico('chat')} WhatsApp</a>` : ''}`);
+}
+function adminStoreModal(id) {
+  const s = storeById(id); if (!s) return;
+  const sp = RULES.sponsorStatus(s), days = sp.active ? Math.ceil((s.sponsorUntil - now()) / DAY) : 0;
+  modal(`<div class="row between"><h3>${esc(s.name)}</h3><button class="iconbtn" style="background:var(--surface-2);color:var(--ink)" data-act="modal-close" aria-label="Fechar">${ico('x')}</button></div>
+    <div class="row wrap" style="gap:6px">${stars(s)}<span class="pill neutral">${s.ratingCount} avaliações</span>${s.turboLost ? '<span class="pill bad">TURBO perdido</span>' : `<span class="pill good">TURBO ${s.turboLate || 0}/${CONFIG.TURBO_MAX_LATE}</span>`}</div>
+    <label class="check"><input type="checkbox" id="as-open" ${s.open ? 'checked' : ''}><span>Loja aberta</span></label>
+    <div class="field"><span>Entrega</span><select class="input" id="as-mode"><option value="partz" ${s.deliveryMode === 'partz' ? 'selected' : ''}>Pelo Partz</option><option value="propria" ${s.deliveryMode === 'propria' ? 'selected' : ''}>Própria</option></select></div>
+    <button class="btn primary block" data-act="as-save" data-id="${s.id}">Salvar</button>
+    <div class="card flat stack" style="gap:8px"><p class="label">Patrocinado</p><p class="small">${sp.active ? `Ativo por mais ${days} dia(s)${sp.eligible ? '' : ' · pausado: ' + esc(sp.reason)}` : 'Desligado'}</p>
+      <div class="grid2"><button class="btn sm ghost" data-act="as-sponsor" data-id="${s.id}" data-d="7">+7 dias (cortesia)</button><button class="btn sm ghost" data-act="as-sponsor" data-id="${s.id}" data-d="0">Desligar</button></div></div>
+    <div class="grid2"><button class="btn sm ghost" data-act="sim-late" data-id="${s.id}">Registrar atraso</button><button class="btn sm ghost" data-act="turbo-restore" data-id="${s.id}">Zerar TURBO</button></div>`);
+}
+function adminProductModal(id) {
+  const p = productById(id); if (!p) return;
+  modal(`<div class="row between"><h3>Editar peça</h3><button class="iconbtn" style="background:var(--surface-2);color:var(--ink)" data-act="modal-close" aria-label="Fechar">${ico('x')}</button></div>
+    <p class="small muted">${esc((storeById(p.storeId) || {}).name || '')}</p>
+    <label class="field"><span>Nome</span><input class="input" id="ap-name" value="${esc(p.name)}"></label>
+    <div class="grid2"><label class="field"><span>Preço mecânico</span><input class="input num" id="ap-mec" inputmode="decimal" value="${String(p.priceMec).replace('.', ',')}"></label><label class="field"><span>Preço cliente</span><input class="input num" id="ap-cli" inputmode="decimal" value="${String(p.priceCli).replace('.', ',')}"></label></div>
+    <div class="field"><span>Tempo de entrega</span><select class="input" id="ap-tier">${TIER_ORDER.map(t => `<option value="${t}" ${p.tier === t ? 'selected' : ''}>${TIERS[t].label} · ${TIERS[t].eta}</option>`).join('')}</select></div>
+    <label class="check"><input type="checkbox" id="ap-stock" ${p.inStock ? 'checked' : ''}><span>Em estoque</span></label>
+    <label class="check"><input type="checkbox" id="ap-hidden" ${p.hidden ? 'checked' : ''}><span>Esconder da busca</span></label>
+    <label class="check"><input type="checkbox" id="ap-sponsored" ${p.sponsored ? 'checked' : ''}><span>Patrocinado</span></label>
+    <p class="err-msg" id="ap-err" role="alert"></p>
+    <button class="btn primary block" data-act="ap-save" data-id="${p.id}">Salvar</button>
+    <a class="btn ghost block" href="#produto-${p.id}">Ver na loja</a>`);
+}
+
 VIEWS.admin = () => {
   const tab = ui.adminTab;
-  const pend = DB.users.filter(u => !u.approved && ['mecanico', 'lojista', 'motoboy'].includes(u.role));
+  const pend = DB.users.filter(u => !u.approved && !u.blocked && ['mecanico', 'lojista', 'motoboy'].includes(u.role));
   const nExtra = DB.extra.brands.length + Object.values(DB.extra.models).reduce((a, m) => a + m.length, 0) + DB.extra.cats.length;
-  const tabs = [['aprovacoes', 'Aprovações', pend.length], ['lojas', 'Lojas'], ['catalogo', 'Catálogo', nExtra], ['numeros', 'Números']];
+  const active = DB.orders.filter(o => !['entregue', 'recusado'].includes(o.status));
+  const tabs = [['resumo', 'Resumo'], ['pedidos', 'Pedidos', active.filter(o => o.status === 'novo').length], ['pessoas', 'Pessoas'], ['aprovacoes', 'Aprovações', pend.length], ['lojas', 'Lojas'], ['produtos', 'Produtos'], ['catalogo', 'Catálogo', nExtra], ['config', 'Configurações'], ['dados', 'Dados']];
+  const q = normTxt(ui.adminQ || '');
+  const search = ph => `<label class="searchbox" style="border:1.5px solid var(--line)">${ico('search')}<input id="admin-q" type="search" value="${esc(ui.adminQ || '')}" placeholder="${ph}" data-act-input="adminq"></label>`;
   let body = '';
+  if (tab === 'resumo') {
+    const today = DB.orders.filter(o => sameDay(o.createdAt, now()) && o.status !== 'recusado');
+    const paid = DB.orders.filter(o => o.status !== 'recusado');
+    const waitingCourier = DB.orders.filter(o => o.status === 'aguardando_motoboy' && now() - ((o.history.find(h => h.s === 'aguardando_motoboy') || {}).t || now()) > 5 * 60000);
+    const rets = DB.orders.filter(o => o.ret && o.ret.status === 'solicitada');
+    const reqs = DB.requests.filter(r => r.status === 'aberta' && !r.replies.length);
+    const pick = role => DB.users.find(u => u.role === role && u.approved && !u.blocked);
+    const asCards = [['cliente', 'user', 'Cliente'], ['mecanico', 'wrench', 'Oficina'], ['lojista', 'store', 'Loja'], ['motoboy', 'bike', 'Motoboy']].map(([r, i, l]) => { const u = pick(r); return u ? `<button class="ascard" data-act="as" data-id="${u.id}">${ico(i)}<b>${l}</b><span class="tiny muted ellipsis">${esc(displayName(u))}</span></button>` : ''; }).join('') + `<button class="ascard" data-act="as" data-id="visitante">${ico('search')}<b>Visitante</b><span class="tiny muted">sem cadastro</span></button>`;
+    const attn = [[pend.length, 'cadastro(s) para aprovar', 'aprovacoes'], [active.filter(o => o.status === 'novo').length, 'pedido(s) esperando a loja aceitar', 'pedidos'], [waitingCourier.length, 'pedido(s) sem motoboy há mais de 5 min', 'pedidos'], [rets.length, 'pedido(s) de troca', 'pedidos'], [reqs.length, 'cotação(ões) por foto sem resposta', 'pedidos']].filter(x => x[0]);
+    body = `<div class="stack" style="gap:8px"><p class="label">Ver o app como</p><div class="asgrid">${asCards}</div><p class="small muted">Você entra no app exatamente como essa pessoa vê, pode mexer em tudo, e volta pelo botão amarelo.</p></div>
+      ${attn.length ? `<div class="card stack" style="gap:6px;border-left:5px solid var(--warn)"><p class="label">Precisa de atenção</p>${attn.map(([n, t, tb]) => `<button class="link" style="text-align:left" data-act="admin-tab" data-tab="${tb}"><b class="num">${n}</b> ${t}</button>`).join('')}</div>` : `<div class="banner good">${ico('check')}<div class="small">Nada precisando de atenção agora.</div></div>`}
+      <div class="stats">
+        <div class="card stat"><span class="small muted">Vendas hoje</span><b class="num">${brl(today.reduce((a, o) => a + o.subtotal, 0))}</b><span class="tiny muted">${today.length} pedido(s)</span></div>
+        <div class="card stat"><span class="small muted">Receita Partz (total)</span><b class="num" style="color:var(--good)">${brl(paid.reduce((a, o) => a + o.fee, 0) + DB.sponsorBuys.reduce((a, b) => a + b.value, 0))}</b><span class="tiny muted">taxa + patrocinado</span></div>
+        <div class="card stat"><span class="small muted">Em andamento</span><b class="num">${active.length}</b></div>
+        <div class="card stat"><span class="small muted">Pessoas cadastradas</span><b class="num">${DB.users.filter(u => u.role !== 'admin').length}</b><span class="tiny muted">${DB.stores.filter(s => s.approved).length} lojas</span></div></div>
+      <div class="stack" style="gap:8px"><p class="label">Pedidos em andamento</p>${active.length ? active.sort((a, b) => b.createdAt - a.createdAt).map(adminOrderRow).join('') : '<p class="small muted">Nenhum agora.</p>'}</div>`;
+  }
+  if (tab === 'pedidos') {
+    const F = { andamento: ['Em andamento', o => !['entregue', 'recusado'].includes(o.status)], novos: ['Novos', o => o.status === 'novo'], trocas: ['Trocas', o => !!o.ret], entregues: ['Entregues', o => o.status === 'entregue'], cancelados: ['Cancelados', o => o.status === 'recusado'], todos: ['Todos', () => true] };
+    const fk = ui.adminOF || 'andamento';
+    const list = DB.orders.filter(F[fk][1]).filter(o => !q || normTxt(o.code + ' ' + o.buyerName + ' ' + ((storeById(o.storeId) || {}).name || '')).includes(q)).sort((a, b) => b.createdAt - a.createdAt);
+    const reqs = DB.requests.filter(r => r.status === 'aberta');
+    body = `${search('Número do pedido, cliente ou loja')}
+      <div class="chips">${Object.entries(F).map(([k, [l]]) => `<button class="chip ${fk === k ? 'on' : ''}" data-act="admin-of" data-f="${k}">${l}</button>`).join('')}</div>
+      ${list.length ? list.slice(0, 60).map(adminOrderRow).join('') : '<div class="empty"><p>Nenhum pedido aqui.</p></div>'}
+      ${reqs.length ? `<p class="label" style="margin-top:8px">Cotações por foto abertas</p>${reqs.map(r => `<div class="card flat small"><b>${esc(r.buyerName)}</b> · ${esc(r.text || 'foto')} · ${r.replies.length} resposta(s) · ${time(r.createdAt)}</div>`).join('')}` : ''}`;
+  }
+  if (tab === 'pessoas') {
+    const rk = ui.adminRole || '';
+    const list = DB.users.filter(u => (!rk || u.role === rk) && (!q || normTxt(displayName(u) + ' ' + u.name + ' ' + phoneOf(u)).includes(q))).sort((a, b) => b.createdAt - a.createdAt);
+    body = `${search('Nome, loja, oficina ou WhatsApp')}
+      <div class="chips"><button class="chip ${rk ? '' : 'on'}" data-act="admin-role" data-r="">Todos</button>${['cliente', 'mecanico', 'lojista', 'motoboy'].map(r => `<button class="chip ${rk === r ? 'on' : ''}" data-act="admin-role" data-r="${r}">${ROLE_NAME[r]}</button>`).join('')}</div>
+      ${list.map(u => `<div class="card row"><span class="avatar">${esc(initials(displayName(u)))}</span><button class="grow" style="background:none;border:0;padding:0;text-align:left;cursor:pointer;color:inherit;min-width:0" data-act="admin-user" data-id="${u.id}"><b class="ellipsis" style="display:block">${esc(displayName(u))}</b><span class="small muted">${ROLE_NAME[u.role]}${phoneOf(u) ? ' · ' + esc(phoneOf(u)) : ''}</span><br>${u.blocked ? '<span class="pill bad">Bloqueado</span>' : !u.approved ? '<span class="pill warn">Aguardando</span>' : ''}</button>
+        ${u.role !== 'admin' ? `<button class="btn sm" data-act="as" data-id="${u.id}">Ver como</button>` : '<span class="pill accent">Você</span>'}</div>`).join('') || '<div class="empty"><p>Ninguém encontrado.</p></div>'}`;
+  }
   if (tab === 'aprovacoes') body = pend.length ? pend.map(u => {
     const s = u.role === 'lojista' ? storeById(u.storeId) : null;
     const title = s ? s.name : u.role === 'mecanico' ? u.workshop : u.name;
     const lines = s ? [s.cnpj + (validCNPJ(s.cnpj) ? ' ✓' : ''), s.address, s.whatsapp] : u.role === 'mecanico' ? [u.name, u.doc, u.address, u.whatsapp] : [u.cpf, u.whatsapp, 'PIX: ' + u.pix, 'Moto: ' + u.bikePlate];
     const phone = s ? s.whatsapp : u.whatsapp;
-    return `<div class="card stack" style="gap:8px"><div class="row between"><b>${esc(title)}</b><span class="pill info">${{ mecanico: 'Mecânico', lojista: 'Lojista', motoboy: 'Motoboy' }[u.role]}</span></div>
+    return `<div class="card stack" style="gap:8px"><div class="row between"><b>${esc(title)}</b><span class="pill info">${ROLE_NAME[u.role]}</span></div>
       <p class="small">${lines.map(esc).join('<br>')}</p>${u.facade ? `<img src="${esc(u.facade)}" alt="Fachada da oficina" style="border-radius:10px">` : ''}
       <a class="btn ghost sm" href="${waLink(phone, `Olá! Aqui é a equipe Partz sobre o seu cadastro (${title}).`)}" target="_blank" rel="noopener">${ico('chat')} Conversar no WhatsApp</a>
       <div class="grid2"><button class="btn danger" data-act="reject" data-id="${u.id}">Recusar</button><button class="btn good" data-act="approve" data-id="${u.id}">Aprovar</button></div></div>`;
   }).join('') : `<div class="empty"><h3>Nada para aprovar</h3></div>`;
-  if (tab === 'lojas') body = DB.stores.filter(s => s.approved).map(s => {
-    const sp = RULES.sponsorStatus(s);
+  if (tab === 'lojas') body = DB.stores.filter(s => s.approved && (!q || normTxt(s.name).includes(q))).map(s => {
+    const sp = RULES.sponsorStatus(s), owner = DB.users.find(u => u.role === 'lojista' && u.storeId === s.id);
+    const sales = DB.orders.filter(o => o.storeId === s.id && o.status !== 'recusado');
     return `<div class="card stack" style="gap:6px"><div class="row between"><b>${esc(s.name)}</b>${stars(s)}</div>
-      <div class="row wrap" style="gap:6px">${s.turboLost ? '<span class="pill bad">TURBO perdido</span>' : `<span class="pill good">TURBO ${s.turboLate || 0}/${CONFIG.TURBO_MAX_LATE}</span>`}${sp.active ? `<span class="pill ${sp.eligible ? 'good' : 'warn'}">Patrocinado ${sp.eligible ? 'no ar' : 'pausado'}</span>` : ''}<span class="pill neutral">${s.deliveryMode === 'partz' ? 'Entrega Partz' : 'Entrega própria'}</span></div>
-      ${sp.active && !sp.eligible ? `<p class="small muted">${esc(sp.reason)}</p>` : ''}
-      <div class="grid2"><button class="btn sm ghost" data-act="sim-late" data-id="${s.id}">Simular atraso TURBO</button><button class="btn sm ghost" data-act="turbo-restore" data-id="${s.id}" ${s.turboLost || s.turboLate ? '' : 'disabled'}>Zerar TURBO</button></div></div>`;
+      <div class="row wrap" style="gap:6px">${storeIsOpen(s) ? '<span class="pill good">Aberta</span>' : '<span class="pill neutral">Fechada</span>'}${s.blocked ? '<span class="pill bad">Bloqueada</span>' : ''}${s.turboLost ? '<span class="pill bad">TURBO perdido</span>' : `<span class="pill good">TURBO ${s.turboLate || 0}/${CONFIG.TURBO_MAX_LATE}</span>`}${sp.active ? `<span class="pill ${sp.eligible ? 'good' : 'warn'}">Patrocinado ${sp.eligible ? 'no ar' : 'pausado'}</span>` : ''}<span class="pill neutral">${s.deliveryMode === 'partz' ? 'Entrega Partz' : 'Entrega própria'}</span></div>
+      <p class="small muted num">${sales.length} venda(s) · ${brl(sales.reduce((a, o) => a + o.subtotal, 0))} · ${DB.products.filter(p => p.storeId === s.id).length} peça(s)</p>
+      <div class="grid2"><button class="btn sm ghost" data-act="admin-store" data-id="${s.id}">Ajustar</button>${owner ? `<button class="btn sm" data-act="as" data-id="${owner.id}">Ver como loja</button>` : ''}</div></div>`;
   }).join('');
+  if (tab === 'lojas') body = search('Nome da loja') + body;
+  if (tab === 'produtos') {
+    const list = DB.products.filter(p => !q || normTxt(p.name + ' ' + ((storeById(p.storeId) || {}).name || '')).includes(q));
+    body = `${search('Peça ou loja')}<p class="small muted">${list.length} peça(s). Toque para mudar preço, estoque, prazo ou esconder da busca.</p>
+      ${list.slice(0, 60).map(p => `<button class="card row" style="width:100%;text-align:left;cursor:pointer;border:0;color:inherit" data-act="admin-prod" data-id="${p.id}"><div style="width:48px;flex:none">${photo(p)}</div>
+        <span class="grow" style="min-width:0"><b class="small ellipsis" style="display:block">${esc(p.name)}</b><span class="tiny muted">${esc((storeById(p.storeId) || {}).name || '')}</span><br><span class="small num">Mec ${brl(p.priceMec)} · Cli ${brl(p.priceCli)}</span></span>
+        <span class="stack" style="gap:4px;align-items:flex-end">${p.hidden ? '<span class="pill bad">Escondida</span>' : ''}${p.inStock ? '' : '<span class="pill warn">Sem estoque</span>'}${p.sponsored ? '<span class="tag">Patrocinado</span>' : ''}</span></button>`).join('')}
+      <p class="label" style="margin-top:8px">Vídeos do Descobrir</p>
+      ${DB.videos.map(v => `<div class="card flat row"><span class="grow small"><b>${esc(stripTags(v.hook))}</b><br><span class="muted">${esc(v.authorName)} · ${v.likes} curtidas</span></span><button class="btn sm danger" data-act="video-del" data-id="${v.id}">Tirar do ar</button></div>`).join('')}`;
+  }
   if (tab === 'catalogo') {
     const del = (kind, v, p = '') => `<button class="btn sm danger" data-act="extra-del" data-kind="${kind}" data-v="${esc(v)}" data-p="${esc(p)}" aria-label="Remover ${esc(v)}">×</button>`;
     const models = Object.entries(DB.extra.models).flatMap(([b, ms]) => ms.map(m => [b, m]));
@@ -1525,22 +1704,32 @@ VIEWS.admin = () => {
       <div class="card stack" style="gap:6px"><p class="label">Categorias adicionadas</p>${DB.extra.cats.map(c => `<div class="row between"><span>${esc(c)}</span>${del('cat', c)}</div>`).join('') || '<p class="small muted">Nenhuma.</p>'}</div>
       <div class="card stack" style="gap:6px"><p class="label">Placas informadas pelos usuários</p>${plates.map(([p, c]) => `<div class="row between">${plateTag(p)}<span class="small">${esc(carName(c))}</span></div>`).join('') || '<p class="small muted">Nenhuma.</p>'}</div>`;
   }
-  if (tab === 'numeros') {
-    const paid = DB.orders.filter(o => o.status !== 'recusado');
-    const gmv = paid.reduce((a, o) => a + o.subtotal, 0), fees = paid.reduce((a, o) => a + o.fee, 0);
-    const spon = DB.sponsorBuys.reduce((a, b) => a + b.value, 0);
-    const courierPay = DB.orders.filter(o => o.status === 'entregue' && o.deliveryMode === 'partz').reduce((a, o) => a + o.deliveryFee, 0);
-    const delivered = DB.orders.filter(o => o.status === 'entregue'), late = delivered.filter(o => o.late).length;
-    body = `<div class="stats">
-      <div class="card stat"><span class="small muted">Vendas (GMV)</span><b class="num">${brl(gmv)}</b></div>
-      <div class="card stat"><span class="small muted">Receita taxa ${CONFIG.FEE_RATE * 100}%</span><b class="num" style="color:var(--good)">${brl(fees)}</b></div>
-      <div class="card stat"><span class="small muted">Receita Patrocinado</span><b class="num" style="color:var(--good)">${brl(spon)}</b></div>
-      <div class="card stat"><span class="small muted">A pagar a motoboys</span><b class="num">${brl(courierPay)}</b></div>
-      <div class="card stat"><span class="small muted">Pedidos</span><b class="num">${DB.orders.length}</b></div>
-      <div class="card stat"><span class="small muted">Entregas no prazo</span><b class="num">${delivered.length ? Math.round(100 * (delivered.length - late) / delivered.length) : 100}%</b></div></div>
-      <button class="btn danger block" style="margin-top:16px" data-act="reset">Apagar dados de teste e recomeçar</button>`;
+  if (tab === 'config') {
+    const o = ownerUser();
+    body = `<div class="card stack"><p class="label">Regras e valores</p>
+      ${CONFIG_FIELDS.map(([k, l, unit, show]) => `<label class="cfgrow"><span class="small">${l}</span><span class="row" style="gap:6px"><input class="input num" id="cfg-${k}" inputmode="decimal" value="${String(show ? show(CONFIG[k]) : CONFIG[k]).replace('.', ',')}"><span class="small muted" style="min-width:34px">${unit}</span></span></label>`).join('')}
+      <label class="field"><span>WhatsApp do Partz (recebe pedidos de aprovação e ajuda)</span><input class="input" id="cfg-PARTZ_WHATSAPP" inputmode="tel" value="${esc(CONFIG.PARTZ_WHATSAPP)}"></label>
+      <label class="check"><input type="checkbox" id="cfg-SHOW_DEMO" ${CONFIG.SHOW_DEMO ? 'checked' : ''}><span>Mostrar “perfis de demonstração” para quem abre o app (desligue antes de lançar)</span></label>
+      <p class="small muted">A taxa nova vale para os pedidos daqui para frente. Os antigos mantêm a taxa da época.</p>
+      <p class="err-msg" id="cfg-err" role="alert"></p>
+      <button class="btn primary block" data-act="cfg-save">Salvar configurações</button></div>
+    <div class="card stack"><p class="label">Seu acesso</p>
+      <label class="field"><span>Seu nome</span><input class="input" id="own-n" value="${esc(o.name)}"></label>
+      <label class="field"><span>Seu WhatsApp</span><input class="input" id="own-w" inputmode="tel" data-mask="phone" value="${esc(o.whatsapp || '')}"></label>
+      <div class="grid2"><label class="field"><span>PIN atual</span><input class="input num" id="own-p0" type="password" inputmode="numeric" maxlength="6"></label><label class="field"><span>PIN novo</span><input class="input num" id="own-p1" type="password" inputmode="numeric" maxlength="6" placeholder="opcional"></label></div>
+      <p class="err-msg" id="own-err" role="alert"></p>
+      <button class="btn ghost block" data-act="own-save">Salvar meu acesso</button>
+      <button class="btn ghost block" data-act="owner-lock">${ico('shield')} Trancar o painel agora</button></div>`;
   }
-  return { keepScroll: true, html: `<div class="view"><h1 style="margin-bottom:6px">Admin Partz</h1>
+  if (tab === 'dados') {
+    body = `<div class="card stack"><p class="label">Cópia de segurança</p>
+      <p class="small">Baixe tudo (pessoas, lojas, peças, pedidos, configurações) num arquivo. Serve para guardar ou passar para outro aparelho.</p>
+      <button class="btn primary block" data-act="backup">Baixar cópia de tudo</button>
+      <label class="btn ghost block">Restaurar de um arquivo<input type="file" accept=".json,application/json" hidden data-act-change="restore"></label></div>
+    <div class="card stack"><p class="label">Recomeçar</p><p class="small">Volta aos dados de exemplo. Seu acesso de dono e as configurações continuam.</p>
+      <button class="btn danger block" data-act="reset">Apagar dados de teste e recomeçar</button></div>`;
+  }
+  return { keepScroll: true, html: `<div class="view"><div class="row between" style="margin-bottom:6px"><h1>Painel do dono</h1><span class="pill accent">${ico('shield')} ${esc(ownerUser().name.split(' ')[0])}</span></div>
     <nav class="tabs" role="tablist">${tabs.map(([k, l, n]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="admin-tab" data-tab="${k}">${l}${n ? `<span class="count">${n}</span>` : ''}</button>`).join('')}</nav>
     <div class="stack">${body}</div></div>` };
 };
@@ -1561,7 +1750,8 @@ VIEWS.conta = (_, u) => {
       ${isIOS ? `<div class="menurow">${ico('share')}<span class="grow small">No iPhone: toque em Compartilhar e depois em “Adicionar à Tela de Início”.</span></div>` : ''}
       ${row(`${ico('chat')}<span class="grow">Ajuda pelo WhatsApp</span>`, `href="${waLink(CONFIG.PARTZ_WHATSAPP, 'Olá! Preciso de ajuda com o Partz.')}" target="_blank" rel="noopener"`)}
       ${row(`${ico('info')}<span class="grow">Rever as dicas das telas</span>`, 'data-act="tips-reset"')}
-      ${row(`${ico('user')}<span class="grow">Trocar de perfil (demonstração)</span>`, 'href="#demo"')}
+      ${u.role === 'admin' ? row(`${ico('shield')}<span class="grow">Painel do dono</span>`, 'href="#admin"') : ''}
+      ${CONFIG.SHOW_DEMO && u.role !== 'admin' ? row(`${ico('user')}<span class="grow">Trocar de perfil (demonstração)</span>`, 'href="#demo"') : ''}
       <button class="menurow" style="color:var(--bad)" data-act="logout">${ico('x')}<span class="grow">Sair</span></button>
     </div>
     <p class="small muted" style="text-align:center">Partz · protótipo ${demoFlag}<br>Dados salvos só neste aparelho.</p>
@@ -1612,12 +1802,12 @@ VIEWS.entrar = () => {
       <button type="button" class="link" data-act="login-back">Usar outro número</button></form>`}
     <p class="small muted">Ainda não tem conta? <a class="link" href="#boas-vindas">Criar cadastro</a></p>
     ${me() ? '' : `<button class="btn ghost block" data-act="guest">Continuar sem cadastro</button>`}
-    <p class="small muted">Só testando? <a class="link" href="#demo">Entrar com um perfil de demonstração</a></p>
+    ${CONFIG.SHOW_DEMO ? '<p class="small muted">Só testando? <a class="link" href="#demo">Entrar com um perfil de demonstração</a></p>' : ''}
   </div>` };
 };
 VIEWS.demo = () => {
   const roleName = { cliente: 'Cliente', mecanico: 'Mecânico', lojista: 'Lojista', motoboy: 'Motoboy', admin: 'Admin Partz' };
-  const list = DB.users.filter(u => u.role !== 'lojista' || storeById(u.storeId));
+  const list = DB.users.filter(u => u.role !== 'admin' && (u.role !== 'lojista' || storeById(u.storeId)));
   return { noNav: true, html: `<div class="view stack">
     ${backBtn('entrar')}
     <div class="pagehead"><h1>Perfis de demonstração</h1><p class="muted">Abra duas abas com perfis diferentes (ex.: cliente e lojista) para ver o pedido chegar com som.</p></div>
@@ -1824,6 +2014,84 @@ function csvPreview() {
 /* ============================ AÇÕES ============================ */
 function setStatus(o, st) { o.status = st; o.history.push({ s: st, t: now() }); }
 const ACTIONS = {
+  /* ----- painel do dono ----- */
+  as: el => {
+    const id = el.dataset.id; modal('');
+    setAs(id); ui.alerted = new Set(); ui.seen = null; ui.alarmMuted = false;
+    if (id === 'visitante') { ui.guest = true; ui.car = null; }
+    else { const u = userById(id); ui.car = u && u.plate && lookupPlate(u.plate) ? { plate: u.plate, ...lookupPlate(u.plate) } : null; }
+    toast(`${ico('user')} Vendo como ${id === 'visitante' ? 'visitante' : esc(displayName(userById(id)))}`);
+    go(el.dataset.to || (id === 'visitante' ? 'inicio' : homeFor(userById(id))));
+  },
+  'as-exit': () => { setAs(''); ui.guest = safe.get('partz:guest') === '1'; ui.alerted = new Set(); ui.car = null; go('admin'); },
+  'admin-of': el => { ui.adminOF = el.dataset.f; render(); },
+  'admin-role': el => { ui.adminRole = el.dataset.r; render(); },
+  'admin-order': el => adminOrderModal(el.dataset.id),
+  'admin-user': el => adminUserModal(el.dataset.id),
+  'admin-store': el => adminStoreModal(el.dataset.id),
+  'admin-prod': el => adminProductModal(el.dataset.id),
+  'ao-status': el => {
+    const o = DB.orders.find(x => x.id === el.dataset.id), st = $('#ao-status').value;
+    if (st === o.status) return modal('');
+    setStatus(o, st); o.changedByOwner = true;
+    if (st === 'entregue' && !o.deliveredAt) o.deliveredAt = now();
+    if (st === 'aguardando_motoboy') o.courierId = null;
+    save(); modal(''); render(); toast(`${ico('check')} ${o.code}: ${STATUS[st]}`);
+  },
+  'ao-uncourier': el => { const o = DB.orders.find(x => x.id === el.dataset.id); o.courierId = null; setStatus(o, 'aguardando_motoboy'); save(); modal(''); render(); toast('Motoboy retirado. O pedido voltou para a fila.'); },
+  'ao-cancel': el => { const o = DB.orders.find(x => x.id === el.dataset.id); setStatus(o, 'recusado'); o.reason = 'cancelado_partz'; save(); modal(''); render(); toast(`${o.code} cancelado. Estorno de ${brl(o.total)} (simulado).`); },
+  'au-save': el => {
+    const u = userById(el.dataset.id), s = u.role === 'lojista' ? storeById(u.storeId) : null, v = id => ($('#au-' + id) || {}).value;
+    if (v('name') !== undefined) u.name = v('name').trim() || u.name;
+    if (u.role === 'mecanico') { u.workshop = v('workshop').trim() || u.workshop; u.address = v('address').trim(); }
+    if (s) { s.name = v('store').trim() || s.name; s.address = v('address').trim() || s.address; s.whatsapp = v('whatsapp'); } else if (v('whatsapp') !== undefined) u.whatsapp = v('whatsapp');
+    if (u.role === 'motoboy') u.pix = v('pix').trim();
+    const ap = $('#au-approved'); if (ap) { u.approved = ap.checked; if (s) s.approved = ap.checked; }
+    const bl = $('#au-blocked'); if (bl) { u.blocked = bl.checked; if (s) s.blocked = bl.checked; }
+    save(); modal(''); render(); toast(`${ico('check')} Salvo`);
+  },
+  'as-save': el => { const s = storeById(el.dataset.id); s.open = $('#as-open').checked; s.deliveryMode = $('#as-mode').value; save(); modal(''); render(); toast(`${ico('check')} Loja ajustada`); },
+  'as-sponsor': el => {
+    const s = storeById(el.dataset.id), d = +el.dataset.d;
+    if (d) { s.sponsorUntil = Math.max(s.sponsorUntil || 0, now()) + d * DAY; DB.sponsorBuys.push({ storeId: s.id, days: d, value: 0, t: now(), courtesy: true }); } else s.sponsorUntil = 0;
+    save(); render(); adminStoreModal(s.id);
+  },
+  'ap-save': el => {
+    const p = productById(el.dataset.id), mec = parseMoney($('#ap-mec').value), cli = parseMoney($('#ap-cli').value);
+    if (!(mec > 0) || !(cli > 0)) { $('#ap-err').textContent = 'Preencha os dois preços.'; return; }
+    if (mec > cli) { $('#ap-err').textContent = 'O preço de mecânico precisa ser menor ou igual ao de cliente.'; return; }
+    Object.assign(p, { name: $('#ap-name').value.trim() || p.name, priceMec: mec, priceCli: cli, tier: $('#ap-tier').value, inStock: $('#ap-stock').checked, hidden: $('#ap-hidden').checked, sponsored: $('#ap-sponsored').checked });
+    save(); modal(''); render(); toast(`${ico('check')} Peça salva`);
+  },
+  'video-del': el => { DB.videos = DB.videos.filter(v => v.id !== el.dataset.id); save(); render(); toast('Vídeo tirado do ar'); },
+  'cfg-save': () => {
+    const cfg = {}, err = $('#cfg-err');
+    for (const [k, l, , , back] of CONFIG_FIELDS) {
+      const n = parseMoney($('#cfg-' + k).value);
+      if (!(n >= 0)) { err.textContent = `Valor inválido em “${l}”.`; return; }
+      cfg[k] = back ? back(n) : n;
+    }
+    cfg.PARTZ_WHATSAPP = onlyDigits($('#cfg-PARTZ_WHATSAPP').value) || CONFIG.PARTZ_WHATSAPP;
+    cfg.SHOW_DEMO = $('#cfg-SHOW_DEMO').checked;
+    DB.config = cfg; Object.assign(CONFIG, cfg); save(); render(); toast(`${ico('check')} Configurações salvas`);
+  },
+  'own-save': async () => {
+    const o = ownerUser(), err = $('#own-err'), p0 = $('#own-p0').value, p1 = $('#own-p1').value;
+    if (await pinHash(p0) !== DB.owner.pin) { err.textContent = 'PIN atual errado.'; return; }
+    if (p1 && !/^\d{6}$/.test(p1)) { err.textContent = 'O PIN novo precisa ter 6 números.'; return; }
+    o.name = $('#own-n').value.trim() || o.name; o.whatsapp = $('#own-w').value;
+    if (p1) DB.owner.pin = await pinHash(p1);
+    save(); render(); toast(`${ico('check')} ${p1 ? 'PIN trocado' : 'Dados salvos'}`);
+  },
+  'owner-lock': () => { setOwnerOk(false); setAs(''); go('dono'); },
+  backup: () => {
+    const data = JSON.stringify(DB);
+    try {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+      a.download = `partz-copia-${new Date().toISOString().slice(0, 10)}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      toast(`${ico('check')} Cópia baixada`);
+    } catch (e) { fallbackCopy(data); }
+  },
   /* ----- busca ----- */
   symptom: el => { ui.symptom = el.dataset.id && ui.symptom !== el.dataset.id ? el.dataset.id : ''; const y = window.scrollY; render(); window.scrollTo(0, y); },
   sort: el => { ui.sort = el.dataset.sort; $$('.sortbar button').forEach(b => b.classList.toggle('on', b === el)); refreshResults(); },
@@ -1948,8 +2216,12 @@ const ACTIONS = {
     save(); render();
   },
   'modal-close': (el, e) => { if (e.target.closest('[data-stop]') && !el.matches('button')) return; modal(''); },
-  login: el => { setMe(el.dataset.id); ui.alerted = new Set(); ui.seen = null; ui.login = null; ui.prefillPhone = ''; const u = me(); ui.car = u.plate && lookupPlate(u.plate) ? { plate: u.plate, ...lookupPlate(u.plate) } : ui.car; goAfterLogin(u); setTimeout(checkAlerts, 50); },
-  logout: () => { setMe(null); ui.guest = false; safe.del('partz:guest'); go('boas-vindas'); },
+  login: el => {
+    const target = userById(el.dataset.id);
+    if (target && target.role === 'admin') { setMe(target.id); setOwnerOk(false); return go('dono'); }
+    if (target && target.blocked) return toast('Esta conta está bloqueada. Fale com o Partz.');
+    setMe(el.dataset.id); ui.alerted = new Set(); ui.seen = null; ui.login = null; ui.prefillPhone = ''; const u = me(); ui.car = u.plate && lookupPlate(u.plate) ? { plate: u.plate, ...lookupPlate(u.plate) } : ui.car; goAfterLogin(u); setTimeout(checkAlerts, 50); },
+  logout: () => { setMe(null); setOwnerOk(false); ui.guest = false; safe.del('partz:guest'); go('boas-vindas'); },
   guest: () => { ui.guest = true; ui.needLogin = false; safe.set('partz:guest', '1'); modal(''); go('inicio'); },
   'need-login': el => { ui.afterLogin = el.dataset.to || ''; ui.needLogin = true; go('entrar'); },
   cat: el => { ui.cat = el.dataset.cat; $$('.chip').forEach(c => c.classList.toggle('on', c === el)); refreshResults(); },
@@ -2045,7 +2317,12 @@ const ACTIONS = {
   },
   'turbo-restore': el => { const s = storeById(el.dataset.id); s.turboLate = 0; s.turboLost = false; s.lateLog = []; save(); render(); },
   reset: () => modal(`<h3>Apagar tudo?</h3><p>Volta aos dados de exemplo. Isso apaga cadastros, pedidos e vídeos deste aparelho.</p><div class="grid2"><button class="btn ghost" data-act="modal-close">Voltar</button><button class="btn danger" data-act="reset-ok">Apagar</button></div>`),
-  'reset-ok': () => { DB = migrate(seed()); save(); ui.cart = []; saveCart(); modal(''); setMe('u_admin'); render(); },
+  'reset-ok': () => {
+    const keep = { owner: DB.owner, config: DB.config, me: ownerUser() };
+    DB = migrate(seed()); DB.owner = keep.owner; DB.config = keep.config;
+    const o = ownerUser(); if (o && keep.me) { o.name = keep.me.name; o.whatsapp = keep.me.whatsapp; }
+    save(); ui.cart = []; saveCart(); modal(''); setMe(o.id); setOwnerOk(true); ui.adminTab = 'resumo'; go('admin');
+  },
   like: el => { const u = me(), k = el.dataset.id + ':' + (u ? u.id : 'anon'); DB.likes[k] = !DB.likes[k]; save(); const v = DB.videos.find(x => x.id === el.dataset.id), on = DB.likes[k]; el.classList.toggle('liked', on); el.innerHTML = `<span class="circ">${ico('heart', on ? 'fill' : '')}</span>${v.likes + (on ? 1 : 0)}`; },
   'share-video': el => { const v = DB.videos.find(x => x.id === el.dataset.id); const text = `${stripTags(v.hook)} · Partz: ${appUrl('produto-' + v.productId)}`; try { if (navigator.share) return navigator.share({ text }).catch(() => {}); } catch (e) {} copyText(text); },
   mute: () => { ui.muted = !ui.muted; $$('video[data-vid]').forEach(v => v.muted = ui.muted); $$('[data-act=mute] .circ').forEach(c => c.innerHTML = ico(ui.muted ? 'mute' : 'sound')); },
@@ -2079,6 +2356,28 @@ document.addEventListener('submit', async e => {
     if (f.dataset.form === 'product') submitProduct(f);
     if (f.dataset.form === 'video') await submitVideo(f);
     if (f.dataset.form === 'card') confirmPayment();
+    if (f.dataset.form === 'owner-setup') {
+      const err = m => { $('#form-err').textContent = m; };
+      if (DB.owner.pin) return go('dono');
+      if (!f.oname.value.trim()) return err('Digite seu nome.');
+      if (onlyDigits(f.ophone.value).length < 10) return err('Digite seu WhatsApp com DDD.');
+      if (!/^\d{6}$/.test(f.pin.value)) return err('O PIN precisa ter 6 números.');
+      if (f.pin.value !== f.pin2.value) return err('Os dois PINs estão diferentes.');
+      let o = ownerUser(); if (!o) { o = { id: 'u_admin', role: 'admin', approved: true, createdAt: now() }; DB.users.push(o); }
+      o.name = f.oname.value.trim(); o.whatsapp = f.ophone.value;
+      DB.owner = { userId: o.id, pin: await pinHash(f.pin.value), createdAt: now() };
+      save(); setMe(o.id); setOwnerOk(true); ui.adminTab = 'resumo'; toast(`${ico('check')} Acesso do dono criado`); return go('admin');
+    }
+    if (f.dataset.form === 'owner-login') {
+      if ((ui.ownerLock || 0) > now()) return;
+      if (await pinHash(f.pin.value) !== DB.owner.pin) {
+        ui.ownerFails = (ui.ownerFails || 0) + 1;
+        if (ui.ownerFails >= 5) { ui.ownerFails = 0; ui.ownerLock = now() + 60000; return render(); }
+        $('#form-err').textContent = `PIN errado. Restam ${5 - ui.ownerFails} tentativa(s).`; f.pin.value = ''; return;
+      }
+      ui.ownerFails = 0; setMe(ownerUser().id); setOwnerOk(true);
+      const to = ui.afterLogin; ui.afterLogin = ''; return go(to && to !== 'dono' ? to : 'admin');
+    }
     if (f.dataset.form === 'login1') {
       const ph = f.phone.value; if (onlyDigits(ph).length < 10) { $('#form-err').textContent = 'Digite o WhatsApp com DDD.'; return; }
       ui.login = { phone: maskPhone(ph), code: newCode() }; render(); setTimeout(() => { const c = $('#f-code'); c && c.focus(); }, 60);
@@ -2086,7 +2385,7 @@ document.addEventListener('submit', async e => {
     if (f.dataset.form === 'login2') {
       if (onlyDigits(f.code.value) !== ui.login.code) { $('#form-err').textContent = 'Código errado. Confira a mensagem no WhatsApp.'; return; }
       const found = findUserByPhone(ui.login.phone);
-      if (found) return ACTIONS.login({ dataset: { id: found.id } });
+      if (found) return ACTIONS.login({ dataset: { id: found.id } });  // dono vai para o PIN; bloqueado é avisado
       ui.prefillPhone = ui.login.phone;
       modal(`<h3>Ainda não tem cadastro</h3><p>Não achamos conta com ${esc(ui.login.phone)}. Como você vai usar o Partz?</p>
         <a class="btn primary block" href="#cadastro-cliente">Sou cliente</a><a class="btn ghost block" href="#cadastro-mecanico">Sou mecânico / oficina</a><a class="btn ghost block" href="#cadastro-lojista">Sou lojista</a><a class="btn ghost block" href="#cadastro-motoboy">Sou motoboy</a>`);
@@ -2148,6 +2447,7 @@ document.addEventListener('input', e => {
     else if (hint) hint.textContent = 'Não achamos essa placa. Escolha a marca e o modelo, ou adicione.';
   }
   if (el.dataset.actInput === 'csv') csvPreview();
+  if (el.dataset.actInput === 'adminq') { ui.adminQ = el.value; clearTimeout(inputTimer); inputTimer = setTimeout(() => { const pos = el.selectionStart; render(); const n = $('#admin-q'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } }, 250); }
   if (el.dataset.actInput === 'prodfilter') { ui.prodFilter = el.value; clearTimeout(inputTimer); inputTimer = setTimeout(() => { const pos = el.selectionStart; render(); const n = $('#prod-filter'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } }, 250); }
   if (el.id.startsWith('rp-') && el.value) { const p = productById(el.value), id = el.id.slice(3); if (p) { $('#rn-' + id).value = p.name; $('#rpr-' + id).value = String(p.priceCli).replace('.', ','); $('#rt-' + id).value = p.tier; } }
   if (el.dataset.actInput === 'q') { ui.q = el.value; clearTimeout(inputTimer); inputTimer = setTimeout(refreshResults, 150); }
@@ -2164,6 +2464,14 @@ document.addEventListener('change', async e => {
   if (el.id === 'q-savetpl' && ui.quote) ui.quote.saveTpl = el.checked;
   if (act === 'req-photo' && el.files[0]) { reqPhoto = await fileToDataURL(el.files[0], 900); const l = $('#req-photo'); l.style.backgroundImage = `url(${reqPhoto})`; l.classList.add('has'); l.querySelector('span').textContent = 'Trocar foto'; }
   if (act === 'ret-photo' && el.files[0]) { retPhoto = await fileToDataURL(el.files[0], 900); $('#ret-photo-msg').textContent = 'Foto anexada.'; }
+  if (act === 'restore' && el.files[0]) {
+    try {
+      const d = JSON.parse(await el.files[0].text());
+      if (!Array.isArray(d.users) || !Array.isArray(d.orders) || !Array.isArray(d.products)) throw new Error('arquivo não é uma cópia do Partz');
+      const keepOwner = DB.owner; DB = migrate(d); if (!DB.owner.pin) DB.owner = keepOwner; Object.assign(CONFIG, DB.config);
+      save(); render(); toast(`${ico('check')} Cópia restaurada`);
+    } catch (x) { toast('Não deu para restaurar: ' + esc(x.message)); }
+  }
   if (act === 'csv-file' && el.files[0]) { const t = await el.files[0].text(); $('#csv-text').value = t; csvPreview(); }
   if (act === 'hours') {
     const s = myStore(), h = {};

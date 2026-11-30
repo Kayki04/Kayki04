@@ -393,6 +393,17 @@ textarea.input{min-height:80px;resize:vertical}
 .print-label{border:2px solid var(--ink);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:6px}
 .lbl-code{font:800 2.6rem/1 var(--f-display)}
 @media print{body *{visibility:hidden!important}#print-label,#print-label *{visibility:visible!important}#print-label{position:fixed;left:0;top:0;width:100mm;border:2px solid #000;color:#000;background:#fff}}
+/* painel do dono */
+.asbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:47;width:calc(100% - 24px);max-width:496px;display:flex;gap:10px;align-items:center;background:var(--accent);color:var(--accent-ink);border-radius:14px;padding:8px 8px 8px 14px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.nonav .asbar{bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+.asbar .btn.dark{background:var(--accent-ink);color:var(--accent)}
+.asgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.ascard{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;min-width:0}
+.ascard .ico{width:26px;height:26px}
+.ascard:hover{border-color:var(--accent)}
+.cfgrow{display:grid;grid-template-columns:1fr 140px;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.cfgrow .input{min-height:40px;padding:6px 10px;text-align:right}
+@media (max-width:400px){.cfgrow{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
