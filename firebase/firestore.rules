@@ -41,6 +41,33 @@ service cloud.firestore {
     // Avaliações: todos leem, cada cliente escreve a sua.
     match /reviews/{uid} { allow read: if true; allow write: if own(uid); }
 
+    // Diretório público de veterinários parceiros (só dados públicos). Todos leem; só a loja publica.
+    match /vets/{id} { allow read: if true; allow write: if isAdmin(); }
+
+    // Códigos de convite das clínicas (código -> uid da clínica). Público para o vet validar; só a loja escreve.
+    match /clinics/{code} { allow read: if true; allow write: if isAdmin(); }
+
+    // Feed dos parceiros (rede social das clínicas). Todos leem; o parceiro dono publica/edita/apaga o seu post;
+    // qualquer cliente logado pode curtir e comentar (só mexe em likedBy/comments, sem tocar no conteúdo).
+    match /vetposts/{id} {
+      allow read: if true;
+      allow create: if signed() && request.resource.data.vetUid == request.auth.uid;
+      allow update: if isAdmin()
+        || (signed() && resource.data.vetUid == request.auth.uid)
+        || (signed()
+            && request.resource.data.vetUid == resource.data.vetUid
+            && request.resource.data.text == resource.data.text
+            && request.resource.data.img == resource.data.img
+            && request.resource.data.imgs == resource.data.imgs
+            && request.resource.data.video == resource.data.video
+            && request.resource.data.ts == resource.data.ts
+            && request.resource.data.hidden == resource.data.hidden);
+      allow delete: if isAdmin() || (signed() && resource.data.vetUid == request.auth.uid);
+    }
+
+    // Extrato de comissão por veterinário de clínica (cada vet vê o seu; a loja escreve).
+    match /vetledger/{uid} { allow read: if own(uid) || isAdmin(); allow write: if isAdmin(); }
+
     // Dados de cada cliente (o cliente vê o que é dele; a loja vê tudo).
     match /orders/{uid}    { allow read, write: if own(uid) || isAdmin(); }
     match /appts/{uid}     { allow read, write: if own(uid) || isAdmin(); }
@@ -67,7 +94,8 @@ service cloud.firestore {
     // Veterinários parceiros: cada vet vê a sua ficha e pode se cadastrar (sempre inativo,
     // sem saldo, aguardando aprovação). Só a loja aprova, edita comissão e paga.
     match /partners/{uid} {
-      allow read: if own(uid) || isAdmin();
+      // A clínica responsável lê os vets vinculados a ela (clinicUid == uid da clínica).
+      allow read: if own(uid) || isAdmin() || (signed() && resource.data.clinicUid == request.auth.uid);
       allow create: if isAdmin() || (own(uid)
         && request.resource.data.active == false
         && request.resource.data.approved == false
@@ -81,7 +109,15 @@ service cloud.firestore {
         && request.resource.data.pct == resource.data.pct
         && request.resource.data.saldo == resource.data.saldo
         && request.resource.data.mov == resource.data.mov
-        && request.resource.data.pays == resource.data.pays);
+        && request.resource.data.pays == resource.data.pays)
+        // A clínica aprova/pausa seus próprios vets (sem tocar em dinheiro nem roubar o vínculo).
+        || (signed() && resource.data.clinicUid == request.auth.uid
+        && request.resource.data.clinicUid == resource.data.clinicUid
+        && request.resource.data.saldo == resource.data.saldo
+        && request.resource.data.mov == resource.data.mov
+        && request.resource.data.pays == resource.data.pays
+        && request.resource.data.pct == resource.data.pct
+        && request.resource.data.selfReg == resource.data.selfReg);
       allow delete: if isAdmin();
     }
 

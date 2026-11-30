@@ -52,7 +52,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .svc .si{width:40px;height:40px;border-radius:12px;background:#fff;display:grid;place-items:center}
 .svc .si svg{width:28px;height:28px}
 .svc b{font-family:var(--font-display);font-size:15px;line-height:1.1}
-.svc .d{font-size:12px;font-weight:600;opacity:.85}
+.svc .d{font-size:12px;font-weight:600;opacity:.85;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.svc b{display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .svc .pp{font-weight:800;font-size:13px;display:flex;justify-content:space-between;align-items:center;margin-top:4px}
 .svc .pp i{font-style:normal;background:var(--brand);color:#fff;border-radius:999px;padding:5px 12px;font-size:12px}
 .svc .hot{position:absolute;top:10px;right:10px;background:var(--accent);color:var(--brand);font-size:11px;font-weight:800;border-radius:999px;padding:3px 8px}
@@ -64,9 +65,10 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .card{background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column;min-width:0;box-shadow:0 4px 14px rgba(11,42,91,.06)}
 .tile{position:relative;aspect-ratio:1/1;display:grid;place-items:center}
 .tile svg.pic{width:56%;height:56%}
-.t0{background:var(--soft);color:var(--accent)}
-.t1{background:var(--sky);color:var(--brand)}
-.t2{background:var(--sun);color:var(--accent-d)}
+.t0,.t1,.t2{background:#F5F7FA;color:#B6C2D6}
+.fab{position:absolute;right:8px;bottom:8px;width:40px;height:40px;border-radius:50%;border:0;background:var(--brand);color:#fff;font-size:24px;line-height:1;display:grid;place-items:center;box-shadow:0 3px 10px rgba(11,42,91,.28);z-index:2;padding:0}
+.fab:disabled{opacity:.4;box-shadow:none}
+.card .tile{border-bottom:1px solid var(--line)}
 .badge{position:absolute;top:10px;left:10px;background:var(--accent);color:var(--brand);font-weight:800;font-size:12px;border-radius:999px;padding:4px 9px}
 .badge.alt{background:var(--brand);color:#fff}
 .cbody{padding:8px 10px 10px;display:flex;flex-direction:column;gap:3px;flex:1}
@@ -272,13 +274,14 @@ body.adm::before{background:#F1F5FB}
 .welf b{font-size:14.5px;display:block}
 .welf>div span{font-size:12.5px;color:var(--muted);line-height:1.35;display:block;margin-top:1px}
 .welcard .primary{margin:2px 0 0}
-.instbox{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#FFF3E6,#FFE2C2);border:1px solid #FFD2A1;border-radius:var(--r);padding:14px;margin-top:16px}
+.instbox{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;background:linear-gradient(135deg,#FFF3E6,#FFE2C2);border:1px solid #FFD2A1;border-radius:var(--r);padding:14px;margin-top:16px}
 .instbox .instic{flex:none;width:44px;height:44px;border-radius:12px;background:var(--accent);color:#fff;display:grid;place-items:center}
 .instbox .instic svg{width:26px;height:26px}
-.instbox .insttx{flex:1;min-width:0;display:grid;gap:2px}
+.instbox .insttx{flex:1 1 150px;min-width:0;display:grid;gap:2px}
 .instbox .insttx b{font-size:15px}
 .instbox .insttx span{font-size:12.5px;color:var(--muted);line-height:1.3}
-.instbox .primary{flex:none;padding:10px 14px;margin:0}
+.instbox .primary{flex:0 0 auto;width:auto;padding:10px 16px;margin:0;white-space:nowrap}
+@media(max-width:400px){.instbox .insttx{flex-basis:100%}.instbox .primary{flex:1 1 100%}}
 .lgfoot{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:22px 0 6px;color:var(--muted);font-size:13px}
 .lgfoot span{opacity:.5}
 .lglink{background:none;border:none;color:var(--muted);font:inherit;font-weight:700;cursor:pointer;padding:2px 2px;text-decoration:underline;text-underline-offset:2px}
@@ -321,6 +324,85 @@ body.adm::before{background:#F1F5FB}
 .srctag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.4px;border-radius:6px;padding:3px 8px;white-space:nowrap}
 .srctag.bal{background:#EADDFB;color:#5B2DA8}
 .srctag.onl{background:#DDEBFC;color:#1C5BB8}
+.accthero{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0 4px;box-shadow:0 4px 14px rgba(11,42,91,.05)}
+.accthero b{font-family:var(--font-display);font-size:21px;display:block;line-height:1.1}
+.accthero span{color:var(--muted);font-size:13px}
+.acctlogin{flex:none;border:0;background:var(--accent);color:var(--accent-ink);font-weight:800;border-radius:999px;padding:10px 18px;box-shadow:0 3px 0 var(--accent-d)}
+.acctgrp{margin:16px 0 4px}
+.acctgrp>h3{font-size:12.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 2px 8px;font-family:var(--font-body);font-weight:800}
+.acctrows{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 4px 14px rgba(11,42,91,.04)}
+.acctrow{display:flex;align-items:center;gap:14px;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:15px 14px;text-align:left;font-weight:700;color:var(--ink);font-size:15px}
+.acctrow:last-child{border-bottom:0}
+.acctrow:active{background:var(--soft)}
+.acctrow .ai{width:34px;height:34px;flex:none;display:grid;place-items:center;color:var(--brand)}
+.acctrow .ai svg{width:23px;height:23px}
+.acctrow .al{flex:1;min-width:0}
+.acctrow .ac{color:var(--muted);font-size:20px;font-weight:800;flex:none}
+.acctrow.danger .ai,.acctrow.danger .al{color:var(--danger)}
+.vetgrid{display:grid;gap:10px;margin-top:4px}
+.vetcard{display:flex;gap:14px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 4px 14px rgba(11,42,91,.05)}
+.vetlogo{width:62px;height:62px;border-radius:14px;object-fit:cover;flex:none;background:#fff}
+.vetlogo.ph{display:grid;place-items:center;background:var(--sky);color:var(--brand)}
+.vetlogo.ph svg{width:30px;height:30px}
+.vetinfo{display:flex;flex-direction:column;min-width:0;gap:1px}
+.vetinfo b{font-size:16px;line-height:1.15}
+.vetesp{color:var(--accent-d);font-weight:800;font-size:13.5px}
+.vetinfo .muted{font-size:12.5px}
+/* ---- rede social dos parceiros ---- */
+.vetav{width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none;background:#fff;border:1px solid var(--line)}
+.vetav.ph{display:grid;place-items:center;background:var(--sky);color:var(--brand)}
+.vetav.ph svg{width:24px;height:24px}
+.vetav.sm{width:42px;height:42px}
+.vetav.lg{width:76px;height:76px;border-width:3px;border-color:#fff;box-shadow:0 2px 10px rgba(11,42,91,.15)}
+.vdstories{display:flex;gap:12px;overflow-x:auto;padding:10px 2px 6px;margin:6px -2px 0;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.vdstories::-webkit-scrollbar{display:none}
+.vdstory{flex:none;width:66px;background:none;border:0;padding:0;display:grid;justify-items:center;gap:4px;cursor:pointer;color:inherit}
+.vdstory .vetav{width:58px;height:58px;border:2px solid var(--accent)}
+.vdstory span{font-size:11px;font-weight:700;color:var(--muted);max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vdfeed{display:grid;gap:14px;margin-top:8px}
+.vdpost{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:0 4px 14px rgba(11,42,91,.05)}
+.vdhead{display:flex;gap:10px;align-items:center;background:none;border:0;padding:0;width:100%;text-align:left;cursor:pointer;color:inherit}
+.vdhead.plain{cursor:default}
+.vdhn{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.vdhn b{font-size:15px}
+.vdhn span{font-size:12px;color:var(--muted)}
+.vdtext{margin:10px 0 0;font-size:14.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.vdtext a,.vdsobre a{color:var(--accent-d);font-weight:700}
+.vdmedia{margin-top:10px;border-radius:14px;overflow:hidden}
+.vdmedia img{width:100%;display:block;object-fit:cover;max-height:420px}
+.vdmedia.multi{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.vdmedia.multi img{max-height:200px;height:100%}
+.vdvid{width:100%;display:block;background:#000;max-height:460px;border-radius:14px}
+.vdact{display:flex;gap:6px;align-items:center;margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.vdbtn{display:inline-flex;gap:6px;align-items:center;background:none;border:0;color:var(--muted);font-weight:800;font-size:13px;cursor:pointer;padding:6px 8px;border-radius:10px}
+.vdbtn svg{width:19px;height:19px}
+.vdbtn.on{color:#E11D48}
+.vdbtn.on svg{fill:#E11D48;stroke:#E11D48}
+.vdbtn:last-child{margin-left:auto}
+.vdprof{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 4px 14px rgba(11,42,91,.05)}
+.vdcover{height:120px;background-size:cover;background-position:center;background-color:var(--sky)}
+.vdcover.plain{background:linear-gradient(140deg,#FF7A00,#FFA23A)}
+.vdphd{display:flex;gap:12px;align-items:flex-end;padding:0 14px;margin-top:-34px}
+.vdpn{display:flex;flex-direction:column;min-width:0;gap:1px;padding-bottom:4px}
+.vdpn b{font-size:18px;line-height:1.1}
+.vdpn .muted{font-size:12.5px}
+.vdsobre{margin:12px 14px 2px;font-size:14px;line-height:1.45;white-space:pre-wrap}
+.vdinfo{display:flex;gap:8px;align-items:flex-start;margin:6px 14px 0;font-size:13px;color:var(--muted)}
+.vdinfo svg{width:17px;height:17px;flex:none;margin-top:1px;color:var(--accent)}
+.vdcontact{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px 14px}
+.vdcontact .walink{flex:1 1 120px;padding:9px;font-size:13px}
+.vdcoms{display:grid;gap:10px;max-height:46vh;overflow:auto;margin:4px 0 10px}
+.vdcom{background:var(--sky);border-radius:12px;padding:8px 10px}
+.vdcom p{margin:2px 0 0;font-size:13.5px;white-space:pre-wrap;word-break:break-word}
+.vdcom .danger{margin-top:4px}
+.vdcomform{display:grid;gap:8px}
+.vdcomform textarea{resize:vertical}
+.vdedcover{height:96px;border-radius:12px;background:var(--sky);display:grid;place-items:center;overflow:hidden;margin-bottom:6px}
+.vdedcover img{width:100%;height:100%;object-fit:cover}
+.vdpics{display:flex;flex-wrap:wrap;gap:8px}
+.vdpic{position:relative;width:76px;height:76px;border-radius:10px;overflow:hidden;background:#000}
+.vdpic img,.vdpic video{width:100%;height:100%;object-fit:cover}
+.vdpic button{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:15px;line-height:1;cursor:pointer}
 .sw{width:50px;height:28px;border-radius:999px;border:0;background:var(--line);position:relative;padding:0;flex:none}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
 .sw[aria-checked="true"]{background:var(--accent)}
@@ -647,7 +729,8 @@ button.bnmini:hover .hero,button.bnmini:focus-visible .hero{box-shadow:0 0 0 3px
 .co-foot{position:sticky;bottom:0;margin:4px -16px 0;padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px));background:#fff;border-top:1px solid var(--line);display:grid;gap:8px;box-shadow:0 -8px 20px rgba(11,42,91,.08);z-index:3}
 .co-foot .total{font-size:22px}
 .co-foot .co-ft{font-weight:800;font-size:16px}
-.recnote{font-size:12px;font-weight:800;color:#12663A}
+.recnote{font-size:12.5px;font-weight:800;color:#1C5BB8}
+.recnote::before{content:"\21BB ";font-weight:900}
 .pvmode{display:grid;gap:8px;margin-top:14px}
 .recsel{margin-top:6px;padding:7px 10px;font-size:13px}
 .atop .abell{border:2px solid;border-color:rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;width:38px;height:38px}
@@ -886,7 +969,7 @@ nav.bar button{font-size:10.5px;padding:7px 0;line-height:1.15;text-align:center
     <button data-go="banho"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c3 4 6 6.5 6 10a6 6 0 01-12 0c0-3.5 3-6 6-10z"/></svg>Banho e tosa</button>
     <button data-go="pet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="10" r="1.8"/><circle cx="10" cy="5.8" r="1.8"/><circle cx="14" cy="5.8" r="1.8"/><circle cx="18" cy="10" r="1.8"/><path d="M12 11.5c-2.6 0-5.5 3.8-5.5 6.2 0 1.6 1.4 2.3 2.7 2.3 1.2 0 1.8-.6 2.8-.6s1.6.6 2.8.6c1.3 0 2.7-.7 2.7-2.3 0-2.4-2.9-6.2-5.5-6.2z"/></svg>Meu Pet</button>
     <button data-go="vantagens"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.500l6.100-.9z"/></svg>Vantagens</button>
-    <button data-go="pedidos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Pedidos</button>
+    <button data-go="mais"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Conta</button>
   </nav>
 </div>
 <a class="wafab" id="waFab" hidden target="_blank" rel="noopener" aria-label="Falar com a Gatecão no WhatsApp"></a>
@@ -2302,24 +2385,29 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
 (function(){
 'use strict';
   var ICONS={
-    all:'<circle cx="14" cy="14" r="6"/><circle cx="34" cy="14" r="6"/><circle cx="14" cy="34" r="6"/><circle cx="34" cy="34" r="6"/>',
-    paw:'<ellipse cx="10" cy="22" rx="4.5" ry="6"/><ellipse cx="19" cy="12" rx="4.5" ry="6"/><ellipse cx="31" cy="12" rx="4.5" ry="6"/><ellipse cx="38" cy="22" rx="4.2" ry="5.8" transform="rotate(20 38 22)"/><path d="M24.500 22c7 0 12 6 12 11.500 0 4-3 5.500-6.400 4.800-2.400-.5-3.800-1-5.600-1s-3.200.5-5.600 1C15.500 39.500 12.500 37.500 12.500 33.500 12.500 28 17.500 22 24.500 22z"/>',
-    cat:'<path d="M6 6l9 7a18 18 0 0118 0l9-7v21a18 18 0 01-36 0z"/><circle cx="18" cy="28" r="2.600" fill="#fff"/><circle cx="30" cy="28" r="2.600" fill="#fff"/><path d="M21.500 34h5l-2.500 3z" fill="#fff"/>',
-    bag:'<path d="M12 14h24l4 7v19a4 4 0 01-4 4H12a4 4 0 01-4-4V21z"/><path d="M13 14l3-7h16l3 7" opacity=".55"/><circle cx="24" cy="31" r="6" fill="#fff" opacity=".9"/>',
-    bone:'<g transform="rotate(-35 24 24)"><rect x="10" y="20.500" width="28" height="7" rx="3"/><circle cx="10" cy="19" r="5.200"/><circle cx="10" cy="29" r="5.200"/><circle cx="38" cy="19" r="5.200"/><circle cx="38" cy="29" r="5.200"/></g>',
-    drop:'<path d="M24 4c9 11 15 17 15 25a15 15 0 01-30 0c0-8 6-14 15-25z"/><path d="M16 30a8 8 0 008 8" stroke="#fff" stroke-width="3.200" fill="none" stroke-linecap="round" opacity=".85"/>',
-    ball:'<circle cx="24" cy="24" r="18"/><path d="M8 19c9 5 23 5 32 0M8 29c9-5 23-5 32 0" stroke="#fff" stroke-width="2.800" fill="none" opacity=".85"/>',
-    tag:'<path d="M6 6h19l17 17-19 19L6 25z"/><circle cx="16" cy="16" r="3.800" fill="#fff"/>',
-    bowl:'<path d="M5 24h38a19 19 0 01-19 17A19 19 0 015 24z"/><circle cx="17" cy="16" r="3.600"/><circle cx="25" cy="12" r="3.600"/><circle cx="33" cy="17" r="3.600"/>',
-    bed:'<rect x="5" y="25" width="38" height="15" rx="7"/><rect x="9" y="14" width="30" height="13" rx="6" opacity=".55"/>',
-    scissor:'<g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><circle cx="13" cy="35" r="6"/><circle cx="35" cy="35" r="6"/><path d="M17 30L38 7M31 30L10 7"/></g>',
-    gift:'<rect x="6" y="21" width="36" height="21" rx="3"/><rect x="4" y="12" width="40" height="10" rx="3" opacity=".6"/><path d="M24 12v30" stroke="#fff" stroke-width="3.500"/><path d="M24 12c-6-1-10-4-8-7s9 2 8 7zM24 12c6-1 10-4 8-7s-9 2-8 7z" opacity=".85"/>',
-    star:'<path d="M24 4l6 13 14 2-10 10 2.500 14L24 36l-12.500 7L14 29 4 19l14-2z"/>',
-    spark:'<path d="M24 4l5 14 14 5-14 5-5 14-5-14-14-5 14-5z"/>',
-    pill:'<g transform="rotate(-45 24 24)"><rect x="6" y="15" width="36" height="18" rx="9"/><rect x="24" y="15" width="18" height="18" rx="0" fill="#fff" opacity=".35"/></g>',
-    shield:'<path d="M24 3l17 6v13c0 11-7.500 19-17 23C14.500 41 7 33 7 22V9z"/><path d="M16 24l6 6 10-11" stroke="#fff" stroke-width="3.800" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+    all:'<rect x="7" y="7" width="14" height="14" rx="3.5"/><rect x="27" y="7" width="14" height="14" rx="3.5"/><rect x="7" y="27" width="14" height="14" rx="3.5"/><rect x="27" y="27" width="14" height="14" rx="3.5"/>',
+    paw:'<ellipse cx="12" cy="21" rx="3.4" ry="4.4"/><ellipse cx="20" cy="13" rx="3.4" ry="4.4"/><ellipse cx="28" cy="13" rx="3.4" ry="4.4"/><ellipse cx="36" cy="21" rx="3.4" ry="4.4"/><path d="M24 25c-5 0-9 4.3-9 8.2 0 2.8 2.4 4.3 4.8 3.8 1.9-.4 2.6-.8 4.2-.8s2.3.4 4.2.8c2.4.5 4.8-1 4.8-3.8C33 29.3 29 25 24 25z"/>',
+    cat:'<path d="M11 11l6 5a15 15 0 0114 0l6-5v17a13 13 0 01-26 0z"/><path d="M20 26h.02M28 26h.02"/><path d="M22.5 31h3l-1.5 2z"/>',
+    bag:'<path d="M13 16h22l3 6v16a3 3 0 01-3 3H13a3 3 0 01-3-3V22z"/><path d="M17 16a7 7 0 0114 0"/>',
+    bone:'<path d="M17 24h14"/><circle cx="14" cy="21" r="4"/><circle cx="14" cy="27" r="4"/><circle cx="34" cy="21" r="4"/><circle cx="34" cy="27" r="4"/>',
+    drop:'<path d="M24 7c8 10 13 15 13 21.5A13 13 0 0111 28.5C11 22 16 17 24 7z"/><path d="M18 29a6 6 0 006 6"/>',
+    ball:'<circle cx="24" cy="24" r="16"/><path d="M24 8v32"/><path d="M10 18c8 4 20 4 28 0M10 30c8-4 20-4 28 0"/>',
+    tag:'<path d="M9 9h16l16 16-16 16L9 25z"/><circle cx="17" cy="17" r="2.4"/>',
+    bowl:'<path d="M9 24h30a15 15 0 01-30 0z"/><circle cx="18" cy="17" r="2.2"/><circle cx="24" cy="14" r="2.2"/><circle cx="30" cy="17" r="2.2"/>',
+    bed:'<rect x="9" y="24" width="30" height="14" rx="6"/><path d="M13 24v-3a5 5 0 015-5h12a5 5 0 015 5v3"/>',
+    scissor:'<circle cx="14" cy="34" r="5"/><circle cx="34" cy="34" r="5"/><path d="M18 31L38 9M30 31L10 9"/>',
+    gift:'<rect x="10" y="22" width="28" height="17" rx="2.5"/><path d="M8 15h32v7H8z"/><path d="M24 15v24"/><path d="M24 15c-4.5-1-7.5-3-6-5.5S24 11 24 15zM24 15c4.5-1 7.5-3 6-5.5S24 11 24 15z"/>',
+    star:'<path d="M24 7l5 11 12 1.6-8.7 8 2.2 11.9L24 33.6 11.3 39.5l2.2-11.9-8.7-8L17 18z"/>',
+    spark:'<path d="M24 8l4 12 12 4-12 4-4 12-4-12-12-4 12-4z"/>',
+    pill:'<g transform="rotate(-45 24 24)"><rect x="8" y="16" width="32" height="16" rx="8"/><path d="M24 16v16"/></g>',
+    shield:'<path d="M24 6l15 5v10.5C39 31 32.5 38 24 41 15.5 38 9 31 9 21.5V11z"/><path d="M18 24l4.5 4.5L31 20"/>',
+    pin:'<path d="M24 42s13-10.5 13-21a13 13 0 00-26 0c0 10.5 13 21 13 21z"/><circle cx="24" cy="21" r="5"/>',
+    clock:'<circle cx="24" cy="24" r="16"/><path d="M24 15v9l6 4"/>',
+    globe:'<circle cx="24" cy="24" r="16"/><path d="M8 24h32M24 8c5.5 5 5.5 27 0 32M24 8c-5.5 5-5.5 27 0 32"/>',
+    edit:'<path d="M33 9l6 6M9 39l2.5-8.5L32.5 9l6 6L17.5 36.5z"/>',
+    dots:'<circle cx="24" cy="11" r="2.4"/><circle cx="24" cy="24" r="2.4"/><circle cx="24" cy="37" r="2.4"/>'
   };
-  function svg(name,cls){return '<svg class="'+(cls||'')+'" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">'+ICONS[name]+'</svg>'}
+  function svg(name,cls){return '<svg class="'+(cls||'')+'" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICONS[name]+'</svg>'}
   var HERO_ART='<svg class="art" viewBox="0 0 160 160" aria-hidden="true"><circle cx="86" cy="92" r="60" fill="#fff" opacity=".28"/><path d="M34 40l26 20a52 52 0 0148 0l26-20v60a50 50 0 01-100 0z" fill="#fff"/><path d="M34 40l14 11v18l-14-4zM134 40l-14 11v18l14-4z" fill="#FFB866"/><circle cx="62" cy="96" r="7" fill="#0B2A5B"/><circle cx="106" cy="96" r="7" fill="#0B2A5B"/><circle cx="64" cy="94" r="2" fill="#fff"/><circle cx="108" cy="94" r="2" fill="#fff"/><path d="M76 112h16l-8 9z" fill="#FF7A00"/><path d="M84 121q-8 9-18 5M84 121q8 9 18 5" stroke="#0B2A5B" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
 
   /* ---------- utilidades ---------- */
@@ -2330,6 +2418,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   function pad(n){return String(n).padStart(2,'0')}
   var brl=function(v){return num(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})};
   function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function linkify(s){return esc(s).replace(/\n/g,'<br>').replace(/(https?:\/\/[^\s<]+)/g,function(u){return '<a href="'+u+'" target="_blank" rel="noopener">'+u+'</a>'})}
   function load(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
   function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
   function todayStr(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
@@ -2353,11 +2442,11 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   var APPT_ST=['Agendado','Aguardando','Em atendimento','Pronto para buscar','A caminho de casa','Concluído','Cancelado','Faltou'];
 
   /* ---------- estado ---------- */
-  var D={reviews:[],coupons:[],myOrd:[],myRec:[],banners:[],products:[],promos:[],tables:[],services:[],settings:{},slots:{},status:{},orders:[],appts:[],ready:{},nodb:false,slow:false,customers:[],wallets:{},crm:{},rewards:[],redeems:[],me:null,myRedeems:[],partners:[],rxAll:[],partner:null,myRx:[],rxForMe:[],quotes:[]};
+  var D={reviews:[],coupons:[],myOrd:[],myRec:[],banners:[],products:[],promos:[],tables:[],services:[],settings:{},slots:{},status:{},orders:[],appts:[],ready:{},nodb:false,slow:false,customers:[],wallets:{},crm:{},rewards:[],redeems:[],me:null,myRedeems:[],partners:[],rxAll:[],partner:null,myRx:[],rxForMe:[],quotes:[],vets:[],vetledger:null,clinicVets:[]};
   var X={db:null,user:null,assets:null,uid:null,isAdmin:false,checked:false};
   var state={tab:'loja',cat:'Todos',q:'',cart:load('gc_cart',{}),cartRec:load('gc_cartrec',{}),myOrders:load('gc_orders',[]),myAppts:load('gc_appts',[]),
     ag:Object.assign({svc:'',extras:[],lt:'loja',ltAddr:'',ltBairro:'',ltComp:'',ltPhone:'',day:'',slot:'',pet:'',kind:'Cachorro',size:'',weight:'',coat:'',breed:'',tutor:'',obs:''},load('gc_ag',{})),co:{mode:'Retirada na loja',pay:'Pix',name:''},
-    adm:{tab:'resumo',q:'',ord:'pedidos',cq:'',cseg:'todos'},prof:null,f:{},fCat:'Todos',sort:'rel',rx:load('gc_rx',null)};
+    adm:{tab:'resumo',q:'',ord:'pedidos',cq:'',cseg:'todos'},prof:null,f:{},fCat:'Todos',sort:'rel',rx:load('gc_rx',null),vet:{view:'feed',uid:'',q:''},petSub:''};
   var view=$('#view'),admEl=$('#admin');
   function S(k,d){var v=D.settings[k];return (v==null||v==='')?d:v}
   function byId(list,id){return list.find(function(x){return x.id===id})||null}
@@ -2501,6 +2590,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   /* ---------- ícones extras ---------- */
   var IC_HEART='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0112 7.6a4.3 4.3 0 017.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg>';
   var IC_FILTER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>';
+  var IC_CHAT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 15.5a2 2 0 01-2 2H9l-4 3.5v-3.5H6a2 2 0 01-2-2V6.5a2 2 0 012-2h12a2 2 0 012 2z"/></svg>';
   var IC_WA='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5a9.4 9.4 0 00-8.1 14.2L2.6 21.5l4.9-1.3A9.4 9.4 0 1012 2.5zm0 17.1a7.7 7.7 0 01-3.9-1.1l-.3-.2-2.9.8.8-2.8-.2-.3A7.7 7.7 0 1112 19.6zm4.3-5.8c-.2-.1-1.4-.7-1.6-.8s-.4-.1-.5.1-.6.8-.7.9-.3.2-.5.1a6.3 6.3 0 01-3.1-2.7c-.2-.4.2-.4.7-1.3a.4.4 0 000-.4l-.7-1.7c-.2-.5-.4-.4-.5-.4h-.5a.9.9 0 00-.6.3 2.7 2.7 0 00-.9 2 4.7 4.7 0 001 2.5 10.8 10.8 0 004.1 3.6c1.5.7 2.1.7 2.9.6a2.5 2.5 0 001.6-1.1 2 2 0 00.1-1.1c0-.1-.2-.2-.4-.3z"/></svg>';
 
   var IC_SHARE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;vertical-align:-2px"><path d="M12 15V4m0 0l-3.5 3.5M12 4l3.5 3.5"/><path d="M5 11v8a1 1 0 001 1h12a1 1 0 001-1v-8"/></svg>';
@@ -2577,8 +2667,12 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   /* ---------- busca inteligente ---------- */
   var BRANDS=[['quatree','Quatree'],['qutree','Quatree'],['special dog','Special Dog'],['special cat','Special Cat'],['formula natural','Fórmula Natural'],['golden','Golden'],['farmina','Farmina'],['premier','Premier'],['bionatural','Bionatural'],['avert','Avert'],['ograx','Avert'],['simparic','Simparic'],['nexgard','NexGard'],['bravecto','Bravecto'],['credeli','Credeli'],['revolution','Revolution'],['frontline','Frontline'],['seresto','Seresto'],['origens','Origens'],['granplus','GranPlus'],['gran plus','GranPlus'],['sanol','Sanol'],['virbac','Virbac'],['wellpet','Wellpet'],['ectofend','Ectofend'],['pipicat','Pipicat'],['apoquel','Apoquel'],['biosan','Biosan'],['coraggio','Coraggio'],['organnact','Organnact'],['pumpkin','Pumpkin'],['vetnil','Vetnil'],['agener','Agener'],['elanco','Elanco'],['zoetis','Zoetis'],['ourofino','Ourofino'],['royal canin','Royal Canin'],['pedigree','Pedigree'],['whiskas','Whiskas'],['guabi','Guabi Natural'],['magnus','Magnus'],['three cats','Three Cats'],['three dogs','Three Dogs'],['hidrapet','Hidrapet'],['zelotril','Zelotril'],['nutrisana','Nutrisana'],['promun','Promun']];
   var Q_SYN={cachorro:['cao','dog'],cao:['cachorro','dog'],dog:['cao','cachorro'],gato:['cat','felino'],cat:['gato'],filhote:['puppy','kitten','junior'],
-    antipulga:['pulga','carrapato','antiparasitario'],pulga:['antipulga','carrapato'],carrapato:['antipulga','pulga'],verme:['vermifugo'],
-    petisco:['biscoito','snack','bifinho'],biscoito:['petisco','cookie'],shampoo:['xampu'],xampu:['shampoo'],remedio:['medicamento'],racao:['alimento']};
+    antipulga:['pulga','carrapato','antiparasitario'],pulga:['antipulga','carrapato'],carrapato:['antipulga','pulga'],antiparasitario:['antipulga','pulga','carrapato','vermifugo'],
+    verme:['vermifugo'],vermifugo:['verme','vermicida','verminose'],vermicida:['vermifugo','verme'],
+    petisco:['biscoito','snack','bifinho','osso'],biscoito:['petisco','cookie'],snack:['petisco','bifinho'],bifinho:['petisco','snack'],
+    shampoo:['xampu'],xampu:['shampoo'],remedio:['medicamento','farmacia'],medicamento:['remedio','farmacia'],farmacia:['remedio','medicamento'],
+    racao:['alimento'],alimento:['racao'],areia:['granulado','sanitaria'],granulado:['areia'],tapete:['higienico'],higienico:['tapete'],
+    brinquedo:['toy','mordedor','bolinha'],mordedor:['brinquedo'],coleira:['guia','peitoral']};
   var Q_STOP={de:1,da:1,'do':1,dos:1,das:1,para:1,pra:1,pro:1,com:1,e:1,a:1,o:1,em:1,no:1,na:1,um:1,uma:1};
   var SX={src:null,len:-1};
   function stem(w){if(w.length>4&&/(oes|aes)$/.test(w))return w.slice(0,-3)+'ao';if(w.length>3&&/s$/.test(w)&&!/ss$/.test(w))return w.slice(0,-1);return w}
@@ -2642,6 +2736,19 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     for(pid in sc)if(hit[pid]===toks.length){out[pid]=sc[pid];n++}
     if(!n&&toks.length>1){var half=Math.ceil(toks.length/2);for(pid in sc)if(hit[pid]>=half){out[pid]=sc[pid]/2;n++}return{s:out,partial:n>0}}
     return{s:out,partial:false};
+  }
+  // Busca inteligente de produtos (balcão, picker): usa o mesmo motor do app (sinônimos, erros de digitação, marca/categoria/código) com reserva por trecho.
+  function prodSearch(raw,limit){
+    raw=String(raw||'').trim();if(!raw)return [];
+    var qs=null;try{qs=searchScores(raw)}catch(e){}
+    var list;
+    if(qs&&qs.s&&Object.keys(qs.s).length){
+      list=Object.keys(qs.s).sort(function(a,b){return qs.s[b]-qs.s[a]}).map(function(id){return byId(D.products,id)}).filter(function(p){return p&&p.active!==false});
+    }else{
+      var q=normTxt(raw);
+      list=D.products.filter(function(p){return p.active!==false&&(normTxt(p.name).indexOf(q)>-1||String(p.code||'').indexOf(q)>-1)});
+    }
+    return list.slice(0,limit||12);
   }
 
   /* ---------- filtros e ordenação ---------- */
@@ -2782,20 +2889,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     var home=state.cat==='Todos'&&!q&&!state.showAll&&!nF;
     if(home){
       if(isVet())h+=vetHomeCard();
-      h+=loyStrip();
-      h+=bnCarousel();
-      h+=delStrip();
-      h+=quickTiles(all);
-      var sv=D.services.filter(function(s){return s.active!==false&&!isExtra(s)});
-      if(sv.length){
-        h+='<div class="sec" style="margin-top:4px"><h2>Banho e tosa</h2><span>Agende em 1 minuto</span></div><div class="svcs">';
-        sv.forEach(function(s,i){
-          var mp=mainPrice(s,null);h+='<button class="svc s'+(i%4)+'" data-svc="'+esc(s.id)+'">'+(mp.promo?'<span class="hot">-'+mp.off+'%</span>':s.hot?'<span class="hot">Mais pedido</span>':'')+'<span class="si">'+svg(s.i||'paw')+'</span><b>'+esc(s.name)+'</b><span class="d">'+esc(s.desc||'')+'</span><span class="pp"><span>a partir de '+brl(mp.price)+(mp.promo?' <s style="opacity:.6;font-weight:600">'+brl(mp.full)+'</s>':'')+'</span><i>Agendar</i></span></button>';
-        });
-        h+='</div>';
-      }
-      h+=brandRow(all);
-      h+=homeRows(list);
+      homeLayout().forEach(function(b){if(b.on!==false)h+=blockHtml(b,all,list)});
+      h+='<button class="primary allbtn" data-hcat="*">Ver todos os produtos ('+list.length+')</button>';
       view.innerHTML=h;
       shopBind();
       bnMount();
@@ -2914,21 +3009,21 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   }
   function varCard(g,p,n){
     var pr=priced(p),st=stockOf(p),out=st<=0,it=varItem(g,p),best=bestKgId(g);
-    return '<article class="card vcardp" data-vg="'+esc(g.key)+'" data-n="'+n+'"><div class="tile t'+(n%3)+'" data-open="'+esc(p.id)+'" role="button" tabindex="0" aria-label="Ver guia de '+esc(g.name)+'">'+(out?'<span class="badge out">Esgotado</span>':pr.off?'<span class="badge">-'+pr.off+'%</span>':p.badge?'<span class="badge alt">'+esc(p.badge)+'</span>':'')+tileInner(p)+favBtn(p)+'</div>'+
+    return '<article class="card vcardp" data-vg="'+esc(g.key)+'" data-n="'+n+'"><div class="tile t'+(n%3)+'" data-open="'+esc(p.id)+'" role="button" tabindex="0" aria-label="Ver guia de '+esc(g.name)+'">'+(out?'<span class="badge out">Esgotado</span>':pr.off?'<span class="badge">-'+pr.off+'%</span>':p.badge?'<span class="badge alt">'+esc(p.badge)+'</span>':'')+tileInner(p)+favBtn(p)+(out?'':'<button class="fab" data-add="'+esc(p.id)+'" aria-label="Adicionar '+esc(niceName(g.name))+'">+</button>')+'</div>'+
       '<div class="cbody">'+rateLine(p)+comboTag(p)+'<div class="nm" data-open="'+esc(p.id)+'">'+esc(niceName(g.name))+'</div>'+
       '<div class="vchips" role="radiogroup" aria-label="Tamanho da embalagem">'+g.items.map(function(x){var o=stockOf(x.p)<=0;return '<button class="vchip'+(o?' off':'')+'" data-var="'+esc(x.p.id)+'" role="radio" aria-pressed="'+(x.p.id===p.id)+'">'+fmtQ(x)+'</button>'}).join('')+'</div>'+
       (it.u!=='mg'?'<div class="ppk">'+brl(perKg(p,it.kg))+perLbl(it.u)+(best===p.id?' <span class="bestkg">melhor preço'+perLbl(it.u)+'</span>':'')+'</div>':'')+
       '<div class="pr"><span class="price">'+brl(pr.price)+'</span>'+(pr.off?'<span class="old">'+brl(pr.base)+'</span>':'')+'</div>'+
       (!out&&recInfo(p)?'<div class="recnote">Recompra: '+brl(recInfo(p).price)+'</div>':'')+
-      '<button class="add" data-add="'+esc(p.id)+'" '+(out?'disabled':'')+'>'+(out?'Esgotado':'+ Adicionar')+'</button></div></article>';
+      '</div></article>';
   }
   function plainCard(p,n){
     var pr=priced(p),st=stockOf(p),out=st<=0,ri=!out&&recInfo(p);
-    return '<article class="card"><div class="tile t'+(n%3)+'" data-open="'+esc(p.id)+'" role="button" tabindex="0" aria-label="Ver guia de '+esc(pName(p))+'">'+(out?'<span class="badge out">Esgotado</span>':pr.off?'<span class="badge">-'+pr.off+'%</span>':p.badge?'<span class="badge alt">'+esc(p.badge)+'</span>':'')+tileInner(p)+favBtn(p)+'</div>'+
+    return '<article class="card"><div class="tile t'+(n%3)+'" data-open="'+esc(p.id)+'" role="button" tabindex="0" aria-label="Ver guia de '+esc(pName(p))+'">'+(out?'<span class="badge out">Esgotado</span>':pr.off?'<span class="badge">-'+pr.off+'%</span>':p.badge?'<span class="badge alt">'+esc(p.badge)+'</span>':'')+tileInner(p)+favBtn(p)+(out?'':'<button class="fab" data-add="'+esc(p.id)+'" aria-label="Adicionar '+esc(pName(p))+'">+</button>')+'</div>'+
       '<div class="cbody">'+rateLine(p)+comboTag(p)+'<div class="nm" data-open="'+esc(p.id)+'">'+esc(pName(p))+'</div><div class="un">'+esc(p.desc||'')+'</div>'+
       '<div class="pr"><span class="price">'+brl(pr.price)+'</span>'+(pr.off?'<span class="old">'+brl(pr.base)+'</span>':'')+'</div>'+
       (ri?'<div class="recnote">Recompra: '+brl(ri.price)+'</div>':'')+
-      '<button class="add" data-add="'+esc(p.id)+'" '+(out?'disabled':'')+'>'+(out?'Esgotado':'+ Adicionar')+'</button></div></article>';
+      '</div></article>';
   }
   var HOME_CATS=['Rações','Antiparasitários','Petiscos','Higiene','Farmácia','Brinquedos','Acessórios'];
   function homeRows(list){
@@ -2965,6 +3060,63 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     });
     h+='<button class="primary allbtn" data-hcat="*">Ver todos os produtos ('+list.length+')</button>';
     return h;
+  }
+
+  /* ---------- layout da tela inicial (configurável) ---------- */
+  var LAYOUT_LABELS={loy:'Faixa do Clube',store:'Aberto / fechado',banners:'Banners',delivery:'Faixa de entrega',quick:'Atalhos rápidos',services:'Banho e tosa',brands:'Marcas parceiras',fav:'Favoritos',petrecs:'Para o pet',again:'Compre de novo',ofertas:'Ofertas da semana',best:'Mais vendidos',cat:'Categoria',custom:'Carrossel personalizado'};
+  var LAYOUT_CAROUSEL={fav:1,petrecs:1,again:1,ofertas:1,best:1,cat:1,custom:1};
+  function defaultLayout(){
+    var L=[{k:'loy'},{k:'store'},{k:'banners'},{k:'delivery'},{k:'quick'},{k:'services',title:'Banho e tosa'},{k:'brands'},{k:'fav',title:'Seus favoritos'},{k:'petrecs'},{k:'again',title:'Compre de novo'},{k:'ofertas',title:'Ofertas da semana'},{k:'best',title:'Mais vendidos'}];
+    HOME_CATS.forEach(function(c){L.push({k:'cat',cat:c,title:c})});
+    return L.map(function(b){b.on=true;return b});
+  }
+  function homeLayout(){var L=S('homeLayout',null);if(!Array.isArray(L)||!L.length)return defaultLayout();return L.filter(function(b){return b&&b.k&&LAYOUT_LABELS[b.k]});}
+  function servicesBlock(title){
+    var sv=D.services.filter(function(s){return s.active!==false&&!isExtra(s)});if(!sv.length)return '';
+    var h='<div class="sec" style="margin-top:4px"><h2>'+esc(title||'Banho e tosa')+'</h2><span>Agende em 1 minuto</span></div><div class="svcs">';
+    sv.forEach(function(s,i){var mp=mainPrice(s,null);h+='<button class="svc s'+(i%4)+'" data-svc="'+esc(s.id)+'">'+(mp.promo?'<span class="hot">-'+mp.off+'%</span>':s.hot?'<span class="hot">Mais pedido</span>':'')+'<span class="si">'+svg(s.i||'paw')+'</span><b>'+esc(s.name)+'</b><span class="d">'+esc(s.desc||'')+'</span><span class="pp"><span>a partir de '+brl(mp.price)+(mp.promo?' <s style="opacity:.6;font-weight:600">'+brl(mp.full)+'</s>':'')+'</span><i>Agendar</i></span></button>';});
+    return h+'</div>';
+  }
+  function shelfItems(b,list){
+    var PER=12;
+    if(b.k==='fav')return list.filter(favOn).slice(0,PER);
+    if(b.k==='ofertas')return list.filter(function(p){return priced(p).off>0&&stockOf(p)>0}).sort(function(a,c){return (c.img?1:0)-(a.img?1:0)}).slice(0,PER);
+    if(b.k==='best'){var br=bestRank();if(!Object.keys(br).length)return [];return list.filter(function(p){return rankOf(p,br)<1e4&&stockOf(p)>0}).sort(function(a,c){return rankOf(a,br)-rankOf(c,br)}).slice(0,PER);}
+    if(b.k==='again'){var seen={},out=[];myOrdSrc().slice().sort(function(a,c){return (c.ts||0)-(a.ts||0)}).forEach(function(o){(o.items||[]).forEach(function(i){var p=byId(D.products,i.id);if(!p||p.active===false||stockOf(p)<=0)return;var g=varOf(p),key=g?g.key:p.id;if(seen[key])return;seen[key]=1;out.push(p)})});return out.slice(0,PER);}
+    if(b.k==='cat')return list.filter(function(p){return (p.t||[]).indexOf(b.cat)>-1}).slice(0,PER);
+    if(b.k==='custom')return (b.ids||[]).map(function(id){return byId(D.products,id)}).filter(function(p){return p&&p.active!==false&&stockOf(p)>0});
+    return [];
+  }
+  function petRecRows(list){
+    var h='';
+    ((D.me&&D.me.pets)||[]).slice(0,2).forEach(function(pt){
+      var sp=pt.k==='Gato'?'Gatos':pt.k==='Cachorro'?'Cães':'';if(!sp)return;
+      var am=petAgeM(pt.bd),age=am==null?'':am<12?'Filhote':am>=84?'Sênior':'Adulto',w=num(pt.w),po=sp==='Cães'&&w?(w<=10?'Pequeno':w<=25?'Médio':'Grande'):'';
+      var CT=['Rações','Petiscos','Antiparasitários','Higiene','Brinquedos','Acessórios'];
+      var it=list.filter(function(p){var t=p.t||[];if(t.indexOf(sp)<0||stockOf(p)<=0||!CT.some(function(c){return t.indexOf(c)>-1}))return false;var m=pMeta(p);if(age&&m.ag.length&&m.ag.indexOf(age)<0)return false;if(po&&m.po.length&&m.po.indexOf(po)<0)return false;return true});
+      var sc=function(p){var m=pMeta(p),v=0;if(age&&m.ag.indexOf(age)>-1)v+=3;if(po&&m.po.indexOf(po)>-1)v+=3;if(priced(p).off)v+=2;if((p.t||[]).indexOf('Rações')>-1)v+=1;if(p.img)v+=1;return v};
+      it.sort(function(a,c){return sc(c)-sc(a)||rankOf(a,bestRank())-rankOf(c,bestRank())});
+      if(it.length>=3)h+='<section class="hrow"><div class="sec"><h2>'+esc('Para '+(pt.sx==='F'?'a ':'o ')+pt.n+(age||po?' ('+[po?'porte '+po.toLowerCase():'',age.toLowerCase()].filter(Boolean).join(', ')+')':''))+'</h2></div><div class="hscroll">'+it.slice(0,12).map(prodCard).join('')+'</div></section>';
+    });
+    return h;
+  }
+  function shelfHtml(b,list){
+    if(b.k==='petrecs')return petRecRows(list);
+    var items=shelfItems(b,list);if(!items.length)return '';
+    var title=b.title||(b.k==='cat'?b.cat:LAYOUT_LABELS[b.k]);
+    var more=b.k==='cat'?b.cat:b.k==='fav'?'@fav':b.k==='best'?'@best':b.k==='ofertas'?'*':'';
+    var moreBtn=more?'<button class="seeall" data-hcat="'+esc(more)+'">Ver todos ›</button>':'';
+    return '<section class="hrow"><div class="sec"><h2>'+esc(title)+'</h2>'+moreBtn+'</div><div class="hscroll">'+items.map(prodCard).join('')+'</div></section>';
+  }
+  function blockHtml(b,all,list){
+    if(b.k==='loy')return loyStrip();
+    if(b.k==='store')return storeStrip();
+    if(b.k==='banners')return bnCarousel();
+    if(b.k==='delivery'){var s=storeStatus();return (!s||s.open)?delStrip():'';}
+    if(b.k==='quick')return quickTiles(all);
+    if(b.k==='services')return servicesBlock(b.title);
+    if(b.k==='brands')return brandRow(all);
+    return shelfHtml(b,list);
   }
 
   /* ---------- carrinho ---------- */
@@ -3029,6 +3181,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   function zones(){var z=S('zones',null);return Array.isArray(z)?z.filter(function(x){return x&&x.b}):[]}
   function zoneOf(b){var k=normTxt(b);return zones().filter(function(z){return normTxt(z.b)===k})[0]||null}
   function etaText(){
+    var custom=String(S('etaMsg','')||'').trim();if(custom)return custom;
     var cut=num(S('delCut',15)),d=new Date(),h=d.getHours()+d.getMinutes()/60,wd=d.getDay();
     if(!(cut>0))return '';
     if(wd!==0&&h<cut)return 'Chega hoje';
@@ -3039,6 +3192,19 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   function sameDayPromise(){var c=cutHour();if(!(c>0))return '';return 'Pedidos feitos até as '+c+'h têm entrega no mesmo dia.';}
   function sameDayLive(){var c=cutHour();if(!(c>0))return '';var d=new Date(),h=d.getHours()+d.getMinutes()/60,wd=d.getDay();if(wd!==0&&h<c)return 'Peça agora e receba ainda hoje! 🛵 Pedidos até as '+c+'h chegam no mesmo dia.';return 'Pedidos feitos até as '+c+'h têm entrega no mesmo dia.';}
   function delStrip(){var c=cutHour();if(!(c>0))return '';var d=new Date(),h=d.getHours()+d.getMinutes()/60,wd=d.getDay(),hoje=wd!==0&&h<c;return '<div class="delbar'+(hoje?' live':'')+'">'+IC_MOTO+'<span><b>'+(hoje?'Entrega no mesmo dia':'Entrega rápida')+'</b>Pedidos feitos até as '+c+'h chegam no mesmo dia.</span></div>';}
+  var WD_SHORT=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+  function storeHours(){var h=S('hours',null);return (Array.isArray(h)&&h.length===7)?h:null;}
+  function hm2min(s){var m=String(s||'').match(/^(\d{1,2}):?(\d{2})$/);if(!m)return null;var H=+m[1],M=+m[2];if(H>23||M>59)return null;return H*60+M;}
+  function min2hm(x){var H=Math.floor(x/60),M=x%60;return H+'h'+(M?(M<10?'0'+M:''+M):'');}
+  function storeStatus(){
+    var hrs=storeHours();if(!hrs)return null;
+    var now=new Date(),wd=now.getDay(),cur=now.getHours()*60+now.getMinutes(),td=hrs[wd];
+    if(td&&td.on){var o=hm2min(td.o),c=hm2min(td.c);if(o!=null&&c!=null&&cur>=o&&cur<c)return {open:true,label:'Aberta agora · até '+min2hm(c)};}
+    for(var i=0;i<8;i++){var d=(wd+i)%7,row=hrs[d];if(!row||!row.on)continue;var o2=hm2min(row.o);if(o2==null)continue;if(i===0){if(cur<o2)return {open:false,label:'Fechada · abre hoje às '+min2hm(o2)};continue;}return {open:false,label:'Fechada · abre '+(i===1?'amanhã':WD_SHORT[d])+' às '+min2hm(o2)};}
+    return {open:false,label:'Fechada no momento'};
+  }
+  function storeStrip(){var s=storeStatus();if(!s)return '';return '<div class="delbar'+(s.open?' live':'')+'" style="margin-top:10px"><span style="width:11px;height:11px;border-radius:50%;flex:none;background:'+(s.open?'#1F9D55':'#C2412D')+'"></span><span><b>'+(s.open?'Loja aberta':'Loja fechada')+'</b>'+esc(s.label)+'</span></div>';}
+  function hoursPretty(){var hrs=storeHours();if(!hrs)return '';var out=[];[1,2,3,4,5,6,0].forEach(function(d){var r=hrs[d],o=r&&r.on?hm2min(r.o):null,c=r&&r.on?hm2min(r.c):null;out.push(WD_SHORT[d]+': '+(o!=null&&c!=null?min2hm(o)+' às '+min2hm(c):'fechado'));});return out.join('\n');}
   async function cepFill(cep){
     try{
       var r=await fetch('https://viacep.com.br/ws/'+cep+'/json/');if(!r.ok)return false;var j=await r.json();if(j.erro)return false;
@@ -3084,7 +3250,9 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     prog.forEach(function(x){if(x.falta>0)h+='<div class="combobar">🎉 <span>Faltam <b>'+x.falta+'</b> para fechar o combo <b>'+esc(x.label)+'</b>.</span></div>'});
     cmb.combos.forEach(function(c){h+='<div class="combobar ok">✅ <span>Combo <b>'+esc(c.label)+'</b>'+(c.packs>1?' ('+c.packs+'x)':'')+' aplicado · você economiza <b>'+brl(c.saved)+'</b></span></div>'});
     if(state.rx)h+='<div class="combobar ok">🩺 <span>Receita <b>'+esc(state.rx.code)+'</b>'+(state.rx.vetName?' · Dr(a). '+esc(state.rx.vetName):'')+' · '+num(state.rx.discPct)+'% off'+(rxv.saved>0?' (-'+brl(rxv.saved)+')':'')+'</span><button class="mini danger" id="rxrem">Remover</button></div>';
-    else h+='<button class="btn line" id="rxHave" style="margin-top:10px">🩺 Tenho uma receita do veterinário</button>';
+    var cpc0=state.co.coupon?cpFind(state.co.coupon):null;
+    if(cpc0)h+='<div class="combobar ok"><span>Cupom <b>'+esc(cpc0.code)+'</b> guardado · entra no total ao finalizar</span><button class="mini danger" id="cpRem">Remover</button></div>';
+    h+='<div class="cprow" style="margin-top:12px"><input class="in" id="codeIn" placeholder="Cole um cupom ou código de receita" autocapitalize="characters" autocomplete="off" maxlength="24"><button class="btn alt" id="codeGo">Aplicar</button></div><p class="hint" style="margin:4px 0 0">Recebeu um <b>cupom</b> ou o <b>código da receita</b> do veterinário? Cole aqui que o app reconhece sozinho.</p>';
     var freeMin=num(S('freeMin',99));
     if(freeMin>0){var falta=r2(freeMin-sub),pc=Math.min(100,Math.round(sub/freeMin*100));
       h+='<div class="shipbar'+(falta<=0?' ok':'')+'">'+(falta<=0?'Você ganhou entrega grátis!':'Falta '+brl(falta)+' para entrega grátis')+'<div class="fprog"><i style="width:'+pc+'%"></i></div></div>'}
@@ -3099,8 +3267,23 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     $$('[data-dec]',s).forEach(function(b){b.onclick=function(){var k=b.getAttribute('data-dec');state.cart[k]=(state.cart[k]||1)-1;if(state.cart[k]<=0)delete state.cart[k];persist();openCart()}});
     $$('[data-recsel]',s).forEach(function(sel){sel.onchange=function(){var id=sel.getAttribute('data-recsel'),v=+sel.value;if(v)state.cartRec[id]=v;else delete state.cartRec[id];persist();openCart()}});
     var gp=$('#goPay');if(gp)gp.onclick=function(){openCheckout()};
-    var rh=$('#rxHave');if(rh)rh.onclick=function(){openRxRedeem('')};
+    var cg=$('#codeGo');if(cg)cg.onclick=function(){applyCartCode(($('#codeIn')||{}).value)};
+    var ci=$('#codeIn');if(ci)ci.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();applyCartCode(ci.value)}};
+    var cpr=$('#cpRem');if(cpr)cpr.onclick=function(){state.co.coupon='';persist();toast('Cupom removido');openCart()};
     var rr=$('#rxrem');if(rr)rr.onclick=function(){rxClear();openCart()};
+  }
+  function applyCartCode(raw){
+    var code=String(raw||'').trim().toUpperCase();
+    if(!code){toast('Cole o código do cupom ou da receita');return}
+    var c=cpFind(code);
+    if(c){
+      var lines=cartLines(),sub=r2(lines.reduce(function(a,l){return a+l.price*l.q},0));
+      var r=cpCheck(c,sub,state.co.mode);
+      if(!r.ok&&!r.need){toast(r.msg);return}
+      state.co.coupon=code;persist();toast(r.ok?'Cupom '+code+' aplicado':('Cupom guardado: '+r.msg));openCart();
+      return;
+    }
+    openRxRedeem(code);
   }
 
   function openCheckout(){
@@ -3125,6 +3308,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     lines.forEach(function(l){relatedOf(l.p,12).forEach(function(x){var g=varOf(x),k=g?g.key:x.id;if(inC[x.id]||seenS[k]||stockOf(x)<=0)return;seenS[k]=1;sugg.push(x)})});
     sugg=sugg.slice(0,8);
     if(sugg.length)h+='<div class="cartx"><div class="co-h">Leve junto</div><div class="hscroll">'+sugg.map(function(x){var pr=priced(x);return '<article class="card"><div class="tile t1">'+tileInner(x)+'</div><div class="cbody"><div class="nm" style="font-size:13px">'+esc(pName(x))+'</div><div class="pr"><span class="price">'+brl(pr.price)+'</span></div><button class="add" data-cadd="'+esc(x.id)+'">+ Adicionar</button></div></article>'}).join('')+'</div></div>';
+    var _cst=storeStatus();
+    if(_cst&&!_cst.open)h+='<div class="delnote" style="background:#FFF3E6;border-color:#FFD2A1;color:#7a4a12">'+IC_MOTO+'<span>Estamos fechados agora ('+esc(_cst.label.replace(/^Fechada · /,''))+'). Você pode fazer o pedido — vamos preparar assim que a loja abrir.</span></div>';
     h+='<div class="co-h">Como receber</div><div class="opts">';
     ['Retirada na loja','Entrega'].forEach(function(m){h+='<button class="opt" data-mode="'+m+'" aria-pressed="'+(state.co.mode===m)+'"><b>'+m+'</b><span class="muted">'+(m==='Entrega'?(etaText()?etaText()+' · ':'')+'grátis acima de '+brl(freeMin):'Sem custo')+'</span></button>'});
     h+='</div><div class="co-h">Pagamento</div><div class="opts">';
@@ -3146,7 +3331,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     h+='<label class="f">Seu nome<input class="in" id="cname" value="'+esc(state.co.name||(D.me&&D.me.name)||'')+'" placeholder="Nome para o pedido" autocomplete="name"></label>';
     if(state.co.mode==='Entrega'){
       var A=state.ag;if(!A.ltPhone&&D.me&&D.me.phone)A.ltPhone=fmtPhone(D.me.phone);
-      h+='<div class="co-h">Endereço de entrega</div>'+(sameDayPromise()?'<div class="delnote">'+IC_MOTO+'<span>'+esc(sameDayLive())+'</span></div>':'')+'<div class="addrbox co-addr">'+
+      h+='<div class="co-h">Endereço de entrega</div>'+((_cst&&!_cst.open)?'':(sameDayPromise()?'<div class="delnote">'+IC_MOTO+'<span>'+esc(sameDayLive())+'</span></div>':''))+'<div class="addrbox co-addr">'+
         '<label class="f co-f">CEP<input class="in" id="ccep" inputmode="numeric" maxlength="9" value="'+esc(state.co.cep||'')+'" placeholder="00000-000 (preenche sozinho)" autocomplete="postal-code"></label>'+
         '<label class="f co-f">Rua e número<input class="in" id="caddr" value="'+esc(A.ltAddr)+'" placeholder="Rua das Flores, 120" autocomplete="street-address"></label>'+
         '<div class="two"><label class="f co-f">Bairro'+(zones().length?'<select class="in" id="cbairro"><option value="">Escolha</option>'+zones().map(function(z){return '<option'+(normTxt(z.b)===normTxt(A.ltBairro)?' selected':'')+' value="'+esc(z.b)+'">'+esc(z.b)+(z.fee!==''&&z.fee!=null?' · '+(num(z.fee)?brl(num(z.fee)):'grátis'):'')+'</option>'}).join('')+(A.ltBairro&&!zoneOf(A.ltBairro)?'<option selected value="'+esc(A.ltBairro)+'">'+esc(A.ltBairro)+' (consultar)</option>':'')+'</select>':'<input class="in" id="cbairro" value="'+esc(A.ltBairro)+'" autocomplete="address-level3">')+'</label><label class="f co-f">Complemento<input class="in" id="ccomp" value="'+esc(A.ltComp)+'" placeholder="Apto, bloco"></label></div>'+
@@ -3352,12 +3537,13 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     bindBox();
     $$('.lgtab',document.getElementById('mpov')).forEach(function(b){b.onclick=function(){openLegal(b.getAttribute('data-lg'))}});
   }
-  function hasLojaInfo(){return !!(S('lojaAddr','')||S('lojaHours','')||S('lojaAbout','')||S('lojaIg','')||waNum())}
+  function hasLojaInfo(){return !!(S('lojaAddr','')||S('lojaHours','')||storeHours()||S('lojaAbout','')||S('lojaIg','')||waNum())}
   function igUrl(v){v=String(v||'').trim();if(!v)return '';if(/^https?:\/\//i.test(v))return v;return 'https://instagram.com/'+v.replace(/^@/,'')}
   function openLoja(){
-    var addr=S('lojaAddr',''),hours=S('lojaHours',''),about=S('lojaAbout',''),area=S('lojaArea',''),ig=igUrl(S('lojaIg','')),wa=waUrl('Olá, Gatecão! Vim pelo app.');
+    var addr=S('lojaAddr',''),hours=hoursPretty()||S('lojaHours',''),about=S('lojaAbout',''),area=S('lojaArea',''),ig=igUrl(S('lojaIg','')),wa=waUrl('Olá, Gatecão! Vim pelo app.'),sst=storeStatus();
     var h='<div class="mpcard lgcard lojacard"><div class="mphd"><b>A loja</b><button class="ghost" id="mpX">Fechar</button></div><div class="lgbody">';
     h+='<div class="lojahd">'+svg('paw','')+'<div><b>Gatecão Pet Shop</b>'+(about?'<span>'+esc(about)+'</span>':'')+'</div></div>';
+    if(sst)h+='<div class="lojarow"><span class="st '+(sst.open?'ok':'bad')+'" style="justify-self:start">'+esc(sst.label)+'</span></div>';
     if(addr)h+='<div class="lojarow"><span class="lojak">Endereço</span><a href="https://maps.google.com/?q='+encodeURIComponent(addr)+'" target="_blank" rel="noopener">'+esc(addr)+'</a></div>';
     if(hours)h+='<div class="lojarow"><span class="lojak">Horários</span><div class="lojahours">'+esc(hours).replace(/\n/g,'<br>')+'</div></div>';
     if(area)h+='<div class="lojarow"><span class="lojak">Entrega</span><span>'+esc(area)+'</span></div>';
@@ -3366,6 +3552,40 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     if(ig)h+='<a class="walink iglink" href="'+esc(ig)+'" target="_blank" rel="noopener">'+IC_IG+'Instagram</a>';
     h+='</div></div></div>';
     mpBox(h);bindBox();
+  }
+  var VETQ={q:''};
+  // Diretório público de veterinários (só dados públicos — nome, clínica, especialidade, logo; nunca saldo/comissão).
+  function vetPublicData(pd){pd=pd||{};var s=function(v,n){return String(v==null?'':v).slice(0,n)};return {
+    name:s(pd.name,80),clinica:s(pd.clinica,80),especialidade:s(pd.especialidade,60),crmv:s(pd.crmv,40),
+    logo:pd.logo||'',cover:pd.cover||'',ptype:pd.ptype||'vet',
+    phone:s(pd.phone,20),whats:s(pd.whats||pd.phone,20),insta:s(pd.insta,80),site:s(pd.site,120),
+    rua:s(pd.rua,120),bairro:s(pd.bairro,60),cidade:s(pd.cidade,60),uf:s(pd.uf,2),
+    atende:s(pd.atende,200),sobre:s(pd.sobre,600),
+    active:!!(pd.active!==false&&pd.approved!==false),ts:Date.now()}}
+  function syncVetPublic(uid,pd){if(!uid)return Promise.resolve();try{return X.db.doc('vets/'+uid).set(vetPublicData(pd)).catch(function(){})}catch(e){return Promise.resolve()}}
+  function approvedVets(){return (D.vets||[]).filter(function(p){return p&&p.active!==false&&(p.name||p.clinica)})}
+  function openVets(){VETQ.q='';renderVets()}
+  function renderVets(){
+    var q=normTxt(VETQ.q||'');
+    var list=approvedVets().filter(function(p){if(!q)return true;return normTxt((p.name||'')+' '+(p.clinica||'')+' '+(p.especialidade||'')+' '+(p.crmv||'')).indexOf(q)>-1})
+      .sort(function(a,b){return String(a.name||a.clinica||'').localeCompare(String(b.name||b.clinica||''),'pt-BR')});
+    var h='<div class="mpcard lgcard" style="max-width:520px;text-align:left"><div class="mphd"><b>Veterinários parceiros</b><button class="ghost" id="mpX">Fechar</button></div>';
+    h+='<p class="hint" style="margin:0">Profissionais parceiros da Gatecão. A receita deles sai com desconto pra você comprar aqui no app.</p>';
+    h+='<label class="fld" style="margin:0"><input class="in" id="vetQ" value="'+esc(VETQ.q||'')+'" placeholder="Buscar por nome, clínica ou especialidade" autocomplete="off"></label>';
+    if(!list.length){h+='<div class="hint" style="padding:12px 2px">'+(q?'Nenhum parceiro encontrado para "'+esc(VETQ.q)+'".':'Em breve nossos veterinários parceiros aparecem aqui.')+'</div>';}
+    list.forEach(function(p){
+      h+='<div class="acard" style="margin:0"><div style="display:flex;gap:12px;align-items:center">'+
+        (p.logo?'<img src="/_blob/'+esc(p.logo)+'" alt="" loading="lazy" style="width:54px;height:54px;border-radius:12px;object-fit:cover;flex:none;background:#fff">':'<span style="width:54px;height:54px;border-radius:12px;background:var(--sky);color:var(--brand);display:grid;place-items:center;flex:none">'+svg('shield')+'</span>')+
+        '<div style="min-width:0"><b>'+esc(p.name?('Dr(a). '+p.name):(p.clinica||'Veterinário parceiro'))+'</b>'+
+        (p.especialidade?'<br><span style="font-size:13.5px;color:var(--accent-d);font-weight:700">'+esc(p.especialidade)+'</span>':'')+
+        (p.clinica&&p.name?'<br><span class="muted" style="font-size:12.5px">'+esc(p.clinica)+'</span>':'')+
+        (p.crmv?'<br><span class="muted" style="font-size:12px">CRMV '+esc(p.crmv)+'</span>':'')+
+        '</div></div></div>';
+    });
+    h+='</div>';
+    mpBox(h);
+    var x=$('#mpX');if(x)x.onclick=mpClose;
+    var qi=$('#vetQ');if(qi){qi.oninput=function(){VETQ.q=this.value;renderVets()};qi.focus();try{qi.setSelectionRange(qi.value.length,qi.value.length)}catch(e){}}
   }
   function legalFooterHtml(){
     return '<footer class="lgfoot">'+(hasLojaInfo()?'<button class="lglink" data-act="lojaInfo">A loja</button><span>·</span>':'')+'<button class="lglink" data-act="legalPriv">Privacidade</button><span>·</span><button class="lglink" data-act="legalTermos">Termos de uso</button><span>·</span><span class="lgfv">Gatecão Pet Shop</span></footer>';
@@ -3398,31 +3618,60 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     var c=$('#roleCli');if(c)c.onclick=function(){try{save('gc_rolechosen',1)}catch(e){}mpClose()};
     var v=$('#roleVet');if(v)v.onclick=function(){mpClose();openVetSignup()};
   }
+  var VS={mode:'vet'};
   function openVetSignup(){
     var phone='';try{phone=(window.GCFB&&GCFB.auth&&GCFB.auth.currentUser&&GCFB.auth.currentUser.phoneNumber)||'';}catch(e){}
     phone=String(phone).replace(/^\+55/,'').replace(/\D/g,'');
-    var h='<div class="row"><h2>Cadastro de veterinário</h2><button class="ghost" id="closeSheet">Fechar</button></div>';
-    h+='<p class="hint" style="margin-top:0">Preencha seus dados. A loja revisa e aprova — depois disso suas receitas já saem com desconto pro cliente e você ganha comissão e pontos.</p>';
-    h+='<label class="fld">Nome completo<input class="in" id="vsn" value="'+esc((D.me&&D.me.name)||'')+'" placeholder="Seu nome"></label>';
-    h+='<div class="two"><label class="fld">CRMV<input class="in" id="vsc" placeholder="Ex.: SP-12345"></label><label class="fld">Especialidade<input class="in" id="vse" placeholder="Ex.: Dermatologia"></label></div>';
-    h+='<label class="fld">Clínica / consultório<input class="in" id="vscl" placeholder="Nome da clínica"></label>';
-    h+='<div class="two"><label class="fld">WhatsApp<input class="in" id="vsp" inputmode="tel" value="'+esc(phone?fmtPhone(phone):'')+'" placeholder="(21) 90000-0000"></label><label class="fld">E-mail<input class="in" id="vsm" inputmode="email" placeholder="Opcional"></label></div>';
+    var ph0=phone?fmtPhone(phone):'',nm0=esc((D.me&&D.me.name)||'');
+    var h='<div class="row"><h2>Cadastro de parceiro</h2><button class="ghost" id="closeSheet">Fechar</button></div>';
+    h+='<div class="seg"><button data-vsmode="vet" aria-pressed="'+(VS.mode==='vet')+'">Veterinário</button><button data-vsmode="clinic" aria-pressed="'+(VS.mode==='clinic')+'">Clínica</button><button data-vsmode="cvet" aria-pressed="'+(VS.mode==='cvet')+'">Sou de uma clínica</button></div>';
+    if(VS.mode==='clinic'){
+      h+='<p class="hint" style="margin-top:0">Cadastre sua clínica. A loja aprova e você recebe um <b>código de convite</b> para os veterinários da clínica entrarem. O repasse das comissões é feito pela clínica.</p>';
+      h+='<label class="fld">Nome da clínica<input class="in" id="vscl" value="'+esc(VS.cl||'')+'" placeholder="Ex.: Clínica Vet Amigo"></label>';
+      h+='<div class="two"><label class="fld">Responsável<input class="in" id="vsn" value="'+(VS.n!=null?esc(VS.n):nm0)+'" placeholder="Nome do responsável"></label><label class="fld">CNPJ ou CRMV <small class="muted">(opcional)</small><input class="in" id="vsc" value="'+esc(VS.c||'')+'" placeholder="CNPJ ou CRMV"></label></div>';
+    }else if(VS.mode==='cvet'){
+      h+='<p class="hint" style="margin-top:0">Você faz parte de uma clínica parceira. Peça o <b>código da clínica</b> ao responsável e cole abaixo. Suas receitas têm o seu código; o repasse é feito pela clínica.</p>';
+      h+='<label class="fld">Código da clínica<input class="in" id="vsclin" value="'+esc(VS.code||'')+'" placeholder="Ex.: CL1A2B99" autocapitalize="characters" autocomplete="off" maxlength="12"></label>';
+      h+='<label class="fld">Seu nome<input class="in" id="vsn" value="'+(VS.n!=null?esc(VS.n):nm0)+'" placeholder="Seu nome"></label>';
+      h+='<div class="two"><label class="fld">CRMV<input class="in" id="vsc" value="'+esc(VS.c||'')+'" placeholder="Ex.: SP-12345"></label><label class="fld">Especialidade<input class="in" id="vse" value="'+esc(VS.e||'')+'" placeholder="Ex.: Dermatologia"></label></div>';
+    }else{
+      h+='<p class="hint" style="margin-top:0">Veterinário autônomo (atende a domicílio ou só você). A loja aprova e suas receitas saem com desconto; você ganha comissão e pontos.</p>';
+      h+='<label class="fld">Nome completo<input class="in" id="vsn" value="'+(VS.n!=null?esc(VS.n):nm0)+'" placeholder="Seu nome"></label>';
+      h+='<div class="two"><label class="fld">CRMV<input class="in" id="vsc" value="'+esc(VS.c||'')+'" placeholder="Ex.: SP-12345"></label><label class="fld">Especialidade<input class="in" id="vse" value="'+esc(VS.e||'')+'" placeholder="Ex.: Dermatologia"></label></div>';
+      h+='<label class="fld">Clínica / consultório <small class="muted">(opcional)</small><input class="in" id="vscl" value="'+esc(VS.cl||'')+'" placeholder="Nome da clínica"></label>';
+    }
+    h+='<div class="two"><label class="fld">WhatsApp<input class="in" id="vsp" inputmode="tel" value="'+esc(VS.p!=null?VS.p:ph0)+'" placeholder="(21) 90000-0000"></label><label class="fld">E-mail<input class="in" id="vsm" inputmode="email" value="'+esc(VS.m||'')+'" placeholder="Opcional"></label></div>';
     h+='<button class="primary" id="vssave">Enviar cadastro</button>';
     h+='<button class="ghost" id="vscli">Na verdade sou cliente</button>';
-    $('#overlay').innerHTML=sheetHtml('<div class="co">'+h+'</div>','Cadastro de veterinário');bindClose();
+    $('#overlay').innerHTML=sheetHtml('<div class="co">'+h+'</div>','Cadastro de parceiro');bindClose();
+    function grab(){var g=function(id){var e=$('#'+id);return e?e.value:undefined};VS.n=g('vsn');VS.c=g('vsc');VS.e=g('vse');VS.cl=g('vscl');VS.p=g('vsp');VS.m=g('vsm');VS.code=g('vsclin')}
+    $$('[data-vsmode]').forEach(function(b){b.onclick=function(){grab();VS.mode=b.getAttribute('data-vsmode');openVetSignup()}});
     var cl=$('#vscli');if(cl)cl.onclick=function(){try{save('gc_rolechosen',1)}catch(e){}closeSheet()};
     $('#vssave').onclick=async function(){
-      var nm=$('#vsn').value.trim();if(!nm){toast('Informe seu nome');$('#vsn').focus();return}
-      if(!$('#vsc').value.trim()){toast('Informe seu CRMV');$('#vsc').focus();return}
-      var ph=String($('#vsp').value).replace(/\D/g,'');
-      var data={name:nm,crmv:$('#vsc').value.trim().slice(0,40),especialidade:$('#vse').value.trim().slice(0,60),clinica:$('#vscl').value.trim().slice(0,80),email:$('#vsm').value.trim().slice(0,120),phone:ph,pct:'',active:false,approved:false,selfReg:true,saldo:0,mov:[],pays:[],ts:Date.now()};
-      this.disabled=true;
-      try{
-        await X.db.doc('partners/'+X.uid).set(data);
-        try{await X.db.doc('customers/'+X.uid).set(Object.assign({},D.me||{},{name:nm,phone:ph||((D.me&&D.me.phone)||''),email:data.email||((D.me&&D.me.email)||'')}))}catch(e){}
-        try{save('gc_rolechosen',1)}catch(e){}
-        closeSheet();toast('Cadastro enviado! A loja vai aprovar. Você já pode montar receitas.');render();
-      }catch(e){this.disabled=false;wfail(e)}
+      grab();
+      var nm=String(VS.n||'').trim(),ph=String(VS.p||'').replace(/\D/g,''),email=String(VS.m||'').trim().slice(0,120),crmv=String(VS.c||'').trim().slice(0,40),esp=String(VS.e||'').trim().slice(0,60),btn=this;
+      async function saveCustomer(){try{await X.db.doc('customers/'+X.uid).set(Object.assign({},D.me||{},{name:nm,phone:ph||((D.me&&D.me.phone)||''),email:email||((D.me&&D.me.email)||'')}))}catch(e){}}
+      if(VS.mode==='clinic'){
+        var cname=String(VS.cl||'').trim();if(!cname){toast('Informe o nome da clínica');return}if(!nm){toast('Informe o responsável');return}
+        var data={ptype:'clinic',name:cname.slice(0,80),clinica:cname.slice(0,80),responsavel:nm.slice(0,80),crmv:crmv,especialidade:'',clinCode:genClinCode(),email:email,phone:ph,pct:'',active:false,approved:false,selfReg:true,saldo:0,mov:[],pays:[],ts:Date.now()};
+        btn.disabled=true;
+        try{await X.db.doc('partners/'+X.uid).set(data);await saveCustomer();try{save('gc_rolechosen',1)}catch(e){}VS={mode:'vet'};closeSheet();toast('Clínica cadastrada! A loja vai aprovar e liberar seu código de convite.');render()}catch(e){btn.disabled=false;wfail(e)}
+        return;
+      }
+      if(VS.mode==='cvet'){
+        if(!nm){toast('Informe seu nome');return}if(!crmv){toast('Informe seu CRMV');return}
+        var ccode=String(VS.code||'').trim().toUpperCase();if(!ccode){toast('Informe o código da clínica');return}
+        btn.disabled=true;
+        var clin=null;try{var cs=await X.db.doc('clinics/'+ccode).get();if(cs&&cs.exists)clin=cs.data()}catch(e){}
+        if(!clin||clin.active===false){btn.disabled=false;toast('Código de clínica inválido. Confira com o responsável.');return}
+        var data2={ptype:'cvet',clinicUid:clin.uid,clinicName:clin.name||'',name:nm.slice(0,80),crmv:crmv,especialidade:esp,clinica:clin.name||'',email:email,phone:ph,pct:'',active:false,approved:false,selfReg:true,saldo:0,mov:[],pays:[],ts:Date.now()};
+        try{await X.db.doc('partners/'+X.uid).set(data2);await saveCustomer();try{save('gc_rolechosen',1)}catch(e){}VS={mode:'vet'};closeSheet();toast('Cadastro enviado! Você entrou na clínica '+(clin.name||'')+'. A loja vai aprovar.');render()}catch(e){btn.disabled=false;wfail(e)}
+        return;
+      }
+      if(!nm){toast('Informe seu nome');return}if(!crmv){toast('Informe seu CRMV');return}
+      var data3={ptype:'vet',name:nm.slice(0,80),crmv:crmv,especialidade:esp,clinica:String(VS.cl||'').trim().slice(0,80),email:email,phone:ph,pct:'',active:false,approved:false,selfReg:true,saldo:0,mov:[],pays:[],ts:Date.now()};
+      btn.disabled=true;
+      try{await X.db.doc('partners/'+X.uid).set(data3);await saveCustomer();try{save('gc_rolechosen',1)}catch(e){}VS={mode:'vet'};closeSheet();toast('Cadastro enviado! A loja vai aprovar. Você já pode montar receitas.');render()}catch(e){btn.disabled=false;wfail(e)}
     };
   }
   function openWelcome(force){
@@ -3926,7 +4175,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
         (PV.rec?'<div class="chips" style="flex-wrap:wrap" role="radiogroup" aria-label="Intervalo">'+recDays().map(function(d){return '<button class="chip" data-pvdays="'+d+'" aria-pressed="'+(PV.rec===d)+'">A cada '+d+' dias</button>'}).join('')+'</div>':'')+'</div>';
     }
 
-    h+='<div class="facts"><div class="fact"><span>Retirada</span><b>Grátis na loja</b></div><div class="fact"><span>Entrega</span><b>'+(freeMin?'Grátis acima de '+brl(freeMin):'Taxa de '+brl(fee))+'</b></div>';
+    h+='<div class="facts"><div class="fact"><span>Retirada</span><b>Grátis na loja</b></div><div class="fact"><span>Entrega</span><b>'+(etaText()?esc(etaText())+' · ':'')+(freeMin?'grátis acima de '+brl(freeMin):'taxa de '+brl(fee))+'</b></div>';
     if(X.uid&&typeof wal==='function'){var ev=earnFor(pr.price,wal(X.uid).life);if(ev.pts>0)h+='<div class="fact"><span>Você ganha</span><b>'+ev.pts+' pontos'+(ev.cash>0?' + '+brl(ev.cash):'')+'</b></div>'}
     if(p.code)h+='<div class="fact"><span>Código</span><b>'+esc(p.code)+'</b></div>';
     h+='</div>';
@@ -4078,6 +4327,50 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     $$('[data-recdel]',view).forEach(function(b){b.onclick=function(){if(b.getAttribute('data-sure')!=='1'){b.setAttribute('data-sure','1');b.textContent='Toque de novo';return}var id=b.getAttribute('data-recdel'),r=D.myRec.filter(function(x){return x.id===id})[0];recPatch(X.uid,id,{active:false,deleted:true}).then(function(){toast('Recompra cancelada');if(r&&typeof storeNotify==='function')storeNotify('pedido','Recompra cancelada',r.q+' x '+r.n)})}});
   }
   /* ---------- navegação ---------- */
+  var IC_M_USER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>';
+  var IC_M_HEART='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.5-7-9.6A3.6 3.6 0 0112 7a3.6 3.6 0 017 3.4C19 15.5 12 20 12 20z"/></svg>';
+  var IC_M_STORE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9l1-4h14l1 4M4 9v11h16V9M4 9h16M9 20v-5h6v5"/></svg>';
+  var IC_M_DOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7zM14 3v5h5M9 13h6M9 17h6"/></svg>';
+  var IC_M_GEAR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2 2M16.4 16.4l2 2M18.4 5.6l-2 2M7.6 16.4l-2 2"/></svg>';
+  var IC_M_OUT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H6a2 2 0 00-2 2v12a2 2 0 002 2h4M16 12H9M16 12l-3-3M16 12l-3 3"/></svg>';
+  function renderMais(){
+    if(D.nodb){view.innerHTML=noDbBox();return}
+    var nm=D.me&&D.me.name?firstName(D.me):'';
+    var h='<section class="accthero"><div><b>'+(X.uid?('Olá'+(nm?', '+esc(nm):'')+'! 👋'):'Olá! 👋')+'</b><span>'+(X.uid?'Bem-vindo à sua conta Gatecão':'Entre ou cadastre-se para aproveitar tudo')+'</span></div>'+(!X.uid&&window.GCFB?'<button class="acctlogin" data-login="1">Entrar</button>':'')+'</section>';
+    function grp(title,rows){rows=rows.filter(Boolean);if(!rows.length)return '';var s='<div class="acctgrp"><h3>'+esc(title)+'</h3><div class="acctrows">';rows.forEach(function(r){s+='<button class="acctrow'+(r.danger?' danger':'')+'" '+r.attr+'><span class="ai">'+r.icon+'</span><span class="al">'+esc(r.label)+'</span><span class="ac">›</span></button>'});return s+'</div></div>'}
+    function go2(t){return 'data-go2="'+t+'"'}
+    function act(a){return 'data-act="'+a+'"'}
+    h+=grp('Minha conta',[
+      {icon:IC_M_USER,label:'Meus dados e pets',attr:go2('pet')},
+      {icon:svg('bag'),label:'Meus pedidos',attr:go2('pedidos')},
+      {icon:svg('paw'),label:'Meu Pet e receitas',attr:go2('pet')},
+      {icon:IC_M_HEART,label:'Meus favoritos',attr:act('mais_fav')}
+    ]);
+    h+=grp('Vantagens',[
+      {icon:svg('star'),label:'Clube de vantagens',attr:go2('vantagens')},
+      {icon:svg('gift'),label:'Indicar amigos',attr:act('mais_ref')}
+    ]);
+    h+=grp('Serviços',[
+      {icon:svg('drop'),label:'Banho e tosa',attr:go2('banho')},
+      {icon:svg('shield'),label:'Meu parceiro vet',attr:act('mais_vets')}
+    ]);
+    h+=grp('Loja e ajuda',[
+      hasLojaInfo()?{icon:IC_M_STORE,label:'A loja (endereço e horário)',attr:act('lojaInfo')}:null,
+      X.uid?{icon:BELL_SVG,label:'Avisos',attr:act('mais_inbox')}:null,
+      waNum()?{icon:IC_WA,label:'Falar no WhatsApp',attr:act('mais_wa')}:null
+    ]);
+    h+=grp('Aplicativo',[
+      isVet()?{icon:svg('pill'),label:'Vet parceiro',attr:act('rxOpen')}:null,
+      (!isVet()&&X.uid&&window.GCFB)?{icon:svg('pill'),label:'Seja um parceiro (vet ou clínica)',attr:act('vetSignup')}:null,
+      {icon:IC_SHARE,label:'Instalar o app no celular',attr:act('installApp')},
+      {icon:IC_M_DOC,label:'Termos de uso',attr:act('legalTermos')},
+      {icon:IC_M_DOC,label:'Privacidade',attr:act('legalPriv')},
+      X.isAdmin?{icon:IC_M_GEAR,label:'Gestão da loja',attr:go2('gestao')}:null,
+      (X.uid&&window.GCFB)?{icon:IC_M_OUT,label:'Sair da conta',attr:act('mais_logout'),danger:true}:null
+    ]);
+    h+='<p class="note" style="margin:18px 0 4px">Gatecão Pet Shop</p>';
+    view.innerHTML=h;
+  }
   function render(){
     if(state.tab==='caixa'){var wf0=$('#waFab');if(wf0)wf0.hidden=true;if(window.GCPDV)GCPDV.show();return}
     if(window.GCPDV)GCPDV.hide();
@@ -4098,10 +4391,12 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     maybeRoleChoice();
     if(PV.pending&&D.ready.products){var pp=PV.pending;PV.pending=null;showProduct(pp,true)}
     else if(PV.id)renderPview();
-    if(state.tab==='loja'){renderCats();renderShop()}else if(state.tab==='banho')renderBanho();else if(state.tab==='vantagens')renderVantagens();else if(state.tab==='pet')renderPet();else renderPedidos();
+    if(state.tab==='loja'){renderCats();renderShop()}else if(state.tab==='banho')renderBanho();else if(state.tab==='vantagens')renderVantagens();else if(state.tab==='pet')renderPet();else if(state.tab==='mais')renderMais();else if(state.tab==='vet')renderVetPage();else if(state.tab==='vetdir')renderVetDir();else renderPedidos();
   }
   function go(tab){
     if(PV.id)hidePview();
+    if(tab==='pet')state.petSub='';
+    if(tab==='vetdir')state.vet={view:'feed',uid:'',q:''};
     state.tab=tab;
     if(location.hash!=='#'+tab)history.replaceState(null,'','#'+tab);
     window.scrollTo(0,0);
@@ -4110,7 +4405,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   }
 
   /* ================= GESTÃO ================= */
-  var ATABS=[['resumo','Resumo'],['relatorios','Relatórios'],['produtos','Produtos'],['promos','Promoções'],['tabelas','Tabelas de preço'],['pedidos','Pedidos'],['painel','Painel banho'],['clientes','Clientes'],['parceiros','Parceiros'],['vantagens','Vantagens'],['mensagens','Mensagens'],['servicos','Serviços'],['banners','Banners'],['loja','Loja']];
+  var ATABS=[['resumo','Resumo'],['layout','Layout'],['relatorios','Relatórios'],['produtos','Produtos'],['promos','Promoções'],['tabelas','Tabelas de preço'],['pedidos','Pedidos'],['painel','Painel banho'],['clientes','Clientes'],['parceiros','Parceiros'],['vantagens','Vantagens'],['mensagens','Mensagens'],['servicos','Serviços'],['banners','Banners'],['loja','Loja']];
   function wfail(e){toast(e&&e.code==='invalid_argument'?'Sem permissão para salvar':'Não foi possível salvar. Tente de novo.')}
   function allOrders(){
     var out=[];
@@ -4223,7 +4518,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     (function(){var bar=$('.atabs',admEl);if(bar&&!bar._wx){bar._wx=1;bar.addEventListener('wheel',function(e){if(e.ctrlKey)return;var dy=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;if(!dy||bar.scrollWidth<=bar.clientWidth+1)return;bar.scrollLeft+=(e.deltaMode===1?dy*16:dy);e.preventDefault()},{passive:false})}})();
     var m=$('#aMain');
     if(D.nodb){m.innerHTML=noDbBox();return}
-    var fn={relatorios:aRelatorios,resumo:aResumo,balcao:aBalcao,produtos:aProdutos,promos:aPromos,tabelas:aTabelas,pedidos:aPedidos,painel:aBanhoPainel,clientes:aClientes,parceiros:aParceiros,vantagens:aVantagens,mensagens:aMensagens,servicos:aServicos,banners:aBanners,loja:aLoja}[tab];
+    var fn={relatorios:aRelatorios,resumo:aResumo,layout:aLayout,balcao:aBalcao,produtos:aProdutos,promos:aPromos,tabelas:aTabelas,pedidos:aPedidos,painel:aBanhoPainel,clientes:aClientes,parceiros:aParceiros,vantagens:aVantagens,mensagens:aMensagens,servicos:aServicos,banners:aBanners,loja:aLoja}[tab];
     fn(m);
     m.onclick=function(e){var b=e.target.closest('[data-act]');if(b&&ACT[b.getAttribute('data-act')])ACT[b.getAttribute('data-act')](b.getAttribute('data-id'),b)};
     m.onchange=function(e){var t=e.target;if(t.getAttribute&&t.getAttribute('data-chg')&&CHG[t.getAttribute('data-chg')])CHG[t.getAttribute('data-chg')](t.getAttribute('data-id'),t)};
@@ -4281,6 +4576,10 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       '<label class="fld">Nome<input class="in" id="ncN" placeholder="Nome do cliente"></label>'+
       '<label class="fld">Telefone com DDD<input class="in" id="ncT" inputmode="tel" value="'+esc(phone?fmtPhone(phone):'')+'" placeholder="(11) 90000-0000"></label>'+
       '<div class="two"><label class="fld">Pet (opcional)<input class="in" id="ncP" placeholder="Nome do pet"></label><label class="fld">Tipo<select class="in" id="ncK">'+opts(['Cachorro','Gato','Outro'],'Cachorro')+'</select></label></div>'+
+      '<div class="acard" style="margin:0;gap:8px"><b>Endereço <small class="muted" style="font-weight:600">(opcional — para entregas)</small></b>'+
+      '<label class="fld">Rua e número<input class="in" id="ncRua" placeholder="Ex.: Rua das Flores, 120"></label>'+
+      '<div class="two"><label class="fld">Bairro<input class="in" id="ncBairro" placeholder="Bairro"></label><label class="fld">Complemento<input class="in" id="ncComp" placeholder="Apto, bloco"></label></div>'+
+      '<label class="fld">Ponto de referência<input class="in" id="ncRef" placeholder="Ex.: ao lado da padaria"></label></div>'+
       '<button class="primary" id="ncSave">Cadastrar cliente</button>';
     $('#overlay').innerHTML=sheetHtml(h,'Novo cliente');bindClose();
     if(ex){$('#ncUse').onclick=function(){closeSheet();cb({id:ex.id,name:ex.name,phone:ex.phone,pets:ex.pets||[]})}}
@@ -4289,8 +4588,11 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       if(!name){toast('Informe o nome');$('#ncN').focus();return}
       if(ph&&(ph.length<10||ph.length>11)){toast('Confira o telefone com DDD');$('#ncT').focus();return}
       var pets=$('#ncP').value.trim()?[{n:$('#ncP').value.trim().slice(0,40),k:$('#ncK').value}]:[];
+      var rua=$('#ncRua').value.trim();
+      var addr=rua?{addr:rua.slice(0,160),bairro:$('#ncBairro').value.trim().slice(0,80),comp:$('#ncComp').value.trim().slice(0,120),ref:$('#ncRef').value.trim().slice(0,160),phone:ph}:null;
       var id='loja'+Date.now()+Math.random().toString(36).slice(2,5);
       var data={name:name,phone:ph,email:'',optin:true,pets:pets,ts:Date.now(),upd:Date.now(),by:'loja'};
+      if(addr)data.addr=addr;
       this.disabled=true;
       try{await X.db.doc('customers/'+id).set(data);closeSheet();toast('Cliente cadastrado');cb(Object.assign({id:id},data))}catch(e){this.disabled=false;wfail(e)}
     };
@@ -4327,8 +4629,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     var qce=$('#mbQuoteCancelEdit');if(qce)qce.onclick=function(){MB.quoteId=null;MB.items={};MB.price={};MB.cust=null;MB.addr={};renderAdmin()};
     var res=$('#mbRes');
     $('#mbQ').oninput=function(){
-      var q=normTxt(this.value);if(!q){res.hidden=true;return}
-      var list=D.products.filter(function(p){return p.active!==false&&(normTxt(p.name).indexOf(q)>-1||(p.code||'').indexOf(q)>-1)}).slice(0,10);
+      if(!this.value.trim()){res.hidden=true;return}
+      var list=prodSearch(this.value,12);
       res.hidden=false;res.innerHTML=list.length?list.map(function(p){return '<button data-mbadd="'+esc(p.id)+'"><span>'+esc(pName(p))+'<br><span class="muted" style="font-size:12px">estoque '+stockOf(p)+(num(p.cost)>0?' · custo '+brl(p.cost):' · sem custo')+'</span></span><span class="pz">'+brl(priced(p).price)+'</span></button>'}).join(''):'<button disabled style="color:var(--muted)">Nenhum produto</button>';
     };
     res.onclick=function(e){var b=e.target.closest('[data-mbadd]');if(!b)return;var id=b.getAttribute('data-mbadd');MB.items[id]=(MB.items[id]||0)+1;$('#mbQ').value='';res.hidden=true;mbRender()};
@@ -4952,12 +5254,338 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     if((v=g('rxpet'))!==undefined)RXD.petName=v;if((v=g('rxpk'))!==undefined)RXD.petKind=v;if((v=g('rxobs'))!==undefined)RXD.obs=v;
     if((v=g('rxbreed'))!==undefined)RXD.petBreed=v;if((v=g('rxweight'))!==undefined)RXD.petWeight=v;
     if((v=g('rxcn'))!==undefined)RXD.clientName=v;if((v=g('rxcp'))!==undefined)RXD.clientPhone=v;if((v=g('rxq'))!==undefined)RXD.q=v;}
+  var RX_CATS=['Rações','Petiscos','Antiparasitários','Farmácia','Higiene','Brinquedos','Acessórios'];
+  function vetPartnerCard(){
+    var w=X.uid?wal(X.uid):{points:0,cash:0};
+    if(partnerType(D.partner)==='cvet'){
+      var hc='<div class="acard"><b>Minha parceria</b>';
+      hc+='<p class="hint" style="margin:4px 0 0">Você faz parte da clínica <b>'+esc((D.partner&&D.partner.clinicName)||'parceira')+'</b>. Suas receitas geram <b>pontos</b> pra você usar na Gatecão. O repasse em dinheiro é feito pela própria clínica, com a regra dela.</p>';
+      hc+='<div class="kpis3" style="margin-top:8px"><div><span>Meus pontos</span><b>'+w.points+'</b></div><div><span>Meu cashback</span><b>'+brl(w.cash)+'</b></div><div><span>Receitas</span><b>'+(D.myRx||[]).length+'</b></div></div>';
+      hc+='<p class="hint" style="margin:8px 0 0">Seus pontos valem prêmios, cashback e descontos no clube — veja em <b>Vantagens</b>.</p>';
+      return hc+'</div>';
+    }
+    var saldo=num(D.partner&&D.partner.saldo),pp=partnerPct(D.partner||{});
+    var h='<div class="acard"><b>Minha parceria</b>';
+    h+='<div class="kpis3" style="margin:6px 0 0"><div><span>Meus pontos</span><b>'+w.points+'</b></div><div><span>Cashback</span><b>'+brl(w.cash)+'</b></div><div><span>A receber</span><b>'+brl(saldo)+'</b></div></div>';
+    h+='<p class="hint" style="margin:6px 0 0">O <b>"a receber"</b> é a sua comissão acumulada — a loja paga e zera esse valor. Você também ganha <b>1 ponto a cada R$ 1</b> que seus clientes pagam usando as suas receitas.</p>';
+    h+='<div class="lbl" style="margin-top:12px">Sua comissão por linha de produto</div>';
+    h+='<div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:6px">';
+    RX_CATS.forEach(function(c,i){var pct=pp!=null?pp:rxCommForCat(c);h+='<div class="rowtight" style="padding:9px 12px'+(i<RX_CATS.length-1?';border-bottom:1px solid var(--line)':'')+'"><span>'+esc(c)+'</span><b style="color:var(--brand)">'+String(pct).replace('.',',')+'%</b></div>'});
+    h+='</div>';
+    h+='<p class="hint" style="margin:6px 0 0">'+(pp!=null?'Você tem uma comissão combinada de <b>'+String(pp).replace('.',',')+'%</b> para todas as linhas.':'A comissão vale sobre o valor dos produtos da receita que o cliente comprar.')+(vetApproved()?'':' Começa a valer quando a loja aprovar seu cadastro.')+'</p>';
+    var mov=(D.partner&&D.partner.mov)||[];
+    if(mov.length){h+='<div class="lbl" style="margin-top:12px">Últimos lançamentos</div>';mov.slice(0,6).forEach(function(m){h+='<div class="rowtight" style="font-size:12.5px;padding:7px 2px;border-bottom:1px solid var(--line)"><span class="muted">'+esc(m.desc||(m.client?('Receita · '+m.client):'Comissão'))+'<br>'+fmtTs(m.ts)+'</span><b style="color:'+(num(m.amount)>=0?'var(--brand)':'var(--danger)')+'">'+(num(m.amount)>=0?'+':'')+brl(num(m.amount))+'</b></div>'});}
+    var pays=(D.partner&&D.partner.pays)||[];
+    if(pays.length)h+='<p class="hint" style="margin:6px 0 0">Último pagamento recebido: <b>'+brl(num(pays[0].amount))+'</b> em '+fmtTs(pays[0].ts)+'.</p>';
+    return h+'</div>';
+  }
+  function renderClinicPage(){
+    var p=D.partner||{};
+    var h='<section class="phero"><h2>Clínica parceira</h2><p>'+esc(p.name||p.clinica||'Sua clínica')+'</p>'+svg('shield','art')+'</section>';
+    if(!vetApproved())h+='<div class="combobar">⏳ <span>Cadastro <b>em análise</b> pela loja. Após a aprovação você recebe o <b>código de convite</b> dos seus veterinários.</span></div>';
+    if(vetApproved()&&p.clinCode)h+='<div class="acard"><b>Código de convite da clínica</b><p class="hint" style="margin:4px 0 8px">Passe este código para os veterinários da sua clínica. Eles se cadastram como "Sou de uma clínica" e colam o código — as receitas ficam vinculadas à clínica.</p><div class="rxcode" style="text-align:center">'+esc(p.clinCode)+'</div></div>';
+    h+='<div class="two" style="margin:10px 0 4px"><button class="btn line" data-act="vetProfile">Meu perfil público</button><button class="btn line" data-act="vetPost">Publicar no feed</button></div>';
+    var saldo=num(p.saldo);
+    h+='<div class="acard"><b>A receber da loja</b><div class="kpis3" style="margin:6px 0 0"><div><span>Saldo da clínica</span><b>'+brl(saldo)+'</b></div></div><p class="hint" style="margin:6px 0 0">A loja paga este valor à clínica. Abaixo, quanto cada veterinário gerou desde o último pagamento.</p>';
+    var lastPay=(p.pays&&p.pays[0]&&p.pays[0].ts)||0,byvet={};
+    (p.mov||[]).forEach(function(m){if(num(m.ts)<=lastPay)return;var k=m.vetName||'Clínica';byvet[k]=(byvet[k]||0)+num(m.amount)});
+    var keys=Object.keys(byvet).filter(function(k){return r2(byvet[k])!==0});
+    if(keys.length){keys.sort(function(a,b){return byvet[b]-byvet[a]});h+='<div style="margin-top:10px;border:1px solid var(--line);border-radius:12px;overflow:hidden">';keys.forEach(function(k,i){h+='<div class="rowtight" style="padding:9px 12px'+(i<keys.length-1?';border-bottom:1px solid var(--line)':'')+'"><span>'+esc(k)+'</span><b style="color:var(--brand)">'+brl(r2(byvet[k]))+'</b></div>'});h+='</div>'}
+    else h+='<p class="hint" style="margin-top:8px">Ainda não há comissões neste período.</p>';
+    h+='</div>';
+    var pays=(p.pays||[]);if(pays.length)h+='<p class="hint" style="margin:6px 2px">Último pagamento recebido: <b>'+brl(num(pays[0].amount))+'</b> em '+fmtTs(pays[0].ts)+'.</p>';
+    if(vetApproved()){
+      var vets=(D.clinicVets||[]).slice().sort(function(a,b){var pa=(a.active===false&&a.selfReg)?0:(a.active===false?2:1),pb=(b.active===false&&b.selfReg)?0:(b.active===false?2:1);return pa-pb||String(a.name||'').localeCompare(String(b.name||''),'pt-BR')});
+      var npend=vets.filter(function(v){return v.active===false&&v.selfReg}).length;
+      h+='<div class="sec" style="margin-top:14px"><h2 style="font-size:19px">Meus veterinários</h2><span>'+vets.length+'</span></div>';
+      if(npend)h+='<div class="combobar">⏳ <span><b>'+npend+'</b> aguardando sua aprovação.</span></div>';
+      if(!vets.length)h+='<p class="hint" style="margin-top:0">Nenhum veterinário entrou ainda. Passe o código <b>'+esc(p.clinCode||'')+'</b> para a sua equipe se cadastrar como "Sou de uma clínica".</p>';
+      vets.forEach(function(v){
+        var pend=v.active===false,waiting=pend&&v.selfReg;
+        h+='<div class="acard'+(waiting?' rxnew':'')+'"><div class="rowtight"><b>'+esc(v.name||'Veterinário')+'</b><span class="st '+(pend?(waiting?'warn':'off'):'ok')+'">'+(pend?(waiting?'Aguardando':'Pausado'):'Ativo')+'</span></div>'+
+          '<span class="muted">'+(v.crmv?'CRMV '+esc(v.crmv)+(v.especialidade?' · ':''):'')+(v.especialidade?esc(v.especialidade):'')+(v.phone?' · '+esc(fmtPhone(v.phone)):'')+'</span>'+
+          '<div class="rowtight" style="gap:8px;flex-wrap:wrap;justify-content:flex-start;margin-top:4px">'+
+          (pend?'<button class="btn" data-act="clinVetApprove" data-id="'+esc(v.id)+'">'+(waiting?'Aprovar':'Reativar')+'</button>':'')+
+          (pend?(waiting?'<button class="mini danger" data-act="clinVetPause" data-id="'+esc(v.id)+'">Recusar</button>':''):'<button class="mini danger" data-act="clinVetPause" data-id="'+esc(v.id)+'">Pausar</button>')+
+          '</div></div>';
+      });
+    }
+    view.innerHTML=h;
+  }
+  async function clinSetVet(vetId,on){
+    var v=(D.clinicVets||[]).filter(function(x){return x.id===vetId})[0];if(!v)return;
+    var data=Object.assign({},v);delete data.id;data.active=!!on;if(on)data.approved=true;
+    try{await X.db.doc('partners/'+vetId).set(data);toast(on?'Veterinário aprovado':'Veterinário pausado')}catch(e){wfail(e)}
+  }
+  function renderVetPage(){
+    if(D.nodb){view.innerHTML=noDbBox();return}
+    if(!X.checked){view.innerHTML=loadingBox();return}
+    if(!isVet()){view.innerHTML='<div class="empty-card"><h2>Área do veterinário</h2><p class="muted">Esta área é só para veterinários parceiros. Se você é vet e quer entrar no programa, fale com a loja.</p><button class="btn" data-go2="pet">Voltar</button></div>';return}
+    if(partnerType(D.partner)==='clinic')return renderClinicPage();
+    var nm=(D.partner&&D.partner.name)?('Dr(a). '+D.partner.name):'Veterinário parceiro';
+    var h='<section class="phero"><h2>Vet parceiro</h2><p>'+esc(nm)+((D.partner&&D.partner.clinica)?' · '+esc(D.partner.clinica):'')+'</p>'+svg('pill','art')+'</section>';
+    if(!vetApproved())h+='<div class="combobar">⏳ <span>Seu cadastro está <b>em análise</b> pela loja. Você já pode montar receitas; a comissão e o desconto do cliente começam após a aprovação.</span></div>';
+    h+='<div class="two" style="margin:12px 0 4px"><button class="btn" data-act="vetNew">+ Montar receita</button><button class="btn line" data-act="vetClin">Dados da clínica</button></div>';
+    h+='<div class="two" style="margin:0 0 4px"><button class="btn line" data-act="vetProfile">Meu perfil público</button><button class="btn line" data-act="vetPost">Publicar no feed</button></div>';
+    h+=vetPartnerCard();
+    h+=myPostsSection();
+    var list=(D.myRx||[]).slice().sort(function(a,b){return (b.ts||0)-(a.ts||0)});
+    h+='<div class="sec"><h2>Minhas receitas</h2><span>'+list.length+'</span></div>';
+    if(!list.length)h+='<p class="hint" style="margin-top:0">Você ainda não gerou receitas. Toque em "Montar receita" para começar.</p>';
+    list.forEach(function(r){h+='<div class="acard"><div class="rowtight"><b>'+esc(r.code)+'</b><span class="st '+(r.status==='usada'?'ok':r.status==='cancelada'?'off':'info')+'">'+(r.status==='usada'?'Usada':r.status==='cancelada'?'Cancelada':'Aberta')+'</span></div><span class="muted">'+(r.items||[]).length+' ite'+((r.items||[]).length>1?'ns':'m')+(r.clientName?' · '+esc(r.clientName):'')+' · '+fmtTs(r.ts)+'</span><div class="rowtight"><button class="mini alt" data-rxpdf="'+esc(r.code)+'">PDF</button><button class="mini" data-rxshare="'+esc(r.code)+'">Código</button></div></div>'});
+    view.innerHTML=h;
+  }
+  /* ===== Rede social dos parceiros (Meu parceiro vet) ===== */
+  function vetById(uid){return (D.vets||[]).filter(function(p){return p&&(p.id===uid||p.uid===uid)})[0]||null}
+  function vetDisplay(p){p=p||{};return p.name?('Dr(a). '+p.name):(p.clinica||'Veterinário parceiro')}
+  function vetUid(p){return (p&&(p.id||p.uid))||''}
+  function vetAvatar(p,cls){p=p||{};cls=cls||'';return p.logo?'<img class="vetav '+cls+'" src="/_blob/'+esc(p.logo)+'" alt="" loading="lazy">':'<span class="vetav ph '+cls+'">'+svg('shield')+'</span>'}
+  function waPhone(ph){var d=String(ph||'').replace(/\D/g,'');if(!d)return '';if(d.length<=11)d='55'+d;return 'https://wa.me/'+d}
+  function instaUrl(v){v=String(v||'').trim();if(!v)return '';if(/^https?:/i.test(v))return v;return 'https://instagram.com/'+v.replace(/^@/,'')}
+  function siteUrl(v){v=String(v||'').trim();if(!v)return '';return /^https?:/i.test(v)?v:'https://'+v}
+  function mapsUrl(p){p=p||{};var a=[p.rua,p.bairro,p.cidade,p.uf].filter(Boolean).join(', ');return a?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(a):''}
+  function vetAddr(p){p=p||{};return [p.rua,p.bairro,[p.cidade,p.uf].filter(Boolean).join('/')].filter(Boolean).join(' · ')}
+  function activeVetSet(){var s={};approvedVets().forEach(function(p){s[vetUid(p)]=1});return s}
+  function feedPosts(opt){opt=opt||{};var act=activeVetSet();
+    return (D.vetposts||[]).filter(function(po){
+      if(!po||po.hidden)return false;
+      if(!act[po.vetUid])return false;
+      if(opt.uid&&po.vetUid!==opt.uid)return false;
+      if(opt.q){var p=vetById(po.vetUid)||{};if(normTxt((po.text||'')+' '+vetDisplay(p)+' '+(p.clinica||'')+' '+(p.especialidade||'')).indexOf(opt.q)<0)return false;}
+      return true;
+    }).sort(function(a,b){return (b.ts||0)-(a.ts||0)});
+  }
+  function postMedia(po){
+    var h='';var imgs=po.imgs||(po.img?[po.img]:[]);
+    if(imgs.length){h+='<div class="vdmedia'+(imgs.length>1?' multi':'')+'">'+imgs.slice(0,4).map(function(id){return '<img src="/_blob/'+esc(id)+'" alt="" loading="lazy">'}).join('')+'</div>';}
+    if(po.video)h+='<div class="vdmedia"><video class="vdvid" src="/_blob/'+esc(po.video)+'" controls preload="metadata" playsinline></video></div>';
+    return h;
+  }
+  function postCard(po,showHead){
+    var p=vetById(po.vetUid)||{},liked=(po.likedBy||[]).indexOf(X.uid)>-1,nl=(po.likedBy||[]).length,nc=(po.comments||[]).length;
+    var h='<article class="vdpost">';
+    if(showHead!==false)h+='<button class="vdhead" data-act="vdProf" data-id="'+esc(po.vetUid)+'">'+vetAvatar(p,'sm')+'<span class="vdhn"><b>'+esc(vetDisplay(p))+'</b><span>'+(p.especialidade?esc(p.especialidade)+' · ':'')+fmtTs(po.ts)+'</span></span></button>';
+    else h+='<div class="vdhead plain"><span class="vdhn" style="margin-left:0"><span class="muted">'+fmtTs(po.ts)+'</span></span></div>';
+    if(po.text)h+='<p class="vdtext">'+linkify(po.text)+'</p>';
+    h+=postMedia(po);
+    h+='<div class="vdact"><button class="vdbtn'+(liked?' on':'')+'" data-act="vdLike" data-id="'+esc(po.id)+'">'+IC_HEART+'<span>'+(nl||'')+' Curtir</span></button>'+
+       '<button class="vdbtn" data-act="vdComments" data-id="'+esc(po.id)+'">'+IC_CHAT+'<span>'+(nc||'')+' Comentar</span></button>';
+    if(X.uid===po.vetUid||X.isAdmin)h+='<button class="vdbtn" data-act="vdPostMenu" data-id="'+esc(po.id)+'">'+svg('dots')+'</button>';
+    h+='</div></article>';
+    return h;
+  }
+  function myPostsSection(){
+    if(!X.uid)return '';
+    var mine=(D.vetposts||[]).filter(function(po){return po.vetUid===X.uid}).sort(function(a,b){return (b.ts||0)-(a.ts||0)});
+    var h='<div class="sec" style="margin-top:14px"><h2>Minhas publicações</h2><span>'+mine.length+'</span></div>';
+    if(!mine.length)return h+'<p class="hint" style="margin-top:0">Você ainda não publicou nada. Toque em "Publicar no feed".</p>';
+    h+='<div class="vdfeed">';mine.forEach(function(po){h+=postCard(po,false)+(po.hidden?'<p class="hint" style="margin:-4px 2px 10px">Oculta do feed</p>':'')});h+='</div>';
+    return h;
+  }
+  function renderVetDir(){
+    if(D.nodb){view.innerHTML=noDbBox();return}
+    var S=state.vet||(state.vet={view:'feed',uid:'',q:''});
+    if(S.view==='prof')return renderVetProfile(S.uid);
+    var q=normTxt(S.q||''),all=approvedVets(),posts=feedPosts({q:q});
+    var h='<section class="phero"><h2>Meu parceiro vet</h2><p>As clínicas e veterinários parceiros postam dicas, novidades e bastidores. Siga, curta e comente.</p>'+svg('shield','art')+'</section>';
+    if(isVet()&&vetApproved())h+='<button class="btn" style="width:100%;margin:10px 0 2px" data-act="vetPost">'+svg('edit')+' Publicar no meu perfil</button>';
+    // Tira de parceiros (toque para ver o perfil)
+    if(all.length){
+      var strip=all.slice().sort(function(a,b){return (b.ts||0)-(a.ts||0)});
+      h+='<div class="vdstories">'+strip.map(function(p){return '<button class="vdstory" data-act="vdProf" data-id="'+esc(vetUid(p))+'">'+vetAvatar(p)+'<span>'+esc((p.name||p.clinica||'Vet').split(' ')[0])+'</span></button>'}).join('')+'</div>';
+    }
+    h+='<label class="fld" style="margin:4px 0 2px"><input class="in" id="vetQ" value="'+esc(S.q||'')+'" placeholder="Buscar parceiro, especialidade ou assunto" autocomplete="off"></label>';
+    if(!all.length)h+='<div class="empty-card"><h2>Em breve</h2><p class="muted">Nossos parceiros vão aparecer aqui.</p></div>';
+    else if(!posts.length)h+='<div class="empty-card"><h2>'+(q?'Nada encontrado':'Nenhuma publicação ainda')+'</h2><p class="muted">'+(q?'Tente outro termo ou toque num parceiro acima.':'Toque num parceiro acima para ver o perfil e os contatos.')+'</p></div>';
+    else{h+='<div class="vdfeed">';posts.forEach(function(po){h+=postCard(po,true)});h+='</div>';}
+    view.innerHTML=h;bindVetDir();
+  }
+  function renderVetProfile(uid){
+    var p=vetById(uid);
+    if(!p){state.vet={view:'feed',uid:'',q:''};return renderVetDir();}
+    var posts=feedPosts({uid:uid}),addr=vetAddr(p),wa=waPhone(p.whats||p.phone),ig=instaUrl(p.insta),st=siteUrl(p.site),mp=mapsUrl(p),mine=(X.uid===uid);
+    var h='<div class="row" style="margin-bottom:4px"><button class="ghost" data-act="vdBack">‹ Voltar</button></div>';
+    h+='<div class="vdprof">'+(p.cover?'<div class="vdcover" style="background-image:url(/_blob/'+esc(p.cover)+')"></div>':'<div class="vdcover plain"></div>')+
+      '<div class="vdphd">'+vetAvatar(p,'lg')+'<div class="vdpn"><b>'+esc(vetDisplay(p))+'</b>'+
+      (p.especialidade?'<span class="vetesp">'+esc(p.especialidade)+'</span>':'')+
+      (p.clinica&&p.name?'<span class="muted">'+esc(p.clinica)+'</span>':'')+
+      (p.crmv?'<span class="muted" style="font-size:12px">CRMV '+esc(p.crmv)+'</span>':'')+'</div></div>';
+    if(p.sobre)h+='<p class="vdsobre">'+linkify(p.sobre)+'</p>';
+    var info='';
+    if(addr)info+='<div class="vdinfo">'+svg('pin')+'<span>'+esc(addr)+'</span></div>';
+    if(p.atende)info+='<div class="vdinfo">'+svg('clock')+'<span>'+esc(p.atende)+'</span></div>';
+    if(info)h+=info;
+    var btns=[];
+    if(wa)btns.push('<a class="walink" href="'+esc(wa)+'" target="_blank" rel="noopener">'+IC_WA+'WhatsApp</a>');
+    if(ig)btns.push('<a class="walink iglink" href="'+esc(ig)+'" target="_blank" rel="noopener">'+IC_IG+'Instagram</a>');
+    if(mp)btns.push('<a class="walink" href="'+esc(mp)+'" target="_blank" rel="noopener">'+svg('pin')+'Como chegar</a>');
+    if(st)btns.push('<a class="walink" href="'+esc(st)+'" target="_blank" rel="noopener">'+svg('globe')+'Site</a>');
+    if(btns.length)h+='<div class="vdcontact">'+btns.join('')+'</div>';
+    h+='</div>';
+    if(mine)h+='<div class="two" style="margin:12px 0 2px"><button class="btn" data-act="vetPost">'+svg('edit')+' Publicar</button><button class="btn line" data-act="vetProfile">Editar perfil</button></div>';
+    h+='<div class="sec" style="margin-top:14px"><h2 style="font-size:19px">Publicações</h2><span>'+posts.length+'</span></div>';
+    if(!posts.length)h+='<p class="hint" style="margin-top:0">'+(mine?'Você ainda não publicou nada. Toque em Publicar.':'Nenhuma publicação ainda.')+'</p>';
+    else{h+='<div class="vdfeed">';posts.forEach(function(po){h+=postCard(po,false)});h+='</div>';}
+    view.innerHTML=h;bindVetDir();
+  }
+  function bindVetDir(){
+    var qi=$('#vetQ');if(qi){qi.oninput=function(){state.vet.q=this.value;renderVetDir()};if(state.vet.q){try{qi.focus();qi.setSelectionRange(qi.value.length,qi.value.length)}catch(e){}}}
+  }
+  function postById(id){return (D.vetposts||[]).filter(function(x){return x.id===id})[0]||null}
+  async function vdToggleLike(id){
+    if(!X.uid){toast('Entre na sua conta para curtir');return}
+    var po=postById(id);if(!po)return;var lb=(po.likedBy||[]).slice(),i=lb.indexOf(X.uid);
+    if(i>-1)lb.splice(i,1);else lb.push(X.uid);
+    var data=Object.assign({},po,{likedBy:lb});delete data.id;
+    try{await X.db.doc('vetposts/'+id).set(data)}catch(e){wfail(e)}
+  }
+  function openPostComments(id){
+    var po=postById(id);if(!po)return;var cs=(po.comments||[]).slice().sort(function(a,b){return (a.ts||0)-(b.ts||0)});
+    var canMod=(X.uid===po.vetUid)||X.isAdmin;
+    var h='<div class="mpcard" style="text-align:left;max-width:460px"><div class="mphd"><b>Comentários</b><button class="ghost" id="mpX">Fechar</button></div>';
+    h+='<div class="vdcoms">'+(cs.length?cs.map(function(c,i){return '<div class="vdcom"><b>'+esc(c.name||'Cliente')+'</b> <span class="muted" style="font-size:11px">'+fmtTs(c.ts)+'</span><p>'+esc(c.text||'')+'</p>'+(canMod?'<button class="mini danger" data-cdel="'+i+'">Remover</button>':'')+'</div>'}).join(''):'<p class="hint" style="margin:0">Seja o primeiro a comentar.</p>')+'</div>';
+    if(X.uid)h+='<div class="vdcomform"><textarea class="in" id="vdcin" rows="2" placeholder="Escreva um comentário…" maxlength="400"></textarea><button class="primary" id="vdcsend">Comentar</button></div>';
+    else h+='<p class="hint" style="margin:0">Entre na sua conta para comentar.</p>';
+    h+='</div>';
+    mpBox(h);var x=$('#mpX');if(x)x.onclick=mpClose;
+    $$('[data-cdel]').forEach(function(b){b.onclick=async function(){var idx=+b.getAttribute('data-cdel');var cur=postById(id);if(!cur)return;var arr=(cur.comments||[]).slice();var sorted=arr.slice().sort(function(a,b){return (a.ts||0)-(b.ts||0)});var target=sorted[idx];var real=arr.indexOf(target);if(real>-1)arr.splice(real,1);var dd=Object.assign({},cur,{comments:arr});delete dd.id;try{await X.db.doc('vetposts/'+id).set(dd);openPostComments(id)}catch(e){wfail(e)}}});
+    var snd=$('#vdcsend');if(snd)snd.onclick=async function(){
+      var t=(($('#vdcin')||{}).value||'').trim();if(!t){toast('Escreva algo');return}
+      var cur=postById(id);if(!cur)return;var nm=(D.me&&D.me.name)||'Cliente';
+      var arr=(cur.comments||[]).slice();arr.push({uid:X.uid,name:String(nm).slice(0,40),text:t.slice(0,400),ts:Date.now()});if(arr.length>300)arr=arr.slice(-300);
+      var dd=Object.assign({},cur,{comments:arr});delete dd.id;snd.disabled=true;
+      try{await X.db.doc('vetposts/'+id).set(dd);openPostComments(id)}catch(e){snd.disabled=false;wfail(e)}
+    };
+    var ci=$('#vdcin');if(ci)try{ci.focus()}catch(e){}
+  }
+  function vdPostMenu(id){
+    var po=postById(id);if(!po)return;var mine=(X.uid===po.vetUid);
+    var h='<div class="mpcard" style="max-width:360px"><div class="mphd"><b>Publicação</b><button class="ghost" id="mpX">Fechar</button></div>';
+    if(mine)h+='<button class="btn line" id="pEdit">Editar texto</button>';
+    h+='<button class="btn line" id="pHide">'+(po.hidden?'Mostrar de novo':'Ocultar do feed')+'</button>';
+    h+='<button class="btn danger" id="pDel">Excluir publicação</button></div>';
+    mpBox(h);var x=$('#mpX');if(x)x.onclick=mpClose;
+    var pe=$('#pEdit');if(pe)pe.onclick=function(){mpClose();openVetPost(id)};
+    var ph=$('#pHide');if(ph)ph.onclick=async function(){var dd=Object.assign({},po,{hidden:!po.hidden});delete dd.id;try{await X.db.doc('vetposts/'+id).set(dd);mpClose();toast(dd.hidden?'Publicação oculta':'Publicação visível')}catch(e){wfail(e)}};
+    var pd=$('#pDel');if(pd)pd.onclick=async function(){if(pd.getAttribute('data-s')!=='1'){pd.setAttribute('data-s','1');pd.textContent='Tocar de novo para excluir';return}try{(po.imgs||[]).forEach(function(bid){X.assets&&X.assets.delete&&X.assets.delete(bid).catch(function(){})});if(po.video&&X.assets&&X.assets.delete)X.assets.delete(po.video).catch(function(){});await X.db.doc('vetposts/'+id).delete();mpClose();toast('Publicação excluída')}catch(e){wfail(e)}};
+  }
+  /* ---- lado do parceiro: perfil público + publicar ---- */
+  async function vetUpImg(file){try{var blob=await resizeImage(file,1300);var r=await withRetry(function(){return X.assets.upload(blob,{type:'image/jpeg'})});return r.id}catch(e){toast('Não foi possível enviar a foto');return ''}}
+  async function vetUpVideo(file){
+    if(file.size>60*1024*1024){toast('Vídeo muito grande (máx. 60MB). Grave um clipe mais curto.');return ''}
+    toast('Enviando vídeo… pode levar um tempo.');
+    try{var r=await withRetry(function(){return X.assets.upload(file,{type:file.type||'video/mp4'})});return r.id}catch(e){toast('Não foi possível enviar o vídeo');return ''}
+  }
+  function openVetProfile(){
+    var p=D.partner||{};
+    var h='<div class="row"><h2>Meu perfil público</h2><button class="ghost" id="closeSheet">Fechar</button></div>';
+    h+='<p class="hint" style="margin-top:0">É assim que os clientes veem você em "Meu parceiro vet". Capa, contatos e endereço ajudam o cliente a chegar até você.</p>';
+    h+='<div class="vdedcover" id="vpCoverBox">'+(p.cover?'<img src="/_blob/'+esc(p.cover)+'" alt="capa">':'<span class="muted">Capa (opcional)</span>')+'</div>';
+    h+='<div class="toolbar" style="margin:0 0 6px"><label class="btn alt" style="cursor:pointer">Enviar capa<input type="file" id="vpCover" accept="image/*" hidden></label>'+(p.cover?'<button class="btn line" id="vpCoverRm">Tirar capa</button>':'')+'</div>';
+    h+='<div class="clinlogo" id="vpLogoBox" style="width:84px;height:84px">'+(p.logo?'<img src="/_blob/'+esc(p.logo)+'" alt="logo">':'<span class="muted">Logo</span>')+'</div>';
+    h+='<div class="toolbar" style="margin:0 0 8px"><label class="btn alt" style="cursor:pointer">Enviar logo<input type="file" id="vpLogo" accept="image/*" hidden></label>'+(p.logo?'<button class="btn line" id="vpLogoRm">Tirar logo</button>':'')+'</div>';
+    var isClin=partnerType(p)==='clinic';
+    h+='<label class="fld">'+(isClin?'Nome da clínica':'Seu nome')+'<input class="in" id="vpName" value="'+esc(isClin?(p.clinica||''):(p.name||''))+'" placeholder="'+(isClin?'Clínica Vet Amigo':'Dr(a). ...')+'"></label>';
+    if(!isClin)h+='<label class="fld">Clínica / consultório <small class="muted">(opcional)</small><input class="in" id="vpClin" value="'+esc(p.clinica||'')+'" placeholder="Nome da clínica"></label>';
+    h+='<div class="two"><label class="fld">CRMV<input class="in" id="vpCrmv" value="'+esc(p.crmv||'')+'" placeholder="Ex.: SP-12345"></label><label class="fld">Especialidade<input class="in" id="vpEsp" value="'+esc(p.especialidade||'')+'" placeholder="Ex.: Dermatologia"></label></div>';
+    h+='<label class="fld">Sobre <small class="muted">(bio curta)</small><textarea class="in" id="vpSobre" rows="3" maxlength="600" placeholder="Fale sobre seu atendimento, diferenciais, equipe…">'+esc(p.sobre||'')+'</textarea></label>';
+    h+='<div class="two"><label class="fld">WhatsApp<input class="in" id="vpWhats" inputmode="tel" value="'+esc(p.whats||p.phone||'')+'" placeholder="(21) 90000-0000"></label><label class="fld">Instagram<input class="in" id="vpInsta" value="'+esc(p.insta||'')+'" placeholder="@suaclinica"></label></div>';
+    h+='<label class="fld">Site <small class="muted">(opcional)</small><input class="in" id="vpSite" value="'+esc(p.site||'')+'" placeholder="www.suaclinica.com.br"></label>';
+    h+='<label class="fld">Rua e número<input class="in" id="vpRua" value="'+esc(p.rua||'')+'" placeholder="Rua Exemplo, 123"></label>';
+    h+='<div class="two"><label class="fld">Bairro<input class="in" id="vpBairro" value="'+esc(p.bairro||'')+'" placeholder="Bairro"></label><label class="fld">Cidade / UF<input class="in" id="vpCidade" value="'+esc(p.cidade||'')+'" placeholder="Cidade"></label></div>';
+    h+='<div class="two"><label class="fld">UF<input class="in" id="vpUf" maxlength="2" value="'+esc(p.uf||'')+'" placeholder="RJ" style="text-transform:uppercase"></label><label class="fld">Horário de atendimento<input class="in" id="vpAtende" value="'+esc(p.atende||'')+'" placeholder="Seg a Sex 8h-18h, Sáb 8h-12h"></label></div>';
+    h+='<button class="primary" id="vpSave">Salvar perfil</button>';
+    $('#overlay').innerHTML=sheetHtml('<div class="co">'+h+'</div>','Meu perfil público');bindClose();
+    var newLogo=p.logo||'',newCover=p.cover||'';
+    function setLogo(v){newLogo=v;$('#vpLogoBox').innerHTML=v?'<img src="/_blob/'+esc(v)+'" alt="logo">':'<span class="muted">Logo</span>'}
+    function setCover(v){newCover=v;$('#vpCoverBox').innerHTML=v?'<img src="/_blob/'+esc(v)+'" alt="capa">':'<span class="muted">Capa (opcional)</span>'}
+    var lf=$('#vpLogo');if(lf)lf.onchange=async function(){var f=lf.files&&lf.files[0];if(!f)return;toast('Enviando logo…');var id=await vetUpImg(f);if(id){setLogo(id);toast('Logo enviado. Salve o perfil.')}};
+    var lr=$('#vpLogoRm');if(lr)lr.onclick=function(){setLogo('')};
+    var cf=$('#vpCover');if(cf)cf.onchange=async function(){var f=cf.files&&cf.files[0];if(!f)return;toast('Enviando capa…');var id=await vetUpImg(f);if(id){setCover(id);toast('Capa enviada. Salve o perfil.')}};
+    var cr=$('#vpCoverRm');if(cr)cr.onclick=function(){setCover('')};
+    $('#vpSave').onclick=async function(){
+      var g=function(id){var e=$('#'+id);return e?e.value.trim():''};
+      var nm=g('vpName').slice(0,80),clin=isClin?nm:(g('vpClin').slice(0,80));
+      var data=Object.assign({},D.partner||{},{
+        logo:newLogo,cover:newCover,
+        name:isClin?((p.name||'').slice(0,80)):nm,clinica:clin,
+        crmv:g('vpCrmv').slice(0,40),especialidade:g('vpEsp').slice(0,60),sobre:g('vpSobre').slice(0,600),
+        whats:g('vpWhats').slice(0,20),phone:g('vpWhats').slice(0,20)||((D.partner&&D.partner.phone)||''),
+        insta:g('vpInsta').slice(0,80),site:g('vpSite').slice(0,120),
+        rua:g('vpRua').slice(0,120),bairro:g('vpBairro').slice(0,60),cidade:g('vpCidade').slice(0,60),uf:g('vpUf').toUpperCase().slice(0,2),atende:g('vpAtende').slice(0,200)
+      });
+      this.disabled=true;
+      try{await X.db.doc('partners/'+X.uid).set(data);D.partner=Object.assign({uid:X.uid},data);await syncVetPublic(X.uid,data);closeSheet();toast('Perfil salvo');render()}catch(e){this.disabled=false;wfail(e)}
+    };
+  }
+  var VP={imgs:[],video:''};
+  function openVetPost(editId){
+    var ed=editId?postById(editId):null;
+    VP={imgs:ed?(ed.imgs||[]).slice():[],video:ed?(ed.video||''):'',text:ed?(ed.text||''):''};
+    var h='<div class="row"><h2>'+(ed?'Editar publicação':'Nova publicação')+'</h2><button class="ghost" id="closeSheet">Fechar</button></div>';
+    h+='<label class="fld">Texto<textarea class="in" id="vpText" rows="4" maxlength="1500" placeholder="Escreva uma dica, novidade, promoção, bastidor…">'+esc(VP.text||'')+'</textarea></label>';
+    h+='<div class="fld"><span>Fotos (até 4)</span><div class="vdpics" id="vpImgs"></div><label class="btn alt" style="cursor:pointer;margin-top:6px'+(VP.imgs.length>=4?';display:none':'')+'" id="vpAddImgWrap">+ Foto<input type="file" id="vpImgF" accept="image/*" multiple hidden></label></div>';
+    h+='<div class="fld"><span>Vídeo (opcional, até 60MB)</span><div id="vpVidBox"></div><label class="btn alt" style="cursor:pointer;margin-top:6px'+(VP.video?';display:none':'')+'" id="vpAddVidWrap">+ Vídeo<input type="file" id="vpVidF" accept="video/*" hidden></label></div>';
+    h+='<button class="primary" id="vpPub">'+(ed?'Salvar':'Publicar')+'</button>';
+    $('#overlay').innerHTML=sheetHtml('<div class="co">'+h+'</div>','Publicar');bindClose();
+    function drawImgs(){var box=$('#vpImgs');if(!box)return;box.innerHTML=VP.imgs.map(function(id,k){return '<div class="vdpic"><img src="/_blob/'+esc(id)+'" alt=""><button type="button" data-rmimg="'+k+'">×</button></div>'}).join('');var w=$('#vpAddImgWrap');if(w)w.style.display=VP.imgs.length>=4?'none':'';$$('[data-rmimg]',$('#overlay')).forEach(function(b){b.onclick=function(){VP.imgs.splice(+b.getAttribute('data-rmimg'),1);drawImgs()}})}
+    function drawVid(){var box=$('#vpVidBox');if(!box)return;box.innerHTML=VP.video?'<div class="vdpic vid"><video src="/_blob/'+esc(VP.video)+'" muted preload="metadata"></video><button type="button" id="vpVidRm">×</button></div>':'';var w=$('#vpAddVidWrap');if(w)w.style.display=VP.video?'none':'';var r=$('#vpVidRm');if(r)r.onclick=function(){VP.video='';drawVid()}}
+    drawImgs();drawVid();
+    var imf=$('#vpImgF');if(imf)imf.onchange=async function(){var fs=[].slice.call(this.files||[]);for(var i=0;i<fs.length&&VP.imgs.length<4;i++){toast('Enviando foto…');var id=await vetUpImg(fs[i]);if(id){VP.imgs.push(id);drawImgs()}}this.value=''};
+    var vif=$('#vpVidF');if(vif)vif.onchange=async function(){var f=this.files&&this.files[0];this.value='';if(!f)return;var id=await vetUpVideo(f);if(id){VP.video=id;drawVid();toast('Vídeo pronto. Toque em Publicar.')}};
+    $('#vpPub').onclick=async function(){
+      var t=(($('#vpText')||{}).value||'').trim();
+      if(!t&&!VP.imgs.length&&!VP.video){toast('Escreva algo ou adicione uma foto/vídeo');return}
+      var p=D.partner||{};
+      var base={vetUid:X.uid,vetName:vetDisplay(p),text:t.slice(0,1500),img:'',imgs:VP.imgs.slice(0,4),video:VP.video||'',hidden:false};
+      this.disabled=true;
+      try{
+        if(ed){var dd=Object.assign({},ed,base);delete dd.id;await X.db.doc('vetposts/'+editId).set(dd);}
+        else{await syncVetPublic(X.uid,p);var ref=X.db.collection('vetposts').doc();await ref.set(Object.assign({ts:Date.now(),likedBy:[],comments:[]},base));}
+        closeSheet();toast(ed?'Publicação salva':'Publicado!');render();
+      }catch(e){this.disabled=false;wfail(e)}
+    };
+  }
+  function openVetHub(){
+    var w=X.uid?wal(X.uid):{points:0,cash:0},saldo=num(D.partner&&D.partner.saldo);
+    var nm=(D.partner&&D.partner.name)?('Dr(a). '+D.partner.name):'Veterinário parceiro';
+    var h='<div class="row"><h2>Vet parceiro</h2><button class="ghost" id="closeSheet">Fechar</button></div>';
+    h+='<div class="acard"><b>'+esc(nm)+'</b>'+((D.partner&&D.partner.clinica)?'<br><span class="muted">'+esc(D.partner.clinica)+'</span>':'')+
+      '<div class="kpis3" style="margin-top:8px"><div><span>Pontos</span><b>'+w.points+'</b></div><div><span>Cashback</span><b>'+brl(w.cash)+'</b></div><div><span>A receber</span><b>'+brl(saldo)+'</b></div></div>'+
+      (!vetApproved()?'<div class="combobar" style="margin-top:8px">⏳ <span>Seu cadastro está <b>em análise</b> pela loja.</span></div>':'')+'</div>';
+    function rowv(k,icon,label,sub){return '<button class="acctrow" data-vh="'+k+'"><span class="ai">'+icon+'</span><span class="al">'+label+(sub?'<br><span class="muted" style="font-weight:600;font-size:12px">'+esc(sub)+'</span>':'')+'</span><span class="ac">›</span></button>'}
+    h+='<div class="acctrows" style="margin-top:12px">';
+    h+=rowv('rxnew',svg('pill'),'Montar receita','Prescrever para um paciente');
+    h+=rowv('rxlist',IC_M_DOC,'Minhas receitas','('+(D.myRx||[]).length+')');
+    h+=rowv('earn',svg('star'),'Meus ganhos e comissão','Pontos, a receber e % por linha');
+    h+=rowv('clin',IC_M_STORE,'Dados da clínica','Nome, CRMV, especialidade e logo');
+    h+='</div>';
+    $('#overlay').innerHTML=sheetHtml('<div class="co">'+h+'</div>','Vet parceiro');bindClose();
+    $('#overlay').onclick=function(e){var a=e.target.closest('[data-vh]');if(!a)return;var k=a.getAttribute('data-vh');
+      if(k==='rxnew')openRxBuilder(true);else if(k==='rxlist')openVetRx();else if(k==='earn')openVetEarnings();else if(k==='clin')openClinic();};
+  }
+  function openVetEarnings(){
+    var h='<div class="row"><button class="ghost" id="vhBack">‹ Vet parceiro</button><button class="ghost" id="closeSheet">Fechar</button></div>';
+    h+=vetPartnerCard();
+    $('#overlay').innerHTML=sheetHtml('<div class="co">'+h+'</div>','Meus ganhos');bindClose();
+    var vb=$('#vhBack');if(vb)vb.onclick=openVetHub;
+  }
+  function openVetRx(){
+    var h='<div class="row"><button class="ghost" id="vhBack">‹ Vet parceiro</button><button class="ghost" id="closeSheet">Fechar</button></div><h2 style="margin:0 0 6px">Minhas receitas</h2>';
+    var list=(D.myRx||[]).slice().sort(function(a,b){return (b.ts||0)-(a.ts||0)});
+    if(!list.length)h+='<p class="hint">Você ainda não gerou receitas. Volte e toque em "Montar receita".</p>';
+    list.forEach(function(r){h+='<div class="acard"><div class="rowtight"><b>'+esc(r.code)+'</b><span class="st '+(r.status==='usada'?'ok':r.status==='cancelada'?'off':'info')+'">'+(r.status==='usada'?'Usada':r.status==='cancelada'?'Cancelada':'Aberta')+'</span></div><span class="muted">'+(r.items||[]).length+' ite'+((r.items||[]).length>1?'ns':'m')+(r.clientName?' · '+esc(r.clientName):'')+' · '+fmtTs(r.ts)+'</span><div class="rowtight"><button class="mini alt" data-rxpdf="'+esc(r.code)+'">PDF</button><button class="mini" data-rxshare="'+esc(r.code)+'">Código</button></div></div>'});
+    $('#overlay').innerHTML=sheetHtml('<div class="co">'+h+'</div>','Minhas receitas');bindClose();
+    var vb=$('#vhBack');if(vb)vb.onclick=openVetHub;
+    $('#overlay').onclick=function(e){var a;
+      if((a=e.target.closest('[data-rxshare]'))){var rr=(D.myRx||[]).filter(function(x){return x.code===a.getAttribute('data-rxshare')})[0];if(rr)rxShareView(rr);return}
+      if((a=e.target.closest('[data-rxpdf]'))){var rp=(D.myRx||[]).filter(function(x){return x.code===a.getAttribute('data-rxpdf')})[0];if(rp)rxPdf(rp);return}
+    };
+  }
   function renderRxBuilder(){
-    var h='<div class="row"><h2>Atendimento · receita</h2><button class="ghost" id="closeSheet">Fechar</button></div>';
-    h+='<p class="hint" style="margin-top:0">Monte a receita do paciente: adicione os medicamentos, a orientação de cada um e uma observação geral se precisar.</p>';
+    var h='<div class="row"><button class="ghost" id="vhBack">‹ Vet parceiro</button><button class="ghost" id="closeSheet">Fechar</button></div><h2 style="margin:0 0 4px">Montar receita</h2>';
+    h+='<p class="hint" style="margin-top:0">Adicione os medicamentos, a orientação de cada um e uma observação geral se precisar.</p>';
     if(!vetApproved())h+='<div class="combobar">⏳ <span>Seu cadastro de veterinário está <b>em análise</b>. Você já pode montar receitas; o <b>desconto do cliente e a sua comissão</b> começam quando a loja aprovar seu cadastro.</span></div>';
-    var vw=X.uid?wal(X.uid):null;
-    if(vw&&vetApproved())h+='<div class="combobar ok">⭐ <span>Seu clube de parceiro: <b>'+vw.points+' pontos</b> · '+brl(vw.cash)+' de cashback. Você ganha <b>1 ponto por R$1</b> que seus clientes pagarem com suas receitas.</span></div>';
     h+='<div class="acard"><div class="rowtight"><b>Paciente</b><button class="mini alt" id="rxclinic">Dados da clínica</button></div><div class="two"><label class="fld">Nome do pet<input class="in" id="rxpet" value="'+esc(RXD.petName||'')+'" placeholder="Ex.: Rex"></label><label class="fld">Espécie<select class="in" id="rxpk">'+['Cão','Gato','Outro'].map(function(k){return '<option'+(RXD.petKind===k?' selected':'')+'>'+k+'</option>'}).join('')+'</select></label></div><div class="two"><label class="fld">Raça<input class="in" id="rxbreed" value="'+esc(RXD.petBreed||'')+'" placeholder="Ex.: SRD"></label><label class="fld">Peso<input class="in" id="rxweight" value="'+esc(RXD.petWeight||'')+'" placeholder="Ex.: 8,5 kg"></label></div></div>';
     h+='<div class="acard"><div class="rowtight"><b>Para um cliente específico</b><button class="sw" id="rxfc" role="switch" aria-checked="'+(RXD.forClient?'true':'false')+'"></button></div>'+
       (RXD.forClient?'<label class="fld">Nome do cliente<input class="in" id="rxcn" value="'+esc(RXD.clientName)+'" placeholder="Nome do tutor"></label><label class="fld">WhatsApp do cliente<input class="in" id="rxcp" inputmode="tel" value="'+esc(RXD.clientPhone)+'" placeholder="(21) 90000-0000"></label><p class="hint">A receita aparece no app dele (quando ele usa o mesmo telefone) e você também recebe o código.</p>':'<p class="hint">Sem cliente: gera um código que você passa pra qualquer pessoa usar no app.</p>')+'</div>';
@@ -4975,13 +5603,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     h+='</div>';
     h+='<div class="acard"><b>Observação geral</b><textarea class="in" id="rxobs" rows="3" maxlength="500" placeholder="Observação avulsa para o tutor (ex.: retornar em 15 dias, jejum antes do exame...)">'+esc(RXD.obs||'')+'</textarea></div>';
     h+='<button class="primary" id="rxgen"'+(RXD.order.length?'':' disabled')+'>Gerar receita'+(RXD.order.length?' · '+RXD.order.length+' ite'+(RXD.order.length>1?'ns':'m'):'')+'</button>';
-    if((D.myRx||[]).length){
-      h+='<div class="sec"><h2>Minhas receitas</h2><span>'+D.myRx.length+'</span></div>';
-      D.myRx.slice().sort(function(a,b){return (b.ts||0)-(a.ts||0)}).slice(0,10).forEach(function(r){
-        h+='<div class="acard"><div class="rowtight"><b>'+esc(r.code)+'</b><span class="st '+(r.status==='usada'?'ok':r.status==='cancelada'?'off':'info')+'">'+(r.status==='usada'?'Usada':r.status==='cancelada'?'Cancelada':'Aberta')+'</span></div><span class="muted">'+(r.items||[]).length+' ite'+((r.items||[]).length>1?'ns':'m')+(r.clientName?' · '+esc(r.clientName):'')+' · '+fmtTs(r.ts)+'</span><div class="rowtight"><button class="mini alt" data-rxpdf="'+esc(r.code)+'">PDF</button><button class="mini" data-rxshare="'+esc(r.code)+'">Código</button></div></div>';
-      });
-    }
     $('#overlay').innerHTML=sheetHtml('<div class="co">'+h+'</div>','Montar receita');bindClose();
+    var vb0=$('#vhBack');if(vb0)vb0.onclick=function(){closeSheet();if(state.tab!=='vet')go('vet')};
     var fc=$('#rxfc');if(fc)fc.onclick=function(){rxGrabFields();RXD.forClient=!RXD.forClient;renderRxBuilder()};
     var cn=$('#rxcn');if(cn)cn.oninput=function(){RXD.clientName=cn.value};
     var cp=$('#rxcp');if(cp)cp.oninput=function(){RXD.clientPhone=cp.value};
@@ -5189,6 +5812,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   function rxDiscForProd(p){if(!p)return rxDiscPct();var t=p.t||[];for(var i=0;i<t.length;i++){var m=rxDiscByCat();if(m[t[i]]!=null&&m[t[i]]!=='')return Math.max(0,Math.min(50,num(m[t[i]])))}return rxDiscPct()}
   function partnerOf(uid){return (D.partners||[]).filter(function(x){return x.id===uid})[0]||null}
   function partnerPct(p){return (p&&p.pct!=null&&p.pct!=='')?Math.max(0,Math.min(90,num(p.pct))):null}
+  function partnerType(p){return (p&&p.ptype)||'vet'}
+  function genClinCode(){return 'CL'+Math.random().toString(36).replace(/[^a-z0-9]/g,'').slice(0,4).toUpperCase()+String(Date.now()).slice(-2)}
   function isVet(){return !!D.partner}
   function vetApproved(){return !!(D.partner&&D.partner.active!==false&&D.partner.approved!==false)}
   function isPartner(){return vetApproved()}
@@ -5209,17 +5834,43 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       '<button class="primary" data-act="rxCfgSave">Salvar regras</button></div>';
     h+='<div class="acard"><b>Adicionar parceiro</b><p class="hint">O vet precisa ter criado a conta no app (pelo telefone). Na visita, peça pra ele entrar e já cadastre aqui pelo nome ou telefone.</p>'+
       '<input class="in" id="rxpq" placeholder="Buscar cliente por nome ou telefone" autocomplete="off"><div id="rxpres" class="picklist" hidden></div></div>';
+    var clinics=ps.filter(function(x){return x.ptype==='clinic'});
+    var cvetsBy={};ps.filter(function(x){return x.ptype==='cvet'}).forEach(function(v){(cvetsBy[v.clinicUid]=cvetsBy[v.clinicUid]||[]).push(v)});
+    var solos=ps.filter(function(x){return (x.ptype||'vet')==='vet'});
+    var cvetsOrphan=ps.filter(function(x){return x.ptype==='cvet'&&!clinics.some(function(c){return c.id===x.clinicUid})});
+    function pTypeTag(k){return k==='clinic'?'<span class="srctag bal">CLÍNICA</span>':k==='cvet'?'<span class="srctag onl">VET DA CLÍNICA</span>':'<span class="srctag" style="background:#DDF4E4;color:#12663A">AUTÔNOMO</span>'}
+    function pCard(p){
+      var k=p.ptype||'vet',pend=p.active===false,pct=partnerPct(p),nest=(k==='cvet');
+      var hh='<div class="acard'+(pend&&p.selfReg?' rxnew':'')+'"'+(nest?' style="margin-left:14px;border-left:3px solid var(--sky)"':'')+'><div class="rowtight">'+pTypeTag(k)+'<span class="st '+(pend?(p.selfReg?'warn':'off'):'ok')+'">'+(pend?(p.selfReg?'Novo · aguardando':'Pausado'):'Ativo')+'</span></div>'+
+        '<div class="rowtight"><b>'+esc(p.name||(k==='clinic'?(p.clinica||'Clínica'):'Parceiro'))+'</b></div>'+
+        '<span class="muted">'+(p.crmv?(k==='clinic'?'CNPJ/CRMV ':'CRMV ')+esc(p.crmv)+' · ':'')+(p.especialidade?esc(p.especialidade)+' · ':'')+(k==='cvet'&&p.clinicName?'Clínica: '+esc(p.clinicName)+' · ':'')+(p.phone?esc(fmtPhone(p.phone)):'')+'</span>';
+      if(k==='clinic'){
+        var lastPay=(p.pays&&p.pays[0]&&p.pays[0].ts)||0,byv={};(p.mov||[]).forEach(function(mm){if(num(mm.ts)<=lastPay)return;var key=mm.vetName||'Clínica';byv[key]=(byv[key]||0)+num(mm.amount)});
+        var keys=Object.keys(byv).filter(function(key){return r2(byv[key])!==0});
+        hh+='<span class="muted">Código de convite: <b>'+esc(p.clinCode||'—')+'</b> · comissão '+(pct!=null?pct:rxCommPct())+'%'+(pct==null?' (padrão)':'')+'</span>'+
+          (pend&&p.selfReg?'<p class="hint" style="margin:4px 0 0">Clínica cadastrada pelo app. Aprove para liberar o código de convite dos veterinários.</p>':'')+
+          '<div class="kpis3"><div><span>A receber</span><b>'+brl(num(p.saldo))+'</b></div><div><span>Veterinários</span><b>'+((cvetsBy[p.id]||[]).length)+'</b></div><div><span>Receitas</span><b>'+rxPartnerStats(p.id).nRx+'</b></div></div>'+
+          (keys.length?'<div class="hint" style="margin:2px 0 0">Gerado por vet (ciclo atual): '+keys.sort(function(a,c){return byv[c]-byv[a]}).map(function(key){return '<b>'+esc(key)+'</b> '+brl(r2(byv[key]))}).join(' · ')+'</div>':'')+
+          '<div class="rowtight">'+(pend?'<button class="mini alt" data-act="partnerApprove" data-id="'+esc(p.id)+'">Aprovar clínica</button>':'')+'<button class="mini" data-act="partnerOpen" data-id="'+esc(p.id)+'">Editar</button>'+(num(p.saldo)>0?'<button class="mini" data-act="partnerPay" data-id="'+esc(p.id)+'">Marcar pago ('+brl(num(p.saldo))+')</button>':'')+'</div>';
+      }else if(k==='cvet'){
+        hh+=(pend&&p.selfReg?'<p class="hint" style="margin:4px 0 0">Entrou pelo código da clínica. Aprove para liberar as receitas — a comissão vai para o saldo da clínica.</p>':'')+
+          '<div class="kpis3"><div><span>Receitas</span><b>'+rxPartnerStats(p.id).nRx+'</b></div></div>'+
+          '<p class="hint" style="margin:2px 0 0">O repasse deste vet é feito pela clínica. O veterinário vê só os pontos.</p>'+
+          '<div class="rowtight">'+(pend?'<button class="mini alt" data-act="partnerApprove" data-id="'+esc(p.id)+'">Aprovar vet</button>':'')+'<button class="mini" data-act="partnerOpen" data-id="'+esc(p.id)+'">Editar</button></div>';
+      }else{
+        var st=rxPartnerStats(p.id);
+        hh+='<span class="muted">comissão '+(pct!=null?pct:rxCommPct())+'%'+(pct==null?' (padrão)':'')+'</span>'+
+          (pend&&p.selfReg?'<p class="hint" style="margin:4px 0 0">Este veterinário se cadastrou pelo app. Confira os dados e aprove.</p>':'')+
+          '<div class="kpis3"><div><span>Receitas</span><b>'+st.nRx+'</b></div><div><span>Convertido</span><b>'+brl(st.paid)+'</b></div><div><span>Saldo a pagar</span><b>'+brl(num(p.saldo))+'</b></div></div>'+
+          '<div class="rowtight">'+(pend?'<button class="mini alt" data-act="partnerApprove" data-id="'+esc(p.id)+'">Aprovar parceiro</button>':'')+'<button class="mini" data-act="partnerOpen" data-id="'+esc(p.id)+'">Editar</button>'+(num(p.saldo)>0?'<button class="mini" data-act="partnerPay" data-id="'+esc(p.id)+'">Marcar pago ('+brl(num(p.saldo))+')</button>':'')+'</div>';
+      }
+      return hh+'</div>';
+    }
     h+='<div class="sec"><h2>Parceiros</h2><span>'+ps.length+'</span></div>';
-    if(!ps.length)h+='<p class="muted" style="margin-top:0">Nenhum parceiro ainda. Use a busca acima para cadastrar o primeiro.</p>';
-    ps.forEach(function(p){
-      var st=rxPartnerStats(p.id),pct=partnerPct(p),pend=p.active===false;
-      h+='<div class="acard'+(pend&&p.selfReg?' rxnew':'')+'"><div class="rowtight"><b>'+esc(p.name||'Parceiro')+'</b><span class="st '+(pend?(p.selfReg?'warn':'off'):'ok')+'">'+(pend?(p.selfReg?'Novo · aguardando':'Pausado'):'Ativo')+'</span></div>'+
-        '<span class="muted">'+(p.crmv?'CRMV '+esc(p.crmv)+' · ':'')+(p.especialidade?esc(p.especialidade)+' · ':'')+(p.clinica?esc(p.clinica)+' · ':'')+(p.phone?esc(fmtPhone(p.phone)):'')+'</span>'+
-        '<span class="muted">comissão '+(pct!=null?pct:rxCommPct())+'%'+(pct==null?' (padrão)':'')+'</span>'+
-        (pend&&p.selfReg?'<p class="hint" style="margin:4px 0 0">Este veterinário se cadastrou pelo app. Confira os dados e aprove para liberar o desconto do cliente e a comissão.</p>':'')+
-        '<div class="kpis3"><div><span>Receitas</span><b>'+st.nRx+'</b></div><div><span>Convertido</span><b>'+brl(st.paid)+'</b></div><div><span>Saldo a pagar</span><b>'+brl(num(p.saldo))+'</b></div></div>'+
-        '<div class="rowtight">'+(pend?'<button class="mini alt" data-act="partnerApprove" data-id="'+esc(p.id)+'">Aprovar parceiro</button>':'')+'<button class="mini" data-act="partnerOpen" data-id="'+esc(p.id)+'">Editar</button>'+(num(p.saldo)>0?'<button class="mini" data-act="partnerPay" data-id="'+esc(p.id)+'">Marcar pago ('+brl(num(p.saldo))+')</button>':'')+'</div></div>';
-    });
+    if(!ps.length)h+='<p class="muted" style="margin-top:0">Nenhum parceiro ainda. Use a busca acima ou peça para o parceiro se cadastrar pelo app.</p>';
+    if(clinics.length){h+='<div class="sec" style="margin:6px 0 2px"><h2 style="font-size:17px">Clínicas</h2></div>';clinics.sort(function(a,c){return (a.active===false?0:1)-(c.active===false?0:1)}).forEach(function(cl){h+=pCard(cl);(cvetsBy[cl.id]||[]).forEach(function(v){h+=pCard(v)})})}
+    cvetsOrphan.forEach(function(v){h+=pCard(v)});
+    if(solos.length){h+='<div class="sec" style="margin:10px 0 2px"><h2 style="font-size:17px">Veterinários autônomos</h2></div>';solos.sort(function(a,c){return (a.active===false?0:1)-(c.active===false?0:1)}).forEach(function(v){h+=pCard(v)})}
     m.innerHTML=h;
     var q=$('#rxpq'),res=$('#rxpres');
     if(q)q.oninput=function(){var r=custResults(q.value);if(!q.value.trim()||!r.length){res.hidden=true;res.innerHTML='';return}res.hidden=false;res.innerHTML=r.map(function(c){var already=partnerOf(c.id);return '<button class="pickrow2" data-mkpart="'+esc(c.id)+'"'+(already?' disabled':'')+'>'+esc(c.name||'Cliente')+' · '+esc(fmtPhone(c.phone||''))+(already?' · já é parceiro':'')+'</button>'}).join('')};
@@ -5231,15 +5882,17 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     return {nRx:rx.length,paid:paid,comm:comm};
   }
   function rxCommOf(o){
-    if(!o||!o.rx)return 0;var part=partnerOf(o.rx.vetUid),pp=part?partnerPct(part):null,comm=0;
+    if(!o||!o.rx)return 0;var part=partnerOf(o.rx.vetUid),pp=null,comm=0;
+    if(part){if(part.ptype==='cvet'&&part.clinicUid){var cl=partnerOf(part.clinicUid);pp=cl?partnerPct(cl):null;}else pp=partnerPct(part);}
     (o.rx.items||[]).forEach(function(it){var p=byId(D.products,it.id),cat=(p&&p.t&&p.t[0])||'';var pct=pp!=null?pp:rxCommForCat(cat);comm+=num(it.q)*num(it.unit)*pct/100});
     return r2(comm);
   }
   async function rxAdjustVet(vetUid,delta,o,desc){
     if(!vetUid||!delta)return;
-    try{var ref=X.db.doc('partners/'+vetUid),s=await ref.get();if(!s.exists)return;var pd=s.data();
-      var mov=(pd.mov||[]).slice();mov.unshift({ts:Date.now(),amount:r2(delta),order:o&&o.id,client:(o&&o.name)||'',desc:desc||''});
-      await ref.set(Object.assign({},pd,{saldo:r2(Math.max(0,num(pd.saldo)+delta)),mov:mov.slice(0,200)}))}catch(e){}
+    var vp=partnerOf(vetUid)||{},payee=(vp.ptype==='cvet'&&vp.clinicUid)?vp.clinicUid:vetUid,vetName=vp.name||'';
+    try{var ref=X.db.doc('partners/'+payee),s=await ref.get();if(!s.exists)return;var pd=s.data();
+      var mov=(pd.mov||[]).slice();mov.unshift({ts:Date.now(),amount:r2(delta),order:o&&o.id,client:(o&&o.name)||'',desc:desc||'',vetUid:vetUid,vetName:vetName});
+      await ref.set(Object.assign({},pd,{saldo:r2(Math.max(0,num(pd.saldo)+delta)),mov:mov.slice(0,300)}))}catch(e){}
   }
   function openPartner(uid){
     var cur=partnerOf(uid),cust=byId(D.customers,uid)||{};
@@ -5267,7 +5920,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       var isOn=$('#ppa').getAttribute('aria-checked')==='true';
       var data={name:nm,crmv:$('#ppc').value.trim().slice(0,40),especialidade:$('#ppe').value.trim().slice(0,60),clinica:$('#ppcl').value.trim().slice(0,80),email:$('#ppem').value.trim().slice(0,120),phone:cust.phone||p.phone||'',pct:pct===''?'':Math.max(0,Math.min(90,num(pct))),active:isOn,approved:isOn?true:(p.approved!==false),selfReg:!!p.selfReg,saldo:num(p.saldo),mov:p.mov||[],pays:p.pays||[],ts:p.ts||Date.now()};
       this.disabled=true;
-      try{await X.db.doc('partners/'+uid).set(data);closeSheet();toast(cur?'Parceiro salvo':'Parceiro cadastrado')}catch(e){this.disabled=false;wfail(e)}
+      try{await X.db.doc('partners/'+uid).set(data);syncVetPublic(uid,data);closeSheet();toast(cur?'Parceiro salvo':'Parceiro cadastrado')}catch(e){this.disabled=false;wfail(e)}
     };
     var del=$('#ppdel');
     if(del)del.onclick=async function(){if(del.getAttribute('data-sure')!=='1'){del.setAttribute('data-sure','1');del.textContent='Toque de novo para remover';return}try{await X.db.doc('partners/'+uid).delete();closeSheet();toast('Parceiro removido')}catch(e){wfail(e)}};
@@ -5658,6 +6311,58 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   }
 
   /* ----- Loja (textos e regras) ----- */
+  function blockName(b){
+    if(b.k==='custom')return '🧩 '+(b.title||'Carrossel personalizado');
+    if(b.k==='cat')return '🏷️ Categoria: '+(b.title||b.cat||'');
+    if(LAYOUT_CAROUSEL[b.k])return '🎞️ '+(b.title||LAYOUT_LABELS[b.k]);
+    return '▫️ '+LAYOUT_LABELS[b.k];
+  }
+  function allCatNames(){var s={};HOME_CATS.forEach(function(c){s[c]=1});D.products.forEach(function(p){(p.t||[]).forEach(function(c){if(c)s[c]=1})});return Object.keys(s);}
+  function aLayout(m){
+    if(!state.adm.lay)state.adm.lay=JSON.parse(JSON.stringify(homeLayout()));
+    var LAY=state.adm.lay;
+    var h='<div class="acard"><div class="rowtight"><b>Layout da tela inicial</b><button class="btn" data-act="laySave">Salvar</button></div><p class="hint" style="margin:6px 0 0">Use ▲ ▼ para mudar a ordem, <b>Ocultar</b> para esconder um bloco, e edite o nome dos carrosséis. Crie carrosséis com os produtos que você escolher. Salve para publicar no app.</p></div>';
+    LAY.forEach(function(b,i){
+      var off=b.on===false;
+      h+='<div class="acard'+(off?' off':'')+'" style="gap:8px">'+
+        '<div class="rowtight">'+
+          '<span style="display:flex;gap:4px;flex:none">'+
+            '<button class="mini" data-act="layUp" data-id="'+i+'"'+(i===0?' disabled':'')+' aria-label="Subir">▲</button>'+
+            '<button class="mini" data-act="layDn" data-id="'+i+'"'+(i===LAY.length-1?' disabled':'')+' aria-label="Descer">▼</button>'+
+          '</span>'+
+          '<b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">'+esc(blockName(b))+'</b>'+
+          '<button class="mini" data-act="layTog" data-id="'+i+'">'+(off?'Mostrar':'Ocultar')+'</button>'+
+          (b.k==='custom'||b.k==='cat'?'<button class="mini danger" data-act="layDel" data-id="'+i+'">Remover</button>':'')+
+        '</div>';
+      if(LAYOUT_CAROUSEL[b.k]&&b.k!=='petrecs')
+        h+='<label class="fld" style="margin:0">Nome do carrossel<input class="in" data-chg="layTitle" data-id="'+i+'" value="'+esc(b.title||(b.k==='cat'?b.cat:LAYOUT_LABELS[b.k]))+'" maxlength="40"></label>';
+      if(b.k==='cat')
+        h+='<label class="fld" style="margin:0">Categoria<select class="in" data-chg="layCat" data-id="'+i+'">'+allCatNames().map(function(c){return '<option'+(c===b.cat?' selected':'')+'>'+esc(c)+'</option>'}).join('')+'</select></label>';
+      if(b.k==='custom'){
+        var ids=b.ids||[];
+        h+='<button class="btn line" data-act="layPick" data-id="'+i+'">Escolher produtos ('+ids.length+')</button>'+(ids.length?'<div class="muted" style="font-size:12px">'+esc(ids.map(function(id){var p=byId(D.products,id);return p?pName(p):null}).filter(Boolean).slice(0,6).join(' · '))+(ids.length>6?'…':'')+'</div>':'<div class="hint" style="margin:0">Nenhum produto ainda. Toque em "Escolher produtos".</div>');
+      }
+      h+='</div>';
+    });
+    h+='<div class="toolbar" style="margin-top:6px"><button class="btn alt" data-act="layAddCustom">+ Carrossel de produtos</button><button class="btn line" data-act="layAddCat">+ Carrossel de categoria</button><button class="btn line" data-act="layReset">Restaurar padrão</button></div>';
+    h+='<button class="primary" data-act="laySave" style="margin-top:10px">Salvar layout</button>';
+    m.innerHTML=h;
+  }
+  function layPickProducts(i){var b=state.adm.lay[i];if(!b)return;if(!b.ids)b.ids=[];state.layPick={i:i,q:''};renderLayPick(false);}
+  function renderLayPick(focusSearch){
+    var i=state.layPick.i,b=state.adm.lay[i];if(!b)return;
+    var raw=String(state.layPick.q||'');
+    var list=raw.trim()?prodSearch(raw,80):D.products.filter(function(p){return p.active!==false}).slice(0,80);
+    var sel=b.ids||[];
+    var h='<div class="mpcard" style="max-width:480px;text-align:left"><div class="mphd"><b>Produtos do carrossel</b><button class="ghost" id="mpX">Concluir</button></div>'+
+      '<label class="fld" style="margin:0">Buscar<input class="in" id="lpQ" value="'+esc(state.layPick.q||'')+'" placeholder="Nome ou código" autocomplete="off"></label>'+
+      '<div class="hint" style="margin:0">'+(sel.length?sel.length+' produto(s) no carrossel.':'Toque para adicionar produtos.')+'</div>'+
+      '<div class="picklist" style="max-height:52vh;overflow:auto">'+(list.length?list.map(function(p){var on=sel.indexOf(p.id)>-1;return '<button class="pickrow2'+(on?'':'')+'" data-lpid="'+esc(p.id)+'" style="'+(on?'background:#E6F0FF;':'')+'">'+(on?'✅ ':'➕ ')+esc(pName(p))+' <span class="muted" style="font-size:12px">· '+brl(priced(p).price)+'</span></button>'}).join(''):'<div class="hint" style="padding:10px">Nenhum produto encontrado.</div>')+'</div></div>';
+    mpBox(h);
+    var x=$('#mpX');if(x)x.onclick=function(){mpClose();renderAdmin()};
+    var qi=$('#lpQ');if(qi){qi.oninput=function(){state.layPick.q=this.value;renderLayPick(true)};if(focusSearch){qi.focus();try{qi.setSelectionRange(qi.value.length,qi.value.length)}catch(e){}}}
+    $$('[data-lpid]').forEach(function(btn){btn.onclick=function(){var id=btn.getAttribute('data-lpid'),k=sel.indexOf(id);if(k>-1)sel.splice(k,1);else sel.push(id);b.ids=sel;renderLayPick(false)}});
+  }
   function aLoja(m){
     var mpok=S('mpOn')===true;
     var h='<div class="acard"><div class="rowtight"><b>Pagamento online (Mercado Pago)</b><span class="st '+(mpok?'ok':'off')+'">'+(mpok?'Ligado':'Desligado')+'</span></div><p class="hint">Aceita Pix e cartão pagos na hora, dentro do app, e marca o pedido como pago sozinho. Antes de ligar: crie o segredo <b>MP_ACCESS_TOKEN</b> no GitHub com seu Access Token de produção do Mercado Pago e publique.'+(window.GCFB?'':' (Funciona só no app publicado em gatecao.com.br.)')+'</p><div class="toolbar" style="margin:0"><button class="btn'+(mpok?' line':'')+'" data-act="mpTog">'+(mpok?'Desligar':'Ligar pagamento online')+'</button></div>'+(mpok?'<label class="fld" style="margin-top:8px">Public Key do Mercado Pago (para cartão no app)<input class="in" id="mpPK" value="'+esc(S('mpPubKey',''))+'" placeholder="APP_USR-... (Public Key)"></label><button class="btn alt" data-act="mpSaveKey">Salvar chave do cartão</button><p class="hint" style="margin:4px 0 0">Com a Public Key, o cliente paga no cartão (à vista ou parcelado) dentro do app, sem sair pro Mercado Pago. A Public Key é diferente do Access Token (não é segredo).</p>':'')+'</div>';
@@ -5674,11 +6379,17 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       '<label class="fld">Taxa por trajeto (R$)<input class="in" id="ltfee" inputmode="decimal" value="'+esc(ltFeeSet()?String(D.settings.ltFee).replace('.',','):'')+'" placeholder="Em branco: a combinar"></label>'+
       '<p class="hint">Buscar e devolver conta 2 trajetos. Use 0 para grátis ou deixe em branco para combinar com o cliente.</p>'+
       '<label class="fld">Aviso para o cliente (opcional)<input class="in" id="ltnote" maxlength="140" value="'+esc(S('ltNote',''))+'" placeholder="Ex.: Atendemos até 5 km da loja."></label></div>';
-    h+='<div class="acard"><b>Entrega</b><label class="fld">Pedidos até que horas chegam no mesmo dia<input class="in" id="ldc" inputmode="numeric" value="'+esc(S('delCut',15))+'" placeholder="Ex.: 15"></label><p class="hint">Use 0 para não mostrar prazo. Aos domingos o app mostra o próximo dia útil.</p>'+
+    h+='<div class="acard"><b>Entrega</b>'+
+      '<label class="fld">Prazo que aparece para o cliente (opcional)<input class="in" id="lem" maxlength="60" value="'+esc(S('etaMsg',''))+'" placeholder="Ex.: Entrega em até 1 hora"></label><p class="hint" style="margin:0 0 6px">Deixe em branco para o app calcular sozinho (chega hoje/amanhã pela hora de corte abaixo).</p>'+
+      '<label class="fld">Pedidos até que horas chegam no mesmo dia<input class="in" id="ldc" inputmode="numeric" value="'+esc(S('delCut',15))+'" placeholder="Ex.: 15"></label><p class="hint">Use 0 para não mostrar prazo. Aos domingos o app mostra o próximo dia útil.</p>'+
       '<label class="fld">Taxa por bairro (opcional)<textarea class="in" id="lzn" rows="5" placeholder="Um bairro por linha. Ex.:&#10;Centro; 0&#10;Jardim América; 6,90&#10;Vila Nova; 9,90">'+esc(zones().map(function(z){return z.b+'; '+String(z.fee).replace('.',',')}).join('\n'))+'</textarea></label><p class="hint">Com a lista, o cliente escolhe o bairro e a taxa entra sozinha. Sem a lista, vale a taxa única acima.</p></div>';
-    h+='<div class="acard"><b>A loja (aparece para o cliente)</b><p class="hint">Preencha para mostrar a página "A loja" no app, com endereço, horários e redes. Deixe tudo em branco para esconder.</p>'+
+    h+='<div class="acard"><b>Horário de funcionamento</b><p class="hint">Define quando o app mostra a loja como <b>aberta</b> ou <b>fechada</b>. Fora do horário o cliente ainda pode pedir, mas o app avisa que o pedido será preparado quando a loja abrir.</p>';
+    var HR=storeHours();
+    [1,2,3,4,5,6,0].forEach(function(d){var r=(HR&&HR[d])||{on:(d>=1&&d<=5),o:'09:00',c:'18:00'};
+      h+='<div class="rowtight" style="gap:8px;justify-content:flex-start;margin:4px 0"><label style="flex:none;width:58px;display:flex;align-items:center;gap:5px;font-weight:700"><input type="checkbox" data-hd="'+d+'"'+(r.on?' checked':'')+'>'+WD_SHORT[d]+'</label><input class="in" type="time" data-ho="'+d+'" value="'+esc(r.o||'09:00')+'" style="flex:1;min-width:0;text-align:center"><span class="muted">às</span><input class="in" type="time" data-hc="'+d+'" value="'+esc(r.c||'18:00')+'" style="flex:1;min-width:0;text-align:center"></div>';});
+    h+='<p class="hint" style="margin:6px 0 0">Desmarque o dia para fechado. Deixe todos os dias desmarcados para não mostrar o status de aberto/fechado.</p></div>';
+    h+='<div class="acard"><b>A loja (aparece para o cliente)</b><p class="hint">Preencha para mostrar a página "A loja" no app, com endereço e redes. Deixe tudo em branco para esconder. O horário vem do quadro acima.</p>'+
       '<label class="fld">Endereço<input class="in" id="lsAddr" value="'+esc(S('lojaAddr',''))+'" placeholder="Rua, número, bairro, cidade"></label>'+
-      '<label class="fld">Horário de atendimento<textarea class="in" id="lsHours" rows="3" placeholder="Seg a Sex: 9h às 19h&#10;Sábado: 9h às 17h&#10;Domingo: fechado">'+esc(S('lojaHours',''))+'</textarea></label>'+
       '<div class="two"><label class="fld">Instagram (@ ou link)<input class="in" id="lsIg" value="'+esc(S('lojaIg',''))+'" placeholder="@gatecaopetshop"></label>'+
       '<label class="fld">Área de entrega (opcional)<input class="in" id="lsArea" value="'+esc(S('lojaArea',''))+'" placeholder="Ex.: até 5 km da loja"></label></div>'+
       '<label class="fld">Sobre a loja<textarea class="in" id="lsAbout" rows="3" maxlength="400" placeholder="Uma frase sobre a Gatecão: o que vocês oferecem e o diferencial no atendimento.">'+esc(S('lojaAbout',''))+'</textarea></label></div>';
@@ -5699,10 +6410,13 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       if(wa&&(wa.length<10||wa.length>13)){toast('Confira o WhatsApp: use DDD e número');$('#lwa').focus();return}
       data.wa=wa;
       data.delCut=Math.max(0,Math.min(23,Math.round(num($('#ldc').value))));
+      data.etaMsg=$('#lem').value.trim().slice(0,60);
       data.zones=$('#lzn').value.split('\n').map(function(l){var a=l.split(/[;\t]/);var b=(a[0]||'').trim();if(!b)return null;var f=(a[1]||'').trim();return{b:b.slice(0,60),fee:f===''?'':num(f)}}).filter(Boolean).slice(0,80);
       var cl=function(id,d){var v=Math.round(num($(id).value));return v>=5&&v<=180?v:d};
       data.bathC=cl('#lbc',30);data.bathM=cl('#lbm',21);data.bathL=cl('#lbl',15);data.tosaDays=cl('#ltd',45);
-      data.lojaAddr=$('#lsAddr').value.trim().slice(0,160);data.lojaHours=$('#lsHours').value.trim().slice(0,300);data.lojaIg=$('#lsIg').value.trim().slice(0,120);data.lojaArea=$('#lsArea').value.trim().slice(0,120);data.lojaAbout=$('#lsAbout').value.trim().slice(0,400);
+      var hrs=[];for(var _d=0;_d<7;_d++){var ck=$('[data-hd="'+_d+'"]'),oo=$('[data-ho="'+_d+'"]'),cc=$('[data-hc="'+_d+'"]');hrs[_d]={on:!!(ck&&ck.checked),o:(oo&&oo.value)||'',c:(cc&&cc.value)||''};}
+      data.hours=hrs.some(function(x){return x.on})?hrs:null;
+      data.lojaAddr=$('#lsAddr').value.trim().slice(0,160);data.lojaIg=$('#lsIg').value.trim().slice(0,120);data.lojaArea=$('#lsArea').value.trim().slice(0,120);data.lojaAbout=$('#lsAbout').value.trim().slice(0,400);
       this.disabled=true;
       try{await X.db.doc('settings/store').set(Object.assign({},D.settings,data));toast('Loja atualizada')}catch(e){wfail(e)}
       this.disabled=false;
@@ -5838,10 +6552,13 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       try{await X.db.doc('settings/store').set(Object.assign({},D.settings,data));toast('Regras da parceria salvas')}catch(e){wfail(e)}
     },
     partnerOpen:function(id){openPartner(id)},
-    partnerApprove:async function(id){var p=partnerOf(id);if(!p)return;try{await X.db.doc('partners/'+id).set(Object.assign({},p,{active:true,approved:true}));toast('Parceiro aprovado! Já pode dar desconto e ganhar comissão.');try{notifyUser(id,'Cadastro aprovado! 🎉','Seu cadastro de veterinário na Gatecão foi aprovado. Agora suas receitas saem com desconto pro cliente e você ganha comissão e pontos.','parceiro').catch(function(){})}catch(e){}}catch(e){wfail(e)}},
+    partnerApprove:async function(id){var p=partnerOf(id);if(!p)return;try{var np=Object.assign({},p,{active:true,approved:true});await X.db.doc('partners/'+id).set(np);syncVetPublic(id,np);
+      if(np.ptype==='clinic'&&np.clinCode){try{await X.db.doc('clinics/'+np.clinCode).set({uid:id,name:np.name||np.clinica||'',active:true})}catch(e){}}
+      toast('Parceiro aprovado!'+(np.ptype==='clinic'?' Código de convite: '+np.clinCode:' Já pode dar desconto e ganhar comissão.'));try{notifyUser(id,'Cadastro aprovado! 🎉',np.ptype==='clinic'?('Sua clínica foi aprovada na Gatecão. Seu código de convite para os veterinários é '+np.clinCode+'.'):'Seu cadastro de veterinário na Gatecão foi aprovado. Agora suas receitas saem com desconto pro cliente e você ganha comissão e pontos.','parceiro').catch(function(){})}catch(e){}}catch(e){wfail(e)}},
     partnerPay:async function(id,b){var p=partnerOf(id);if(!p)return;var v=num(p.saldo);if(!(v>0))return;
       if(b&&b.getAttribute&&b.getAttribute('data-sure')!=='1'){b.setAttribute('data-sure','1');b.textContent='Confirmar pagamento de '+brl(v);return}
-      try{var pays=(p.pays||[]).slice();pays.unshift({amount:r2(v),ts:Date.now()});await X.db.doc('partners/'+id).set(Object.assign({},p,{saldo:0,pays:pays.slice(0,100),lastPay:Date.now()}));toast('Pagamento de '+brl(v)+' registrado')}catch(e){wfail(e)}
+      try{var pays=(p.pays||[]).slice();pays.unshift({amount:r2(v),ts:Date.now()});await X.db.doc('partners/'+id).set(Object.assign({},p,{saldo:0,pays:pays.slice(0,100),lastPay:Date.now()}));
+        toast('Pagamento de '+brl(v)+' registrado')}catch(e){wfail(e)}
     },
     mpSaveKey:async function(){var v=($('#mpPK')&&$('#mpPK').value||'').trim();try{await X.db.doc('settings/store').set(Object.assign({},D.settings,{mpPubKey:v}));toast(v?'Chave do cartão salva':'Chave removida');renderAdmin()}catch(e){wfail(e)}},
     printOrd:function(id){var a=String(id).split('|');printOrder(a[0],a[1])},
@@ -5854,6 +6571,15 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     quoteCancel:function(id,el){if(el&&el.getAttribute&&el.getAttribute('data-sure')!=='1'){el.setAttribute('data-sure','1');el.textContent='Confirmar';return}quoteSetCancel(id)},
     quoteDel:function(id,el){if(el&&el.getAttribute&&el.getAttribute('data-sure')!=='1'){el.setAttribute('data-sure','1');el.textContent='Confirmar exclusão';return}quoteDelete(id)},
     mbTab:function(id){MB.tab=id;renderAdmin()},
+    layUp:function(id){var i=+id,L=state.adm.lay;if(L&&i>0){var t=L[i-1];L[i-1]=L[i];L[i]=t;renderAdmin()}},
+    layDn:function(id){var i=+id,L=state.adm.lay;if(L&&i<L.length-1){var t=L[i+1];L[i+1]=L[i];L[i]=t;renderAdmin()}},
+    layTog:function(id){var b=state.adm.lay&&state.adm.lay[+id];if(b){b.on=b.on===false;renderAdmin()}},
+    layDel:function(id){if(state.adm.lay){state.adm.lay.splice(+id,1);renderAdmin()}},
+    layAddCustom:function(){state.adm.lay.push({k:'custom',on:true,title:'Novo carrossel',ids:[]});renderAdmin();toast('Carrossel criado. Escolha os produtos e salve.')},
+    layAddCat:function(){state.adm.lay.push({k:'cat',on:true,cat:(allCatNames()[0]||'Rações')});renderAdmin()},
+    layReset:function(){state.adm.lay=JSON.parse(JSON.stringify(defaultLayout()));renderAdmin();toast('Padrão restaurado. Salve para aplicar.')},
+    layPick:function(id){layPickProducts(+id)},
+    laySave:async function(){try{await X.db.doc('settings/store').set(Object.assign({},D.settings,{homeLayout:state.adm.lay}));toast('Layout salvo e publicado no app')}catch(e){wfail(e)}},
     prodNew:function(){openProduct(null)},
     prodEdit:function(id){openProduct(id)},
     rowPhoto:function(id){if(!X.assets){toast('O envio de fotos não está disponível neste acesso');return}var inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.onchange=function(){var f=inp.files&&inp.files[0];if(f)photoToProduct(id,f)};inp.click()},
@@ -5919,6 +6645,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       await applyOrderStatus(uid,o,el.value);
     },
     apSt:function(id,el){var p=String(id).split('|');setApptStatus(p[0],p[1],p[2],p[3],el.value)},
+    layTitle:function(id,el){var b=state.adm.lay&&state.adm.lay[+id];if(b){b.title=el.value;renderAdmin()}},
+    layCat:function(id,el){var b=state.adm.lay&&state.adm.lay[+id];if(b){b.cat=el.value;b.title=el.value;renderAdmin()}},
     gdayPick:function(id,el){if(el.value){state.adm.gday=el.value;renderAdmin()}}
   };
 
@@ -6423,28 +7151,41 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     });
     return h+'</div><p class="hint">Em todos os níveis: '+L.pts+' ponto'+(L.pts===1?'':'s')+' a cada R$ 1 gasto, para trocar pelos prêmios abaixo.</p>';
   }
+  var IC_M_CYCLE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a8 8 0 0114-5l3 2M21 13a8 8 0 01-14 5l-3-2"/><path d="M18 3v5h-5M6 21v-5h5"/></svg>';
+  function bindPetSub(){$$('[data-petsub]',view).forEach(function(b){b.onclick=function(){state.petSub=b.getAttribute('data-petsub');window.scrollTo(0,0);renderPet()}});}
+  function petSubPage(title,inner){
+    var h='<div class="row"><button class="ghost" data-petsub="">‹ Meu Pet</button></div><h2 style="margin:0 0 10px">'+esc(title)+'</h2>'+(inner||'');
+    view.innerHTML=h;recBind();profBind();
+    var go0=$('#gcOut');if(go0)go0.onclick=function(){window.GCFB.logout()};
+    bindPetSub();
+  }
   function renderPet(){
     if(D.nodb){view.innerHTML=noDbBox();return}
     if(!X.checked||(X.uid&&!D.ready.me&&!D.slow)){view.innerHTML=loadingBox();return}
-    var h='<section class="phero"><h2>Cantinho do Pet</h2><p>'+(D.me&&(D.me.pets||[]).length?'Tudo de '+esc((D.me.pets||[]).map(function(x){return x.n}).slice(0,3).join(', ').replace(/, ([^,]*)$/,' e $1'))+' em um só lugar.':'Lembretes de banho, ração, vacinas e recompras em um só lugar.')+'</p>'+svg('paw','art')+'</section>';
-    if(!X.uid){view.innerHTML=h+'<div class="empty-card"><h2>Entre na sua conta</h2><p class="muted">'+(window.GCFB?'Crie sua conta grátis para cadastrar seus pets, receber lembretes de ração, banho e vacina e acompanhar suas recompras.':'Abra o app na sua conta para cadastrar seus pets e receber lembretes.')+'</p>'+(window.GCFB?'<button class="primary" data-login="1">Entrar ou cadastrar</button>':'')+'</div>';return}
+    if(!X.uid){view.innerHTML='<section class="phero"><h2>Meu Pet</h2><p>Lembretes de banho, ração, vacinas e recompras em um só lugar.</p>'+svg('paw','art')+'</section><div class="empty-card"><h2>Entre na sua conta</h2><p class="muted">'+(window.GCFB?'Crie sua conta grátis para cadastrar seus pets, receber lembretes de ração, banho e vacina e acompanhar suas recompras.':'Abra o app na sua conta para cadastrar seus pets e receber lembretes.')+'</p>'+(window.GCFB?'<button class="primary" data-login="1">Entrar ou cadastrar</button>':'')+'</div>';return}
+    var sub=state.petSub||'';
+    if(sub==='dados')return petSubPage('Meus pets e dados',petsHtml()+'<div class="sec"><h2>Meus dados</h2></div>'+profileHtml());
+    if(sub==='receitas'){var r=rxMeusHtml();if(!r)r='<div class="empty-card"><h2>Nenhuma receita ainda</h2><p class="muted">Quando um veterinário parceiro enviar uma receita pra você (ou você colar um código), ela aparece aqui.</p></div>';return petSubPage('Receitas do meu pet',r+'<button class="btn line" data-act="rxRedeem" style="margin-top:10px">Tenho um código de receita</button>');}
+    if(sub==='produtos'){var pp=medsHtml()+careAgendaHtml()+feedHtml();if(!pp.trim())pp='<div class="empty-card"><h2>Nada em uso ainda</h2><p class="muted">Os produtos que seu pet usa (ração, vermífugo, remédios) e os lembretes aparecem aqui. Crie um cronograma a partir de uma receita ou marque um produto como recompra.</p></div>';return petSubPage('Produtos em uso',pp);}
+    if(sub==='recompras'){var rc=recHtml();if(!D.myRec.length)rc+='<div class="empty-card"><h2>Nenhuma recompra</h2><p class="muted">Escolha "Recompra" no produto para receber de novo automaticamente, com desconto. Você pausa ou cancela quando quiser.</p></div>';return petSubPage('Minhas recompras',rc);}
+    var nm=D.me&&(D.me.pets||[]).length?'Tudo de '+esc((D.me.pets||[]).map(function(x){return x.n}).slice(0,3).join(', ').replace(/, ([^,]*)$/,' e $1'))+' em um só lugar.':'Seus pets, receitas, produtos em uso e recompras em um só lugar.';
+    var h='<section class="phero"><h2>Meu Pet</h2><p>'+nm+'</p>'+svg('paw','art')+'</section>';
     if(isVet())h+='<button class="rxentry" data-act="rxOpen">'+IC_RX+'<span><b>Área do parceiro</b>Monte uma receita e acompanhe as suas</span><i>Abrir ›</i></button>';
     if(!D.me)h+=profileHtml();
-    h+=medsHtml();
-    h+=careAgendaHtml();
-    h+=rxMeusHtml();
-    h+=petsHtml();
-    h+=feedHtml();
-    h+=recHtml();
-    if(!D.myRec.length)h+='<div class="sec"><h2>Recompras</h2></div><p class="muted" style="margin-top:0">Escolha "Recompra" no produto para receber de novo automaticamente, com desconto. Você pausa ou cancela quando quiser.</p>';
-    if(D.me)h+='<div class="sec"><h2>Meus dados</h2></div>'+profileHtml();
+    function prow(k,icon,label){return '<button class="acctrow" data-petsub="'+k+'"><span class="ai">'+icon+'</span><span class="al">'+label+'</span><span class="ac">›</span></button>'}
+    h+='<div class="acctrows" style="margin-top:4px">'+
+      prow('dados',IC_M_USER,'Meus pets e dados')+
+      prow('receitas',IC_M_DOC,'Receitas do meu pet')+
+      prow('produtos',svg('pill'),'Produtos em uso (ração, vermífugo, remédios)')+
+      prow('recompras',IC_M_CYCLE,'Minhas recompras')+
+    '</div>';
     h+=installFooterHtml();
     if(window.GCFB)h+='<button class="ghost" id="gcOut" style="margin-top:14px;width:100%">Sair da conta</button>';
     h+=legalFooterHtml();
     view.innerHTML=h;
-    recBind();
-    profBind();
+    if(!D.me)profBind();
     var go0=$('#gcOut');if(go0)go0.onclick=function(){window.GCFB.logout()};
+    bindPetSub();
   }
   function renderVantagens(){
     if(D.nodb){view.innerHTML=noDbBox();return}
@@ -7585,6 +8326,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     col('banners','banners',plain('banners'));
     col('coupons','coupons',plain('coupons'));
     col('reviews','reviews',plain('reviews'));
+    col('vets','vets',plain('vets'));
+    col('vetposts','vetposts',plain('vetposts'));
     if(X.uid){
       X.db.doc('inbox/'+X.uid).onSnapshot(function(s){
         var m=s.exists&&s.data().m?s.data().m:{},arr=Object.keys(m).map(function(k){return m[k]}),prevMax=D.inbox.reduce(function(a,n){return Math.max(a,n.ts)},0);
@@ -7595,7 +8338,9 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       X.db.doc('wallet/'+X.uid).onSnapshot(function(s){D.wallets[X.uid]=s.exists?s.data():{};D.ready.wallet=true;schedule()},function(){D.ready.wallet=true});
       X.db.doc('customers/'+X.uid).onSnapshot(function(s){D.me=s.exists?s.data():null;D.ready.me=true;schedule()},function(){D.ready.me=true});
       X.db.doc('redeems/'+X.uid).onSnapshot(function(s){var r=s.exists&&s.data().r?s.data().r:{};D.myRedeems=Object.keys(r).map(function(k){return r[k]}).sort(function(a,b){return b.ts-a.ts});schedule()},function(){});
-      X.db.doc('partners/'+X.uid).onSnapshot(function(s){D.partner=s.exists?Object.assign({uid:X.uid},s.data()):null;D.ready.partner=true;schedule()},function(){D.ready.partner=true});
+      X.db.doc('partners/'+X.uid).onSnapshot(function(s){D.partner=s.exists?Object.assign({uid:X.uid},s.data()):null;D.ready.partner=true;
+        if(D.partner&&D.partner.ptype==='clinic'&&!X._clinSub){X._clinSub=1;try{X.db.collection('partners').where('clinicUid','==',X.uid).onSnapshot(function(cs){D.clinicVets=cs.docs.map(function(d){return Object.assign({id:d.id},d.data())});schedule()},function(){})}catch(e){}}
+        schedule()},function(){D.ready.partner=true});
       // Receitas que o vet montou (como parceiro) e receitas enviadas para este cliente.
       try{X.db.collection('rx').where('vetUid','==',X.uid).onSnapshot(function(s){D.myRx=s.docs.map(function(d){return Object.assign({id:d.id},d.data())});schedule()},function(){})}catch(e){}
       try{X.db.collection('rx').where('clientUid','==',X.uid).onSnapshot(function(s){D.rxForMe=s.docs.map(function(d){return Object.assign({id:d.id},d.data())});schedule()},function(){})}catch(e){}
@@ -7616,13 +8361,13 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
 
   async function boot(){
     var h=location.hash.slice(1);
-    if(['loja','banho','vantagens','pet','pedidos','gestao'].indexOf(h)>-1)state.tab=h;
+    if(['loja','banho','vantagens','pet','pedidos','gestao','mais','vet','vetdir'].indexOf(h)>-1)state.tab=h;
     else if(h==='balcao'||h==='balcao-banho'){state.tab='gestao';state.adm.tab='balcao';MB.fromCaixa=true;MB.tab=(h==='balcao-banho'?'banho':'venda')}
     else if(h.indexOf('caixa')===0)state.tab='caixa';
     else if(h.indexOf('produto/')===0){state.tab='loja';PV.pending=decodeURIComponent(h.slice(8))}
     else if(h==='cart'){state.tab='loja';setTimeout(function(){try{if(cartCount())openCart()}catch(e){}},400)}
     else if(h.indexOf('rx/')===0){state.tab='loja';var _rxc=decodeURIComponent(h.slice(3));setTimeout(function(){try{openRxRedeem(_rxc)}catch(e){}},700)}
-    else if(h==='receitas'||h==='parceiro'){state.tab='pet';setTimeout(function(){try{if(isVet())openRxBuilder(true)}catch(e){}},700)}
+    else if(h==='receitas'||h==='parceiro'){state.tab='pet';setTimeout(function(){try{if(isVet())go('vet')}catch(e){}},700)}
     renderCats();persist();render();
     try{
       if(!window.claude||!window.claude.use)throw new Error('sem runtime');
@@ -7657,12 +8402,32 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     var ab=nc.querySelector('[data-add]');if(ab)ab.onclick=function(){addToCart(ab.getAttribute('data-add'))};
     return true;
   }
-  var CACT={installApp:installApp,legalPriv:function(){openLegal('priv')},legalTermos:function(){openLegal('termos')},lojaInfo:openLoja,rxOpen:function(){openRxBuilder(true)},rxRedeem:function(){openRxRedeem('')}};
+  var CACT={installApp:installApp,legalPriv:function(){openLegal('priv')},legalTermos:function(){openLegal('termos')},lojaInfo:openLoja,rxOpen:function(){go('vet')},rxRedeem:function(){openRxRedeem('')},
+    vetNew:function(){openRxBuilder(true)},
+    vetClin:function(){openClinic()},
+    mais_inbox:function(){openInbox()},
+    mais_fav:function(){state.cat='Todos';state.fCat='Todos';state.showAll=true;state.f={fav:true};renderCats();go('loja')},
+    mais_ref:function(){go('vantagens')},
+    mais_wa:function(){var u=waUrl('Olá, Gatecão! Vim pelo app.');if(u)window.open(u,'_blank')},
+    mais_vets:function(){go('vetdir')},
+    vdProf:function(id){state.vet.view='prof';state.vet.uid=id;window.scrollTo(0,0);renderVetDir()},
+    vdBack:function(){state.vet.view='feed';state.vet.uid='';window.scrollTo(0,0);renderVetDir()},
+    vdLike:function(id){vdToggleLike(id)},
+    vdComments:function(id){openPostComments(id)},
+    vdPostMenu:function(id){vdPostMenu(id)},
+    vetPost:function(){openVetPost()},
+    vetProfile:function(){openVetProfile()},
+    clinVetApprove:function(id){clinSetVet(id,true)},
+    clinVetPause:function(id){clinSetVet(id,false)},
+    vetSignup:function(){VS={mode:'vet'};openVetSignup()},
+    mais_logout:function(){if(window.GCFB&&GCFB.logout)GCFB.logout()}};
   view.addEventListener('click',function(e){
-    var ca=e.target.closest('[data-act]');if(ca&&CACT[ca.getAttribute('data-act')]){e.preventDefault();CACT[ca.getAttribute('data-act')]();return}
+    var ca=e.target.closest('[data-act]');if(ca&&CACT[ca.getAttribute('data-act')]){e.preventDefault();CACT[ca.getAttribute('data-act')](ca.getAttribute('data-id'),ca);return}
     var rg=e.target.closest('[data-rxget]');if(rg){e.preventDefault();openRxRedeem(rg.getAttribute('data-rxget'));return}
     var cr=e.target.closest('[data-cron]');if(cr){e.preventDefault();openCronograma(cr.getAttribute('data-cron'));return}
     var pc=e.target.closest('[data-rxpdfc]');if(pc){e.preventDefault();var rpc=(D.rxForMe||[]).filter(function(x){return x.code===pc.getAttribute('data-rxpdfc')})[0];if(rpc)rxPdf(rpc);return}
+    var vpd=e.target.closest('[data-rxpdf]');if(vpd){e.preventDefault();var rvp=(D.myRx||[]).filter(function(x){return x.code===vpd.getAttribute('data-rxpdf')})[0];if(rvp)rxPdf(rvp);return}
+    var vsh=e.target.closest('[data-rxshare]');if(vsh){e.preventDefault();var rvs=(D.myRx||[]).filter(function(x){return x.code===vsh.getAttribute('data-rxshare')})[0];if(rvs)rxShareView(rvs);return}
     var ds=e.target.closest('[data-dose]');if(ds){e.preventDefault();var da=ds.getAttribute('data-dose').split('|'),dm=myMeds().filter(function(x){return x.id===da[0]})[0];if(dm)doseToggle(dm,+da[1]);return}
     var me2=e.target.closest('[data-medend]');if(me2){e.preventDefault();var mid=me2.getAttribute('data-medend');if(me2.getAttribute('data-sure')!=='1'){me2.setAttribute('data-sure','1');me2.textContent='Confirmar';return}medsSave(myMeds().filter(function(x){return x.id!==mid}));return}
     var fv=e.target.closest('[data-fav]');if(fv){e.preventDefault();toggleFav(fv.getAttribute('data-fav'));return}
@@ -7732,7 +8497,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     var t=location.hash.slice(1);
     if(t.indexOf('produto/')===0){var pid=decodeURIComponent(t.slice(8));if(pid!==PV.id){if(D.ready.products)showProduct(pid,true);else PV.pending=pid}return}
     if(t.indexOf('rx/')===0){openRxRedeem(decodeURIComponent(t.slice(3)));return}
-    if(t==='receitas'||t==='parceiro'){if(isVet())openRxBuilder(true);return}
+    if(t==='receitas'||t==='parceiro'){if(isVet())go('vet');else go('pet');return}
     if(t==='balcao'||t==='balcao-banho'){if(PV.id)hidePview();MB.fromCaixa=true;MB.tab=(t==='balcao-banho'?'banho':'venda');state.tab='gestao';state.adm.tab='balcao';render();return}
     if(t.indexOf('caixa')===0){if(PV.id)hidePview();if(state.tab!=='caixa'){state.tab='caixa';render()}return}
     if(PV.id){hidePview();var a=PV.after;PV.after=null;if(a){a();return}}
