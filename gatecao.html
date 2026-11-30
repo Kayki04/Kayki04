@@ -356,6 +356,28 @@ body.adm::before{background:#F1F5FB}
 .vetav.lg{width:76px;height:76px;border-width:3px;border-color:#fff;box-shadow:0 2px 10px rgba(11,42,91,.15)}
 .vdstories{display:flex;gap:12px;overflow-x:auto;padding:10px 2px 6px;margin:6px -2px 0;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .vdstories::-webkit-scrollbar{display:none}
+.vscard{display:grid;gap:10px;background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px}
+.vshead{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;text-align:left;width:100%;color:inherit;font:inherit;cursor:pointer;background:none;border:0;padding:0}
+.vscard .vsn{display:grid;gap:2px;min-width:0}
+.vscard .vsn b{font-size:15px}
+.vscard .vsl{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.vs24{display:inline-block;background:var(--accent);color:#fff;font-size:11px;font-weight:900;border-radius:8px;padding:2px 7px;margin-left:6px;vertical-align:middle}
+.vsbtns{display:flex;gap:8px;flex-wrap:wrap}
+.vsbtns .walink{flex:1 1 120px;padding:8px;font-size:13px}
+.vsurg{background:#FDECE9;border:1.5px solid #F3C9C1;color:#8A2214;border-radius:16px;padding:12px 14px;margin:12px 0;display:grid;gap:4px;font-size:14px}
+.vsurg b{font-size:15px}
+.vsai{background:var(--sky);border-radius:18px;padding:14px;margin:12px 0;display:grid;gap:8px}
+.vsai .vsaih{display:flex;align-items:center;gap:8px;font-weight:900;color:var(--ink)}
+.vsai .vsaih svg{width:22px;height:22px}
+.vsai .vsaitxt{font-size:14.5px;line-height:1.55;color:var(--ink);overflow-wrap:anywhere}
+.vsai .vsaitxt p{margin:0 0 8px}.vsai .vsaitxt ul{margin:0 0 8px;padding-left:18px}
+.vsai .vsaiq{font-size:13px;color:var(--muted)}
+.vsai small{color:var(--muted);font-size:12px}
+.vsdots::after{content:'';display:inline-block;width:1.2em;text-align:left;animation:vsdots 1.2s steps(4) infinite}
+@keyframes vsdots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+.vsform{display:flex;gap:8px;align-items:center;margin:4px 0 2px}
+.vsform .fld{flex:1;margin:0}
+.vstip{font-size:12px;color:var(--muted);margin:4px 2px 0}
 .vdstory{flex:none;width:66px;background:none;border:0;padding:0;display:grid;justify-items:center;gap:4px;cursor:pointer;color:inherit}
 .vdstory .vetav{width:58px;height:58px;border:2px solid var(--accent)}
 .vdstory span{font-size:11px;font-weight:700;color:var(--muted);max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -3560,7 +3582,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     logo:pd.logo||'',cover:pd.cover||'',ptype:pd.ptype||'vet',
     phone:s(pd.phone,20),whats:s(pd.whats||pd.phone,20),insta:s(pd.insta,80),site:s(pd.site,120),
     rua:s(pd.rua,120),bairro:s(pd.bairro,60),cidade:s(pd.cidade,60),uf:s(pd.uf,2),
-    atende:s(pd.atende,200),sobre:s(pd.sobre,600),
+    atende:s(pd.atende,200),h24:!!pd.h24,sobre:s(pd.sobre,600),
     active:!!(pd.active!==false&&pd.approved!==false),ts:Date.now()}}
   function syncVetPublic(uid,pd){if(!uid)return Promise.resolve();try{return X.db.doc('vets/'+uid).set(vetPublicData(pd)).catch(function(){})}catch(e){return Promise.resolve()}}
   function approvedVets(){return (D.vets||[]).filter(function(p){return p&&p.active!==false&&(p.name||p.clinica)})}
@@ -5382,11 +5404,53 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     h+='<div class="vdfeed">';mine.forEach(function(po){h+=postCard(po,false)+(po.hidden?'<p class="hint" style="margin:-4px 2px 10px">Oculta do feed</p>':'')});h+='</div>';
     return h;
   }
+  /* === BUSCA PARCEIRO VET (início) === */
+  // Busca do "Meu parceiro vet": entende lugar (bairro/cidade), 24 horas, nome da clínica,
+  // especialidade, assunto das publicações e dúvidas sobre o pet (que podem ir para a IA).
+  var VS_STOP={};('hospital hospitais veterinario veterinaria veterinarios veterinarias vet vets clinica clinicas consultorio consultorios pet pets '+
+    'em no na nos nas de do da dos das o a os as e um uma uns umas para pra pro por com sem perto proximo proxima aqui ai la mais que '+
+    'meu minha meus minhas seu sua esta estao ta to tou estou ele ela eu voce como quando qual quais onde faco fazer resolver posso devo pode '+
+    'tem ter ja nao sim ao aos aberto aberta abertos atendimento atende 24 h hs horas 24h 24hs plantao emergencia urgencia bom boa melhor '+
+    'tratar tratamento ajuda ajudar isso essa esse dia noite hoje agora muito pouco').split(' ').forEach(function(w){VS_STOP[w]=1});
+  var VS_ESPECIE={cachorro:1,cachorra:1,cao:1,caes:1,cachorros:1,gato:1,gata:1,gatos:1,gatas:1,animal:1,bicho:1,dog:1,cat:1};
+  var VS_SINTOMA=/vomit|diarr|cocei|coca(ndo)?\b|febre|nao (come|bebe|quer comer)|sangu|tosse|tossind|espirr|manc|ferid|machuc|carrapat|pulga|verme|vacin|castra|comeu|engoliu|envenen|veneno|convuls|desmai|respir|inchad|alerg|queda de pelo|xixi|coco|mole|tremend|gemend|dor\b|olho|ouvido|orelha|pata|unha|dente|mau halito|vermelh|caroc|nodul|cio\b|gravid|parto|filhote|ração|racao|aliment|peso|engord|emagre|triste|apatic|parado/;
+  var VS_URGENTE=/sangr|convuls|envenen|veneno|atropel|nao respira|falta de ar|desmai|engoliu|comeu (chocolate|uva|veneno|remedio|osso)|chocolate|uva|remedio humano|parto|nao (levanta|acorda)|tremend muito|caiu/;
+  var VS_PERGUNTA=/\?|^(como|o que|oque|por que|porque|pq|quando|qual|quais|quanto|pode|posso|devo|e normal|eh normal|tem como|meu|minha)\b/;
+  function vsStem(w){return w.length>5?w.slice(0,5):w}
+  function vsWords(t){return normTxt(t).replace(/[^a-z0-9 ]/g,' ').split(' ').filter(Boolean)}
+  function vsTokens(nq){var seen={};return vsWords(nq).filter(function(w){if(w.length<2||VS_STOP[w]||seen[w])return false;seen[w]=1;return true})}
+  function vsHit(tok,words){var st=vsStem(tok);for(var i=0;i<words.length;i++){var w=words[i];if(vsStem(w)===st||(tok.length>=4&&w.indexOf(tok)===0))return true}return false}
+  function vsIs24h(p){p=p||{};return !!p.h24||/\b24 ?(h|hs|horas)\b|24h/.test(normTxt(p.atende))}
+  function vsVetScore(p,toks){
+    var f=[[vsWords((p.name||'')+' '+(p.clinica||'')),3],[vsWords((p.bairro||'')+' '+(p.cidade||'')+' '+(p.uf||'')),3],[vsWords(p.especialidade),2],[vsWords(p.sobre),1]];
+    var sc=0,all=true;toks.forEach(function(t){var best=0;f.forEach(function(x){if(x[1]>best&&vsHit(t,x[0]))best=x[1]});if(!best)all=false;sc+=best});
+    return all?sc:0;
+  }
+  function vsPostScore(po,toks,authorHit){
+    var words=vsWords(po.text||'');var main=toks.filter(function(t){return !VS_ESPECIE[t]});
+    if(!main.length)return authorHit?1:0;
+    var hit=main.filter(function(t){return vsHit(t,words)}).length;
+    if(hit>=1&&hit>=Math.ceil(main.length/2))return hit+(authorHit?1:0);
+    return authorHit?1:0;
+  }
+  function vetSearch(q,vets,posts){
+    var nq=normTxt(q);if(!nq)return {empty:true,vets:[],posts:[],question:false,wants24:false,urgent:false,ai:false,urgentVets:[]};
+    var toks=vsTokens(nq),wants24=/\b24 ?(h|hs|horas)?\b|24h|plantao|madrugada/.test(nq);
+    var cand=(vets||[]).filter(function(p){return !wants24||vsIs24h(p)});
+    var vr=toks.length?cand.map(function(p){return {p:p,s:vsVetScore(p,toks)}}).filter(function(x){return x.s>0}).sort(function(a,b){return b.s-a.s}).map(function(x){return x.p}):(wants24||/clinic|hospital|veterin|consult/.test(nq)?cand.slice():[]);
+    var sintoma=VS_SINTOMA.test(nq),question=sintoma||(VS_PERGUNTA.test(nq)&&!vr.length);
+    var urgent=VS_URGENTE.test(nq);
+    var matchedUids={};if(!question)vr.forEach(function(p){matchedUids[vetUid(p)]=1});
+    var pr=toks.length?(posts||[]).map(function(po){return {po:po,s:vsPostScore(po,toks,!!matchedUids[po.vetUid])}}).filter(function(x){return x.s>0}).sort(function(a,b){return b.s-a.s||(b.po.ts||0)-(a.po.ts||0)}).map(function(x){return x.po}):[];
+    return {empty:false,vets:question?[]:vr,posts:pr,question:question,wants24:wants24,urgent:urgent,ai:question&&!pr.length,
+      urgentVets:urgent?(vets||[]).filter(vsIs24h):[]};
+  }
+  /* === BUSCA PARCEIRO VET (fim) === */
   function renderVetDir(){
     if(D.nodb){view.innerHTML=noDbBox();return}
     var S=state.vet||(state.vet={view:'feed',uid:'',q:''});
     if(S.view==='prof')return renderVetProfile(S.uid);
-    var q=normTxt(S.q||''),all=approvedVets(),posts=feedPosts({q:q});
+    var q=normTxt(S.q||''),all=approvedVets(),posts=feedPosts({}),r=q?vetSearch(S.q,all,posts):null;
     var h='<section class="phero"><h2>Meu parceiro vet</h2><p>As clínicas e veterinários parceiros postam dicas, novidades e bastidores. Siga, curta e comente.</p>'+svg('shield','art')+'</section>';
     if(isVet()&&vetApproved())h+='<button class="btn" style="width:100%;margin:10px 0 2px" data-act="vetPost">'+svg('edit')+' Publicar no meu perfil</button>';
     // Tira de parceiros (toque para ver o perfil)
@@ -5394,11 +5458,21 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       var strip=all.slice().sort(function(a,b){return (b.ts||0)-(a.ts||0)});
       h+='<div class="vdstories">'+strip.map(function(p){return '<button class="vdstory" data-act="vdProf" data-id="'+esc(vetUid(p))+'">'+vetAvatar(p)+'<span>'+esc((p.name||p.clinica||'Vet').split(' ')[0])+'</span></button>'}).join('')+'</div>';
     }
-    h+='<label class="fld" style="margin:4px 0 2px"><input class="in" id="vetQ" value="'+esc(S.q||'')+'" placeholder="Buscar parceiro, especialidade ou assunto" autocomplete="off"></label>';
-    if(!all.length)h+='<div class="empty-card"><h2>Em breve</h2><p class="muted">Nossos parceiros vão aparecer aqui.</p></div>';
-    else if(!posts.length)h+='<div class="empty-card"><h2>'+(q?'Nada encontrado':'Nenhuma publicação ainda')+'</h2><p class="muted">'+(q?'Tente outro termo ou toque num parceiro acima.':'Toque num parceiro acima para ver o perfil e os contatos.')+'</p></div>';
-    else{h+='<div class="vdfeed">';posts.forEach(function(po){h+=postCard(po,true)});h+='</div>';}
-    view.innerHTML=h;bindVetDir();
+    h+='<form class="vsform" id="vsForm"><label class="fld"><input class="in" id="vetQ" type="search" enterkeyhint="search" value="'+esc(S.q||'')+'" placeholder="Clínica, bairro, 24 horas ou sua dúvida" autocomplete="off" aria-label="Buscar parceiros ou tirar uma dúvida"></label><button class="btn" type="submit" style="flex:none">Buscar</button></form>';
+    if(!q)h+='<p class="vstip">Ex.: “hospital veterinário 24 horas”, “clínica na Tijuca” ou “meu cachorro está com coceira”.</p>';
+    if(!all.length&&!r)h+='<div class="empty-card"><h2>Em breve</h2><p class="muted">Nossos parceiros vão aparecer aqui.</p></div>';
+    else if(!r){
+      if(!posts.length)h+='<div class="empty-card"><h2>Nenhuma publicação ainda</h2><p class="muted">Toque num parceiro acima para ver o perfil e os contatos.</p></div>';
+      else{h+='<div class="vdfeed">';posts.forEach(function(po){h+=postCard(po,true)});h+='</div>';}
+    }else{
+      if(r.urgent)h+='<div class="vsurg"><b>Isso pode ser urgente.</b><span>Se o pet estiver mal, não espere: leve agora a um veterinário'+(r.urgentVets.length?' (veja os parceiros 24 horas abaixo)':'')+'.</span></div>';
+      if(r.vets.length){h+='<div class="sec"><h2 style="font-size:19px">'+(r.wants24?'Atendimento 24 horas':'Clínicas e veterinários')+'</h2><span>'+r.vets.length+'</span></div>';r.vets.forEach(function(p){h+=vsCard(p)})}
+      if(r.posts.length){h+='<div class="sec"><h2 style="font-size:19px">'+(r.question?'Os parceiros já falaram sobre isso':'Publicações')+'</h2><span>'+r.posts.length+'</span></div><div class="vdfeed">';r.posts.forEach(function(po){h+=postCard(po,true)});h+='</div>'}
+      if(r.ai)h+=vsAiHtml(S.q);
+      if(r.urgent&&r.urgentVets.length&&!r.vets.length){h+='<div class="sec"><h2 style="font-size:19px">Parceiros 24 horas</h2><span>'+r.urgentVets.length+'</span></div>';r.urgentVets.forEach(function(p){h+=vsCard(p)})}
+      if(!r.vets.length&&!r.posts.length&&!r.ai)h+='<div class="empty-card"><h2>Nada encontrado</h2><p class="muted">Tente o nome da clínica, o bairro ou “24 horas”. Se for uma dúvida sobre o seu pet, a IA pode ajudar.</p><button class="btn line" data-act="vsAsk">Perguntar para a IA</button></div>';
+    }
+    view.innerHTML=h;bindVetDir(r);
   }
   function renderVetProfile(uid){
     var p=vetById(uid);
@@ -5413,7 +5487,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     if(p.sobre)h+='<p class="vdsobre">'+linkify(p.sobre)+'</p>';
     var info='';
     if(addr)info+='<div class="vdinfo">'+svg('pin')+'<span>'+esc(addr)+'</span></div>';
-    if(p.atende)info+='<div class="vdinfo">'+svg('clock')+'<span>'+esc(p.atende)+'</span></div>';
+    if(p.atende||vsIs24h(p))info+='<div class="vdinfo">'+svg('clock')+'<span>'+esc(p.atende||'')+(vsIs24h(p)?'<span class="vs24">24h</span>':'')+'</span></div>';
     if(info)h+=info;
     var btns=[];
     if(wa)btns.push('<a class="walink" href="'+esc(wa)+'" target="_blank" rel="noopener">'+IC_WA+'WhatsApp</a>');
@@ -5428,8 +5502,71 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     else{h+='<div class="vdfeed">';posts.forEach(function(po){h+=postCard(po,false)});h+='</div>';}
     view.innerHTML=h;bindVetDir();
   }
-  function bindVetDir(){
+  function bindVetDir(r){
     var qi=$('#vetQ');if(qi){qi.oninput=function(){state.vet.q=this.value;renderVetDir()};if(state.vet.q){try{qi.focus();qi.setSelectionRange(qi.value.length,qi.value.length)}catch(e){}}}
+    var fm=$('#vsForm');if(fm)fm.onsubmit=function(e){e.preventDefault();var v=(qi&&qi.value)||'';state.vet.q=v;var rr=vetSearch(v,approvedVets(),feedPosts({}));if(rr.ai)vsAsk(v);else renderVetDir();try{qi.blur()}catch(er){}};
+    clearTimeout(VSAI.t);
+    // dúvida sem publicação: pergunta para a IA sozinho, quando a pessoa para de digitar
+    if(r&&r.ai&&VSAI.key!==normTxt(state.vet.q||''))VSAI.t=setTimeout(function(){if(state.vet&&state.vet.view!=='prof')vsAsk(state.vet.q)},1300);
+  }
+  function vsCard(p){
+    var addr=vetAddr(p),wa=waPhone(p.whats||p.phone),mp=mapsUrl(p);
+    var h='<div class="vscard"><button class="vshead" data-act="vdProf" data-id="'+esc(vetUid(p))+'">'+vetAvatar(p)+'<div class="vsn"><b>'+esc(vetDisplay(p))+(vsIs24h(p)?'<span class="vs24">24h</span>':'')+'</b>'+
+      (p.especialidade?'<span class="vetesp">'+esc(p.especialidade)+'</span>':'')+(p.clinica&&p.name?'<span class="vsl">'+esc(p.clinica)+'</span>':'')+
+      (addr?'<span class="vsl">'+esc(addr)+'</span>':'')+(p.atende?'<span class="vsl">'+esc(p.atende)+'</span>':'')+'<span class="vsl" style="color:var(--accent-d);font-weight:800">Ver perfil ›</span></div></button>';
+    var b=[];if(wa)b.push('<a class="walink" href="'+esc(wa)+'" target="_blank" rel="noopener">'+IC_WA+'WhatsApp</a>');if(mp)b.push('<a class="walink" href="'+esc(mp)+'" target="_blank" rel="noopener">'+svg('pin')+'Como chegar</a>');
+    if(b.length)h+='<div class="vsbtns">'+b.join('')+'</div>';
+    return h+'</div>';
+  }
+  // ===== IA para dúvidas sem publicação =====
+  var VSAI={key:'',status:'',text:'',cache:{},t:0};
+  var VS_IA_INSTR='Você é o assistente de saúde pet do app da Gatecão (pet shop no Rio de Janeiro). Responda em português do Brasil, com linguagem simples e acolhedora, em no máximo 180 palavras. '+
+    'Organize assim: o que pode estar acontecendo (possibilidades comuns, sem diagnóstico fechado); o que o tutor pode fazer agora com segurança; e os sinais de alerta que pedem veterinário imediatamente. '+
+    'Nunca indique remédio, dose ou medicamento de uso humano. Se houver risco de vida (envenenamento, sangramento, convulsão, falta de ar, atropelamento, comeu chocolate, uva ou remédio), diga para procurar atendimento veterinário agora, antes de qualquer outra coisa. '+
+    'Termine lembrando que a resposta não substitui a consulta com um veterinário. Se a pergunta não for sobre animais de estimação, diga com educação que você só responde dúvidas sobre pets.';
+  function vsAiFmt(t){
+    var out=[],list=[];function flush(){if(list.length){out.push('<ul>'+list.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ul>');list=[]}}
+    String(t||'').split(/\n+/).forEach(function(l){var x=esc(l.trim()).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#+\s*/,'');if(!x)return;if(/^[-•*]\s+/.test(l.trim()))list.push(x.replace(/^[-•*]\s+/,''));else{flush();out.push('<p>'+x+'</p>')}});
+    flush();return out.join('');
+  }
+  function vsAiHtml(q){
+    var key=normTxt(q),st=VSAI.key===key?VSAI.status:'wait',body;
+    if(st==='ok')body=vsAiFmt(VSAI.text);
+    else if(st==='loading')body=VSAI.text?vsAiFmt(VSAI.text):'<p class="vsdots">Pensando na sua dúvida</p>';
+    else if(st==='login')body='<p>Entre na sua conta para perguntar à IA.</p><button class="btn" data-act="vsLogin">Entrar</button>';
+    else if(st==='limite')body='<p>Você já fez muitas perguntas hoje. Tente de novo amanhã ou fale com um parceiro.</p>';
+    else if(st==='off')body='<p>A IA não está disponível agora. Fale com um dos nossos parceiros pelo WhatsApp.</p>';
+    else if(st==='err')body='<p>Não consegui responder agora.</p><button class="btn line" data-act="vsAsk">Tentar de novo</button>';
+    else body='<p class="vsdots">Nenhum parceiro publicou sobre isso ainda. Vou perguntar para a IA</p>';
+    return '<div class="vsai" id="vsAi" aria-live="polite"><div class="vsaih">'+svg('spark')+'Resposta da IA</div><div class="vsaiq">Sua dúvida: “'+esc(q)+'”</div><div class="vsaitxt" id="vsAiTxt">'+body+'</div><small>Resposta automática. Não substitui a consulta com um veterinário.</small></div>';
+  }
+  function vsAiPaint(){var el=$('#vsAi');if(el&&state.vet&&state.vet.q)el.outerHTML=vsAiHtml(state.vet.q)}
+  async function vetAI(pergunta,onText){
+    if(window.GCFB&&GCFB.fnBase){
+      if(!X.uid)throw {code:'login'};
+      var tok=await GCFB.idToken();if(!tok)throw {code:'login'};
+      var res=await fetch(GCFB.fnBase+'/iaVet',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},body:JSON.stringify({pergunta:pergunta})});
+      var j={};try{j=await res.json()}catch(e){}
+      if(res.status===401)throw {code:'login'};if(res.status===429)throw {code:'limite'};if(res.status===503)throw {code:'off'};
+      if(!res.ok||!j.text)throw {code:'err'};
+      return j.text;
+    }
+    var sample=window.claude&&window.claude.use?await window.claude.use('sample'):null;
+    if(!sample)throw {code:'off'};
+    try{var r=await sample(VS_IA_INSTR+'\n\nDúvida do tutor: '+pergunta,{onText:function(x){onText(x.text)}});return r.text}
+    catch(e){throw {code:e&&e.code==='not_granted'?'off':e&&e.code==='rate_limited'?'limite':'err'}}
+  }
+  async function vsAsk(q){
+    q=String(q||'').trim();var key=normTxt(q);if(!key)return;clearTimeout(VSAI.t);
+    if(VSAI.cache[key]){VSAI.key=key;VSAI.status='ok';VSAI.text=VSAI.cache[key];if(!$('#vsAi'))renderVetDir();else vsAiPaint();return}
+    if(VSAI.key===key&&VSAI.status==='loading')return;
+    VSAI.key=key;VSAI.status='loading';VSAI.text='';
+    if(!$('#vsAi'))renderVetDir();else vsAiPaint();
+    try{
+      var txt=await vetAI(q,function(t){if(VSAI.key!==key)return;VSAI.text=t;var el=$('#vsAiTxt');if(el)el.innerHTML=vsAiFmt(t)});
+      if(VSAI.key!==key)return;VSAI.cache[key]=txt;VSAI.status='ok';VSAI.text=txt;
+    }catch(e){if(VSAI.key!==key)return;VSAI.status=(e&&e.code)||'err'}
+    vsAiPaint();
   }
   function postById(id){return (D.vetposts||[]).filter(function(x){return x.id===id})[0]||null}
   async function vdToggleLike(id){
@@ -5494,6 +5631,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     h+='<label class="fld">Rua e número<input class="in" id="vpRua" value="'+esc(p.rua||'')+'" placeholder="Rua Exemplo, 123"></label>';
     h+='<div class="two"><label class="fld">Bairro<input class="in" id="vpBairro" value="'+esc(p.bairro||'')+'" placeholder="Bairro"></label><label class="fld">Cidade / UF<input class="in" id="vpCidade" value="'+esc(p.cidade||'')+'" placeholder="Cidade"></label></div>';
     h+='<div class="two"><label class="fld">UF<input class="in" id="vpUf" maxlength="2" value="'+esc(p.uf||'')+'" placeholder="RJ" style="text-transform:uppercase"></label><label class="fld">Horário de atendimento<input class="in" id="vpAtende" value="'+esc(p.atende||'')+'" placeholder="Seg a Sex 8h-18h, Sáb 8h-12h"></label></div>';
+    h+='<label class="fld" style="display:flex;gap:10px;align-items:center;font-weight:800"><input type="checkbox" id="vpH24"'+(p.h24?' checked':'')+' style="width:22px;height:22px"> Atendimento 24 horas</label>';
     h+='<button class="primary" id="vpSave">Salvar perfil</button>';
     $('#overlay').innerHTML=sheetHtml('<div class="co">'+h+'</div>','Meu perfil público');bindClose();
     var newLogo=p.logo||'',newCover=p.cover||'';
@@ -5512,7 +5650,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
         crmv:g('vpCrmv').slice(0,40),especialidade:g('vpEsp').slice(0,60),sobre:g('vpSobre').slice(0,600),
         whats:g('vpWhats').slice(0,20),phone:g('vpWhats').slice(0,20)||((D.partner&&D.partner.phone)||''),
         insta:g('vpInsta').slice(0,80),site:g('vpSite').slice(0,120),
-        rua:g('vpRua').slice(0,120),bairro:g('vpBairro').slice(0,60),cidade:g('vpCidade').slice(0,60),uf:g('vpUf').toUpperCase().slice(0,2),atende:g('vpAtende').slice(0,200)
+        rua:g('vpRua').slice(0,120),bairro:g('vpBairro').slice(0,60),cidade:g('vpCidade').slice(0,60),uf:g('vpUf').toUpperCase().slice(0,2),atende:g('vpAtende').slice(0,200),
+        h24:!!($('#vpH24')&&$('#vpH24').checked)
       });
       this.disabled=true;
       try{await X.db.doc('partners/'+X.uid).set(data);D.partner=Object.assign({uid:X.uid},data);await syncVetPublic(X.uid,data);closeSheet();toast('Perfil salvo');render()}catch(e){this.disabled=false;wfail(e)}
@@ -8411,6 +8550,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     mais_wa:function(){var u=waUrl('Olá, Gatecão! Vim pelo app.');if(u)window.open(u,'_blank')},
     mais_vets:function(){go('vetdir')},
     vdProf:function(id){state.vet.view='prof';state.vet.uid=id;window.scrollTo(0,0);renderVetDir()},
+    vsAsk:function(){vsAsk(state.vet&&state.vet.q)},
+    vsLogin:function(){if(!needLogin('Entre para perguntar à IA')){toast('Entre na sua conta para perguntar à IA')}},
     vdBack:function(){state.vet.view='feed';state.vet.uid='';window.scrollTo(0,0);renderVetDir()},
     vdLike:function(id){vdToggleLike(id)},
     vdComments:function(id){openPostComments(id)},
