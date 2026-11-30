@@ -48,6 +48,13 @@ jobs:
         run: |
           VAL="${MP_TOKEN:-disabled}"
           printf '%s' "$VAL" | npx --yes firebase-tools@14 functions:secrets:set MP_ACCESS_TOKEN --project gatecao-5acbc --data-file=- || echo "não foi possível definir o segredo (seguindo)"
+      - name: Guardar a chave da IA do assistente (ou placeholder)
+        continue-on-error: true
+        env:
+          AI_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          VAL="${AI_KEY:-disabled}"
+          printf '%s' "$VAL" | npx --yes firebase-tools@14 functions:secrets:set ANTHROPIC_API_KEY --project gatecao-5acbc --data-file=- || echo "não foi possível definir o segredo (seguindo)"
       - name: Instalar o servidor de avisos
         run: cd functions && npm ci --omit=dev --no-audit --no-fund
       - name: Publicar o servidor de avisos
