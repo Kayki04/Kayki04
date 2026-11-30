@@ -1,0 +1,50 @@
+# Partz · a peça certa, em 30 minutos
+
+Marketplace de autopeças que liga **lojista**, **mecânico/oficina** e **cliente final**, com entrega por motoboy.
+Esta pasta é a primeira versão como **site/PWA**: abre no celular pelo link do WhatsApp, sem baixar nada, e pode ser instalada na tela inicial.
+
+## Como rodar
+
+Qualquer servidor de arquivos estáticos serve. No computador:
+
+```bash
+cd partz
+python3 -m http.server 8080
+# abra http://localhost:8080
+```
+
+Para publicar, suba a pasta inteira (`index.html`, `app.js`, `sw.js`, `manifest.webmanifest`, ícones) em qualquer hospedagem com HTTPS
+(Firebase Hosting, Netlify, Vercel, GitHub Pages). Com HTTPS o navegador oferece "Instalar app".
+
+Para testar: em **Entrar com um perfil de demonstração** há cliente, mecânico, lojistas, motoboy e admin prontos.
+Abra duas abas (cliente numa, lojista na outra): ao pagar, a loja ouve o alerta **PEDIDO NOVO**.
+
+## O que já funciona
+
+| Parte do projeto | Onde está |
+|---|---|
+| 1. Cadastro em 3 tipos (+ motoboy). Cliente libera na hora; mecânico, lojista e motoboy aguardam aprovação com botão pronto para o WhatsApp. Valida CPF, CNPJ e placa Mercosul. | `VIEWS.cadastro`, `submitSignup` |
+| 2. Produto com 2 preços, foto, compatibilidade (marca/modelo/ano ou pela placa), estoque, tempo TURBO/RÁPIDO/NORMAL e Patrocinado | `VIEWS['loja-produto']` |
+| Regra: cliente nunca vê o preço de mecânico | `RULES.priceFor` (só mecânico **aprovado** recebe `priceMec`) |
+| 3. Busca pela placa ou pelo carro, lojas mais perto primeiro, estrelas, selo de entrega, tag Patrocinado. Carrinho > PIX/cartão > alerta com som na loja | `offersFor`, `RULES.sortOffers`, `checkAlerts` |
+| 4. Entrega própria (6%) ou pelo Partz (6% + taxa paga pelo cliente). Painel do motoboy: raio de 5 km, aceitar, mapa, retirada, entrega, ganhos do dia para PIX | `lojaConfig`, `VIEWS.motoboy`, `VIEWS.corrida` |
+| Regra do TURBO: 3 atrasos em entregas de 30 min = perde o selo | `RULES.applyDelivery` |
+| 5. Orçamento do mecânico: peça (preço parceiro) + mão de obra, link de pagamento para o cliente, que vê só o total | `VIEWS['orcamento-novo']`, `VIEWS.pagar` |
+| 6. Patrocinado R$ 5/dia, posição 1; pausa se a avaliação cair abaixo de 4,3 ou se houver atraso nos últimos 7 dias | `RULES.sponsorStatus`, `lojaDestaque` |
+| 7. Aba Descobrir estilo vídeo curto com COMPRAR AGORA; lojista e mecânico postam vídeos de até 60 s | `VIEWS.descobrir`, `VIEWS['postar-video']` |
+| 8. Taxas: 6% sobre a venda, entrega Partz paga pelo cliente, Patrocinado à parte; painel financeiro da loja e números do admin | `CONFIG`, `lojaConfig`, `VIEWS.admin` |
+
+Valores como taxa, preço do Patrocinado, raio do motoboy e taxa de entrega (R$ 6,90 + R$ 1,50/km) ficam em `CONFIG`, no topo de `app.js`.
+
+## O que ainda é simulado (próximos passos)
+
+Esta versão guarda tudo **no próprio navegador**. Para ir para a rua precisa de:
+
+1. **Backend e banco** (Firebase/Supabase): contas com login por SMS/WhatsApp, dados compartilhados entre aparelhos.
+   As regras de `RULES` devem rodar **no servidor**. Hoje o preço de mecânico é escondido na tela, mas para ser seguro de verdade o servidor só pode enviar `priceMec` para mecânico aprovado.
+2. **Pagamento real** com split (Mercado Pago, Pagar.me, Asaas): PIX e cartão, repasse para loja, mecânico (mão de obra) e motoboy (PIX no fim do dia).
+3. **Consulta de placa** por API veicular (hoje há 5 placas de exemplo: BRA2E19, RIO4A21, GOL1B16, FIA9C22, CRL3D20).
+4. **Push** para o pedido novo tocar com o app fechado (Web Push / FCM).
+5. **Mapa e rotas** reais (Google Maps ou Mapbox) e localização do motoboy em tempo real.
+6. **Hospedagem dos vídeos** (Storage + CDN). Hoje ficam salvos só no aparelho de quem postou.
+7. Trocar `CONFIG.PARTZ_WHATSAPP` pelo número real que recebe as aprovações.
