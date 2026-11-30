@@ -252,3 +252,34 @@ exports.mpCardPay = onRequest({ secrets: [MP_TOKEN], cors: true, region: 'southa
     res.json({ ok: true, id: String(j.id), status: j.status, status_detail: j.status_detail || '' });
   } catch (e) { res.status(500).json({ error: 'erro' }); }
 });
+
+// ===== Tira-dúvidas com IA (usado em "Meu parceiro vet" quando não há postagem sobre o assunto) =====
+// Precisa do segredo ANTHROPIC_API_KEY. O modelo pode ser trocado no segredo/variável VET_AI_MODEL.
+const { defineString } = require('firebase-functions/params');
+const AI_KEY = defineSecret('ANTHROPIC_API_KEY');
+const AI_MODEL = defineString('VET_AI_MODEL', { default: 'claude-haiku-4-5' });
+const VET_AI_SYS = 'Você é o assistente de dúvidas de pets da Gatecão Pet Shop, uma loja e rede de veterinários parceiros no Brasil. Responda em português do Brasil, de forma curta, acolhedora e prática (no máximo ~130 palavras). Dê orientações gerais e seguras de primeiros cuidados, mas NUNCA dê diagnóstico fechado nem prescreva medicamento ou dose. Quando o caso puder ser sério (sangramento, dificuldade para respirar, convulsão, não come há mais de 1 dia, filhote ou idoso debilitado, suspeita de intoxicação, dor forte), oriente procurar um veterinário com urgência. Termine lembrando que o tutor pode falar com um dos veterinários parceiros aqui no app. Não invente nomes de clínicas nem preços.';
+
+exports.vetAsk = onRequest({ secrets: [AI_KEY], cors: true, region: 'southamerica-east1' }, async (req, res) => {
+  if (req.method !== 'POST') { res.status(405).json({ ok: false, error: 'metodo' }); return; }
+  try {
+    const key = AI_KEY.value();
+    if (!key || key === 'disabled') { res.status(503).json({ ok: false, error: 'nao_configurado' }); return; }
+    // Exige usuário logado (reduz abuso do endpoint).
+    const authH = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    let uid = null; try { uid = (await admin.auth().verifyIdToken(authH)).uid; } catch (e) {}
+    if (!uid) { res.status(401).json({ ok: false, error: 'auth' }); return; }
+    const q = String((req.body && req.body.q) || '').trim().slice(0, 500);
+    if (q.length < 3) { res.status(400).json({ ok: false, error: 'curta' }); return; }
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({ model: AI_MODEL.value(), max_tokens: 500, system: VET_AI_SYS, messages: [{ role: 'user', content: 'Dúvida do tutor: ' + q }] })
+    });
+    let j = null; try { j = await r.json(); } catch (e) {}
+    if (!r.ok || !j) { res.status(502).json({ ok: false, error: 'ia', detail: (j && j.error && j.error.message) || ('status ' + r.status) }); return; }
+    const answer = (j.content && j.content[0] && j.content[0].text) ? String(j.content[0].text).trim() : '';
+    if (!answer) { res.status(502).json({ ok: false, error: 'vazia' }); return; }
+    res.json({ ok: true, answer: answer });
+  } catch (e) { res.status(500).json({ ok: false, error: 'erro' }); }
+});
