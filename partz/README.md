@@ -17,7 +17,8 @@ Para publicar, suba a pasta inteira (`index.html`, `app.js`, `sw.js`, `manifest.
 (Firebase Hosting, Netlify, Vercel, GitHub Pages). Com HTTPS o navegador oferece "Instalar app".
 
 Para testar: em **Entrar com um perfil de demonstração** há cliente, mecânico, lojistas, motoboy e admin prontos.
-Abra duas abas (cliente numa, lojista na outra): ao pagar, a loja ouve o alerta **PEDIDO NOVO**.
+Abra duas abas (cliente numa, lojista na outra): ao pagar, a tela da loja fica amarela e toca **PEDIDO NOVO** até alguém aceitar.
+Para entrar pelo WhatsApp no teste, use (11) 98888-1001 (cliente), (11) 97777-2002 (oficina), (11) 91111-0001 (loja) ou (11) 96666-4004 (motoboy); o código aparece na tela.
 
 ## O que já funciona
 
@@ -34,6 +35,16 @@ Abra duas abas (cliente numa, lojista na outra): ao pagar, a loja ouve o alerta 
 | 6. Patrocinado R$ 5/dia, posição 1; pausa se a avaliação cair abaixo de 4,3 ou se houver atraso nos últimos 7 dias | `RULES.sponsorStatus`, `lojaDestaque` |
 | 7. Aba Descobrir estilo vídeo curto com COMPRAR AGORA; lojista e mecânico postam vídeos de até 60 s | `VIEWS.descobrir`, `VIEWS['postar-video']` |
 | 8. Taxas: 6% sobre a venda, entrega Partz paga pelo cliente, Patrocinado à parte; painel financeiro da loja e números do admin | `CONFIG`, `lojaConfig`, `VIEWS.admin` |
+
+### Facilidade de uso (versão 3)
+
+| Para quem | O que tem |
+|---|---|
+| Todos | Entrar com o WhatsApp (código de 4 números, sem senha); dicas na primeira vez em cada tela; aviso de sem internet; avaliação com comentário |
+| Cliente | Busca por sintoma ("barulho ao frear") e cotação por foto, que as lojas respondem; cada peça aparece uma vez com "N lojas · a partir de"; selo "Serve no seu carro"; ordenar por mais perto, mais barato ou chega antes; garagem com vários carros; endereço com complemento e referência; retirar na loja; código de entrega; mapa do motoboy; falar com loja e motoboy; comprar de novo; pedir troca em até 7 dias; aviso a cada mudança no pedido |
+| Mecânico | Peças da própria oficina no orçamento; modelos de orçamento; editar e duplicar; saber se o cliente abriu o link; botão para lembrar o cliente |
+| Lojista | Alerta de pedido em tela cheia que toca até aceitar (cancelado sozinho em 3 min); aba Cotações; trocas e devoluções; estoque sim/não direto na lista; importar planilha; duplicar peça; horário de funcionamento; etiqueta do pacote |
+| Motoboy | Botões grandes; Waze e Google Maps; código de entrega; ganhos da semana |
 
 Valores como taxa, preço do Patrocinado, raio do motoboy e taxa de entrega (R$ 6,90 + R$ 1,50/km) ficam em `CONFIG`, no topo de `app.js`.
 
