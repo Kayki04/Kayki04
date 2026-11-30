@@ -417,6 +417,24 @@ body.adm::before{background:#F1F5FB}
 .aians{margin:12px 0 0;font-size:14.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
 .aifoot{margin:10px 0 0;font-size:11.5px;color:var(--muted);border-top:1px solid #D9E2F5;padding-top:8px}
 .aicard .btn{margin-top:10px}
+/* bloco Meu parceiro vet na home */
+.vhblock{margin-top:16px}
+.vhbanner{position:relative;overflow:hidden;border-radius:20px;background:linear-gradient(140deg,#0B2A5B,#1C5BB8);color:#fff;padding:18px 110px 18px 18px;min-height:120px;display:grid;align-content:center;gap:7px}
+.vhbtx{display:grid;gap:7px}
+.vhbtx b{font-size:20px;line-height:1.1}
+.vhbtx span{font-size:13px;line-height:1.35;opacity:.92;max-width:none}
+.vhbtn{justify-self:start;margin-top:4px;background:#fff;color:var(--brand);border:0;border-radius:999px;padding:8px 16px;font-weight:800;font-size:13.5px;cursor:pointer}
+.vhart{position:absolute;right:-6px;bottom:-10px;width:120px;height:120px;color:rgba(255,255,255,.18)}
+.vmscroll{margin-top:10px}
+.vmcard{flex:none;width:200px;scroll-snap-align:start;display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px;text-align:left;cursor:pointer;color:inherit;box-shadow:0 4px 14px rgba(11,42,91,.05)}
+.vmhd{display:flex;gap:8px;align-items:center;min-width:0}
+.vmn{display:flex;flex-direction:column;min-width:0;line-height:1.15}
+.vmn b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vmn .muted{font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vmimg{display:block;width:100%;height:96px;border-radius:12px;background:var(--sky) center/cover no-repeat}
+.vmimg.vid{display:grid;place-items:center;color:var(--brand)}
+.vmimg.vid svg{width:30px;height:30px}
+.vmtx{font-size:12.5px;line-height:1.35;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .sw{width:50px;height:28px;border-radius:999px;border:0;background:var(--line);position:relative;padding:0;flex:none}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
 .sw[aria-checked="true"]{background:var(--accent)}
@@ -3077,14 +3095,17 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   }
 
   /* ---------- layout da tela inicial (configurável) ---------- */
-  var LAYOUT_LABELS={loy:'Faixa do Clube',store:'Aberto / fechado',banners:'Banners',delivery:'Faixa de entrega',quick:'Atalhos rápidos',services:'Banho e tosa',brands:'Marcas parceiras',fav:'Favoritos',petrecs:'Para o pet',again:'Compre de novo',ofertas:'Ofertas da semana',best:'Mais vendidos',cat:'Categoria',custom:'Carrossel personalizado'};
+  var LAYOUT_LABELS={loy:'Faixa do Clube',store:'Aberto / fechado',banners:'Banners',delivery:'Faixa de entrega',quick:'Atalhos rápidos',services:'Banho e tosa',vet:'Meu parceiro vet',brands:'Marcas parceiras',fav:'Favoritos',petrecs:'Para o pet',again:'Compre de novo',ofertas:'Ofertas da semana',best:'Mais vendidos',cat:'Categoria',custom:'Carrossel personalizado'};
   var LAYOUT_CAROUSEL={fav:1,petrecs:1,again:1,ofertas:1,best:1,cat:1,custom:1};
   function defaultLayout(){
-    var L=[{k:'loy'},{k:'store'},{k:'banners'},{k:'delivery'},{k:'quick'},{k:'services',title:'Banho e tosa'},{k:'brands'},{k:'fav',title:'Seus favoritos'},{k:'petrecs'},{k:'again',title:'Compre de novo'},{k:'ofertas',title:'Ofertas da semana'},{k:'best',title:'Mais vendidos'}];
+    var L=[{k:'loy'},{k:'store'},{k:'banners'},{k:'delivery'},{k:'quick'},{k:'services',title:'Banho e tosa'},{k:'vet'},{k:'brands'},{k:'fav',title:'Seus favoritos'},{k:'petrecs'},{k:'again',title:'Compre de novo'},{k:'ofertas',title:'Ofertas da semana'},{k:'best',title:'Mais vendidos'}];
     HOME_CATS.forEach(function(c){L.push({k:'cat',cat:c,title:c})});
     return L.map(function(b){b.on=true;return b});
   }
-  function homeLayout(){var L=S('homeLayout',null);if(!Array.isArray(L)||!L.length)return defaultLayout();return L.filter(function(b){return b&&b.k&&LAYOUT_LABELS[b.k]});}
+  function homeLayout(){var L=S('homeLayout',null);if(!Array.isArray(L)||!L.length)return defaultLayout();
+    L=L.filter(function(b){return b&&b.k&&LAYOUT_LABELS[b.k]});
+    if(!L.some(function(b){return b.k==='vet'})){var i=-1;L.forEach(function(b,ix){if(b.k==='services')i=ix});if(i<0)L.forEach(function(b,ix){if(b.k==='quick')i=ix});L.splice(i>=0?i+1:Math.min(2,L.length),0,{k:'vet',on:true});}
+    return L;}
   function servicesBlock(title){
     var sv=D.services.filter(function(s){return s.active!==false&&!isExtra(s)});if(!sv.length)return '';
     var h='<div class="sec" style="margin-top:4px"><h2>'+esc(title||'Banho e tosa')+'</h2><span>Agende em 1 minuto</span></div><div class="svcs">';
@@ -3129,6 +3150,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     if(b.k==='delivery'){var s=storeStatus();return (!s||s.open)?delStrip():'';}
     if(b.k==='quick')return quickTiles(all);
     if(b.k==='services')return servicesBlock(b.title);
+    if(b.k==='vet')return vetHomeBlock();
     if(b.k==='brands')return brandRow(all);
     return shelfHtml(b,list);
   }
@@ -5465,6 +5487,22 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     else if(cur&&AIQ.error)h+='<p class="aians muted">Não consegui responder agora. Tente de novo em instantes.</p><button class="btn line" data-act="vetAiAsk">Tentar de novo</button>';
     else h+='<p class="aians muted">Nenhuma publicação dos parceiros sobre isso. Quer que o assistente responda?</p><button class="btn" data-act="vetAiAsk">Responder com IA</button>';
     return h+'</div>';
+  }
+  function vetPostMini(po){
+    var p=vetById(po.vetUid)||{};
+    var media=(po.imgs&&po.imgs[0])?'<span class="vmimg" style="background-image:url(/_blob/'+esc(po.imgs[0])+')"></span>':(po.video?'<span class="vmimg vid">'+svg('spark')+'</span>':'');
+    return '<button class="vmcard" data-act="homeVetProf" data-id="'+esc(po.vetUid)+'">'+
+      '<span class="vmhd">'+vetAvatar(p,'sm')+'<span class="vmn"><b>'+esc(vetDisplay(p))+'</b><span class="muted">'+esc(p.especialidade||p.tipo||'Parceiro')+'</span></span></span>'+
+      media+(po.text?'<span class="vmtx">'+esc(po.text)+'</span>':'')+'</button>';
+  }
+  function vetHomeBlock(){
+    var all=approvedVets();if(!all.length)return '';
+    var posts=feedPosts({}).slice(0,8),n24=all.filter(function(p){return p.h24}).length;
+    var sub=n24?('Veterinários e clínicas parceiras — inclusive '+n24+' que atende'+(n24>1?'m':'')+' 24 horas. Tire dúvidas, veja dicas e ache um profissional.'):'Veterinários e clínicas parceiras: tire dúvidas com o assistente, veja dicas e ache um profissional perto de você.';
+    var h='<section class="vhblock"><div class="vhbanner"><div class="vhbtx"><b>Meu parceiro vet</b><span>'+esc(sub)+'</span><button class="vhbtn" data-act="mais_vets">Explorar parceiros ›</button></div>'+svg('shield','vhart')+'</div>';
+    if(posts.length)h+='<div class="hscroll vmscroll">'+posts.map(vetPostMini).join('')+'</div>';
+    else h+='<div class="vdstories" style="margin-top:10px">'+all.slice(0,12).map(function(p){return '<button class="vdstory" data-act="homeVetProf" data-id="'+esc(vetUid(p))+'">'+vetAvatar(p)+'<span>'+esc((p.name||p.clinica||'Vet').split(' ')[0])+'</span></button>'}).join('')+'</div>';
+    return h+'</section>';
   }
   function renderVetDir(){
     if(D.nodb){view.innerHTML=noDbBox();return}
@@ -8528,6 +8566,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     vetPost:function(){openVetPost()},
     vetProfile:function(){openVetProfile()},
     vetAiAsk:function(){var q=String((state.vet&&state.vet.q)||'').trim();if(q)askVetAI(q)},
+    homeVetProf:function(id){go('vetdir');state.vet={view:'prof',uid:id,q:''};renderVetDir();window.scrollTo(0,0)},
     clinVetApprove:function(id){clinSetVet(id,true)},
     clinVetPause:function(id){clinSetVet(id,false)},
     vetSignup:function(){VS={mode:'vet'};openVetSignup()},
