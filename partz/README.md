@@ -24,6 +24,7 @@ Abra duas abas (cliente numa, lojista na outra): ao pagar, a loja ouve o alerta 
 | Parte do projeto | Onde está |
 |---|---|
 | 1. Cadastro em 3 tipos (+ motoboy). Cliente libera na hora; mecânico, lojista e motoboy aguardam aprovação com botão pronto para o WhatsApp. Valida CPF, CNPJ e placa Mercosul. | `VIEWS.cadastro`, `submitSignup` |
+| Toda escolha de lista (marca, modelo, categoria, produto) tem busca e, quando não acha, botão **Adicionar**. O que é adicionado vale para todo mundo e aparece no Admin › Catálogo para revisão. Placas que a consulta não conhece ficam salvas com o carro informado. | `combo`, `COMBO`, `comboAdd` |
 | 2. Produto com 2 preços, foto, compatibilidade (marca/modelo/ano ou pela placa), estoque, tempo TURBO/RÁPIDO/NORMAL e Patrocinado | `VIEWS['loja-produto']` |
 | Regra: cliente nunca vê o preço de mecânico | `RULES.priceFor` (só mecânico **aprovado** recebe `priceMec`) |
 | 3. Busca pela placa ou pelo carro, lojas mais perto primeiro, estrelas, selo de entrega, tag Patrocinado. Carrinho > PIX/cartão > alerta com som na loja | `offersFor`, `RULES.sortOffers`, `checkAlerts` |

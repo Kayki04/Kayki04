@@ -268,10 +268,20 @@ function seed() {
   return { v: 1, seq: 1043, stores, products, users, orders, videos, quotes, sponsorBuys: [{ storeId: 's1', days: 15, value: 75, t: t - 3 * DAY }, { storeId: 's4', days: 7, value: 35, t: t - 2 * DAY }], likes: {}, created: t };
 }
 
+/* ============================ CATÁLOGO (fixo + adicionado pelos usuários) ============================ */
+const normTxt = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const sortPt = a => a.slice().sort((x, y) => x.localeCompare(y, 'pt-BR'));
+const cleanName = s => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s === s.toLowerCase() ? s.replace(/(^|[\s-])\S/g, m => m.toUpperCase()) : s; };
+const carBrands = () => sortPt([...new Set([...Object.keys(CARS), ...DB.extra.brands])]);
+const carModels = b => b ? sortPt([...new Set([...(CARS[b] || []), ...(DB.extra.models[b] || [])])]) : [];
+const allCats = () => [...CATS, ...DB.extra.cats.filter(c => !CATS.includes(c))];
+const lookupPlate = p => (p && (PLATES[p] || (DB.plates || {})[p])) || null;
+
 /* ============================ ESTADO ============================ */
 const KEY = 'partz:db:v1';
 let DB = loadDB();
-function loadDB() { const raw = safe.get(KEY); if (raw) { try { return JSON.parse(raw); } catch (e) {} } return seed(); }
+function loadDB() { let d = null; const raw = safe.get(KEY); if (raw) { try { d = JSON.parse(raw); } catch (e) {} } return migrate(d || seed()); }
+function migrate(d) { d.extra = d.extra || {}; d.extra.brands = d.extra.brands || []; d.extra.models = d.extra.models || {}; d.extra.cats = d.extra.cats || []; d.plates = d.plates || {}; return d; }
 let bc = null; try { bc = new BroadcastChannel('partz'); } catch (e) {}
 function save() { DB.rev = (DB.rev || 0) + 1; safe.set(KEY, JSON.stringify(DB)); try { bc && bc.postMessage({ t: 'db' }); } catch (e) {} checkAlerts(); }
 
@@ -290,7 +300,7 @@ const ui = {
 };
 function loadCart() { try { return JSON.parse(safe.get('partz:cart') || '[]'); } catch (e) { return []; } }
 function saveCart() { safe.set('partz:cart', JSON.stringify(ui.cart)); }
-(function initCar() { const u = me(); if (u && u.plate && PLATES[u.plate]) ui.car = { plate: u.plate, ...PLATES[u.plate] }; })();
+(function initCar() { const u = me(); if (u && u.plate && lookupPlate(u.plate)) ui.car = { plate: u.plate, ...lookupPlate(u.plate) }; })();
 
 /* ============================ ALERTAS (som de PEDIDO NOVO) ============================ */
 let actx = null;
@@ -353,6 +363,55 @@ const demoFlag = '<span class="demo-flag">Modo demonstração</span>';
 function priceBlock(p, u) {
   if (RULES.canSeePartnerPrice(u)) return `<div class="price-mec"><span class="who">Preço parceiro</span><span class="price num">${brl(p.priceMec)}</span><span class="tiny muted num">Cliente paga ${brl(p.priceCli)}</span></div>`;
   return `<span class="price num">${brl(p.priceCli)}</span>`;
+}
+
+/* ============================ ESCOLHA COM BUSCA + ADICIONAR ============================ */
+function productOptions() {
+  const u = me();
+  const list = u && u.role === 'lojista' ? DB.products.filter(p => p.storeId === u.storeId) : DB.products.filter(p => (storeById(p.storeId) || {}).approved);
+  return list.map(p => ({ v: p.id, l: p.name, sub: storeById(p.storeId).name }));
+}
+const COMBO = {
+  brand:   { title: 'Marca do carro', add: 'nova marca', opts: () => carBrands().map(v => ({ v, l: v })) },
+  model:   { title: 'Modelo', add: 'novo modelo', needsParent: 'Escolha a marca primeiro.', opts: p => carModels(p).map(v => ({ v, l: v })) },
+  cat:     { title: 'Categoria', add: 'nova categoria', opts: () => allCats().map(v => ({ v, l: v })) },
+  product: { title: 'Produto', opts: productOptions, link: () => (me() || {}).role === 'lojista' ? ['loja-produto-novo', 'Cadastrar nova peça'] : null }
+};
+function combo({ id, name = '', value = '', label = '', kind, parent = '', placeholder = 'Escolher', bind = '' }) {
+  return `<span class="combo"><input type="hidden" id="${id}" ${name ? `name="${name}"` : ''} value="${esc(value)}" ${bind ? `data-bind="${bind}" data-rerender` : ''}>` +
+    `<button type="button" class="input combo-btn" data-act="combo-open" data-for="${id}" data-kind="${kind}" ${parent ? `data-parent="${parent}"` : ''} data-ph="${esc(placeholder)}" aria-haspopup="dialog">` +
+    `<span class="${value ? '' : 'ph-txt'}">${esc(label || value || placeholder)}</span>${ico('chev')}</button></span>`;
+}
+function setComboValue(id, v, l) {
+  const h = document.getElementById(id); if (!h) return;
+  const changed = h.value !== v; h.value = v;
+  const btn = $(`[data-for="${id}"]`);
+  if (btn) { const sp = btn.querySelector('span'); sp.textContent = l || v || btn.dataset.ph; sp.className = v ? '' : 'ph-txt'; }
+  if (changed) $$(`[data-parent="${id}"]`).forEach(b => setComboValue(b.dataset.for, '', ''));
+  h.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function comboFill(q) {
+  const c = ui.combo, k = COMBO[c.kind], nq = normTxt(q), list = $('#combo-list'); if (!list) return;
+  const opts = k.opts(c.parent), cur = (document.getElementById(c.forId) || {}).value;
+  const shown = nq ? opts.filter(o => normTxt(o.l + ' ' + (o.sub || '')).includes(nq)) : opts;
+  const exact = opts.some(o => normTxt(o.l) === nq);
+  let h = shown.map(o => `<button type="button" class="opt ${o.v === cur ? 'on' : ''}" role="option" aria-selected="${o.v === cur}" data-act="combo-pick" data-v="${esc(o.v)}" data-l="${esc(o.l)}"><span class="grow">${esc(o.l)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span>${o.v === cur ? ico('check') : ''}</button>`).join('');
+  if (!shown.length) h += `<p class="small muted" style="padding:10px 4px">Nada encontrado${q.trim() ? ` para “${esc(q.trim())}”` : ''}.</p>`;
+  if (k.add) {
+    if (nq && !exact) h += `<button type="button" class="opt add" data-act="combo-add" data-v="${esc(cleanName(q))}">${ico('plus')}<span class="grow">Adicionar “${esc(cleanName(q))}” como ${k.add}${c.parent ? ` da ${esc(c.parent)}` : ''}</span></button>`;
+    else if (!nq) h += `<p class="small muted" style="padding:10px 4px">Não achou? Digite o nome na busca para adicionar.</p>`;
+  }
+  const link = k.link && k.link(); if (link) h += `<a class="opt add" href="#${link[0]}">${ico('plus')}<span class="grow">${link[1]}</span></a>`;
+  list.innerHTML = h;
+}
+function comboAdd(name) {
+  const c = ui.combo; name = cleanName(name); if (!name) return;
+  if (c.kind === 'brand' && /^[a-z]{2,3}$/i.test(name)) name = name.toUpperCase();
+  const exists = arr => arr.find(x => normTxt(x) === normTxt(name));
+  if (c.kind === 'brand') { const e = exists(carBrands()); if (e) name = e; else DB.extra.brands.push(name); }
+  if (c.kind === 'model') { const e = exists(carModels(c.parent)); if (e) name = e; else (DB.extra.models[c.parent] = DB.extra.models[c.parent] || []).push(name); }
+  if (c.kind === 'cat') { const e = exists(allCats()); if (e) name = e; else DB.extra.cats.push(name); }
+  save(); modal(''); setComboValue(c.forId, name, name); toast(`${ico('check')} “${esc(name)}” adicionado`);
 }
 
 /* ============================ BUSCA ============================ */
@@ -489,7 +548,9 @@ VIEWS.cadastro = type => {
       ${field('name', 'Nome', 'required autocomplete="name"')}
       ${field('cpf', 'CPF', 'required inputmode="numeric" data-mask="cpf" placeholder="000.000.000-00"')}
       ${field('whatsapp', 'WhatsApp', 'required inputmode="tel" data-mask="phone" placeholder="(11) 90000-0000" autocomplete="tel"')}
-      <div class="field"><span>Placa do carro</span><label class="plate-input"><input id="f-plate" name="plate" required maxlength="8" placeholder="BRA2E19" autocomplete="off" data-mask="plate" aria-label="Placa do carro"></label><small>Teste com BRA2E19, RIO4A21, GOL1B16, FIA9C22 ou CRL3D20.</small></div>` },
+      <div class="field"><span>Placa do carro</span><label class="plate-input"><input id="f-plate" name="plate" required maxlength="8" placeholder="BRA2E19" autocomplete="off" data-mask="plate" aria-label="Placa do carro"></label><small>Teste com BRA2E19, RIO4A21, GOL1B16, FIA9C22 ou CRL3D20.</small></div>
+      <div class="field"><span>Carro</span><div class="grid-car">${combo({ id: 'f-brand', name: 'brand', kind: 'brand', placeholder: 'Marca' })}${combo({ id: 'f-model', name: 'model', kind: 'model', parent: 'f-brand', placeholder: 'Modelo' })}<input class="input" id="f-year" name="year" inputmode="numeric" maxlength="4" placeholder="Ano" aria-label="Ano"></div>
+        <small id="car-hint">Preenchemos sozinho pela placa. Não achou o carro? Pesquise e toque em Adicionar.</small></div>` },
     mecanico: { t: 'Sou mecânico / oficina', sub: 'Depois da aprovação no WhatsApp você vê o Preço Parceiro e monta orçamentos com link de pagamento.', body: `
       ${field('name', 'Seu nome', 'required autocomplete="name"')}
       ${field('doc', 'CPF ou CNPJ', 'required inputmode="numeric" data-mask="doc"', 'Com CNPJ a foto da fachada é opcional.')}
@@ -528,9 +589,13 @@ async function submitSignup(form) {
     if (!validCPF(d.cpf)) return err('CPF inválido. Confira os números.');
     if (onlyDigits(d.whatsapp).length < 10) return err('Digite o WhatsApp com DDD.');
     const plate = normPlate(d.plate); if (!validPlate(plate)) return err('Placa inválida. Use o formato ABC1D23 ou ABC1234.');
+    const y = +d.year;
+    const car = d.brand && d.model ? { brand: d.brand, model: d.model, year: y >= 1950 && y <= 2030 ? y : null } : lookupPlate(plate);
+    if (!car) return err('Não achamos essa placa. Escolha a marca e o modelo do carro (ou adicione).');
     const u = { id: uid('u'), role: 'cliente', name: d.name.trim(), cpf: maskCPF(d.cpf), whatsapp: d.whatsapp, plate, approved: true, createdAt: t };
+    if (!PLATES[plate]) DB.plates[plate] = car;
     DB.users.push(u); save(); setMe(u.id);
-    ui.car = PLATES[plate] ? { plate, ...PLATES[plate] } : null;
+    ui.car = { plate, ...car };
     toast(`${ico('check')} Cadastro liberado. Bem-vindo ao Partz!`);
     return go('inicio');
   }
@@ -588,7 +653,6 @@ VIEWS.aguardando = (_, u) => {
 VIEWS.inicio = (_, u) => {
   const car = ui.car;
   const offers = offersFor({ car, q: ui.q, cat: ui.cat });
-  const brands = Object.keys(CARS);
   const pendingMec = u && u.role === 'mecanico' && !u.approved;
   return { keepScroll: false, html: `
   <section class="searchhead stack" style="gap:14px">
@@ -596,10 +660,10 @@ VIEWS.inicio = (_, u) => {
     ${car ? `<div class="carline">${plateTag(car.plate)}<span class="grow"><b>${esc(carName(car))}</b><br><span class="small" style="color:#AEB4BF">Mostrando só o que serve</span></span><button class="btn sm dark" style="background:rgba(255,255,255,.12)" data-act="car-clear">Trocar</button></div>`
     : `<form class="stack" style="gap:10px" data-form="plate"><label class="plate-input"><input id="plate-search" name="plate" maxlength="8" placeholder="ABC1D23" autocomplete="off" data-mask="plate" aria-label="Digite a placa"></label>
        <button class="btn primary block" type="submit">Buscar pela placa</button>
-       <details><summary class="small" style="color:#AEB4BF;cursor:pointer">Prefiro escolher o carro</summary>
+       <details ${ui.pendingPlate ? 'open' : ''}><summary class="small" style="color:#AEB4BF;cursor:pointer">Prefiro escolher o carro</summary>
         <div class="grid3" style="margin-top:10px">
-          <select class="input" id="pick-brand" data-act-change="pick-brand"><option value="">Marca</option>${brands.map(b => `<option>${b}</option>`).join('')}</select>
-          <select class="input" id="pick-model" disabled><option value="">Modelo</option></select>
+          ${combo({ id: 'pick-brand', kind: 'brand', placeholder: 'Marca' })}
+          ${combo({ id: 'pick-model', kind: 'model', parent: 'pick-brand', placeholder: 'Modelo' })}
           <input class="input" id="pick-year" inputmode="numeric" maxlength="4" placeholder="Ano">
           <button type="button" class="btn primary" data-act="pick-car">OK</button>
         </div></details></form>`}
@@ -608,7 +672,7 @@ VIEWS.inicio = (_, u) => {
   <div class="view stack">
     ${pendingMec ? `<div class="banner warn">${ico('info')}<div><b>Preço Parceiro em aprovação.</b> Até lá você vê o preço de cliente. <a class="link" href="#aguardando">Ver status</a></div></div>` : ''}
     ${ui.installEvt ? `<div class="banner info">${ico('plus')}<div class="grow"><b>Instale o Partz</b><br><span class="small">Abre como app, direto da tela inicial.</span></div><button class="btn sm" data-act="install">Instalar</button></div>` : ''}
-    <div class="chips" role="group" aria-label="Categorias"><button class="chip ${ui.cat ? '' : 'on'}" data-act="cat" data-cat="">Tudo</button>${CATS.map(c => `<button class="chip ${ui.cat === c ? 'on' : ''}" data-act="cat" data-cat="${c}">${c}</button>`).join('')}</div>
+    <div class="chips" role="group" aria-label="Categorias"><button class="chip ${ui.cat ? '' : 'on'}" data-act="cat" data-cat="">Tudo</button>${allCats().map(c => `<button class="chip ${ui.cat === c ? 'on' : ''}" data-act="cat" data-cat="${c}">${c}</button>`).join('')}</div>
     <div class="row between"><p class="label">${offers.length} ofertas · lojas mais perto primeiro</p></div>
     <div class="stack" id="results">${offers.length ? offers.map(offerCard).join('') : `<div class="empty"><h3>Nada por aqui</h3><p>Tente outra categoria, outro termo ou troque o carro.</p></div>`}</div>
   </div>` };
@@ -905,12 +969,12 @@ function lojaConfig(s, orders) {
 }
 
 /* ---------- Cadastro de produto ---------- */
-const compatRow = (c = {}) => `<div class="compat-row">
-  <select class="input" name="c_brand" aria-label="Marca"><option value="">Marca</option>${Object.keys(CARS).map(b => `<option ${c.brand === b ? 'selected' : ''}>${b}</option>`).join('')}</select>
-  <select class="input" name="c_model" aria-label="Modelo"><option value="">Modelo</option>${(CARS[c.brand] || []).map(m => `<option ${c.model === m ? 'selected' : ''}>${m}</option>`).join('')}</select>
+const compatRow = (c = {}) => { const r = uid('c'); return `<div class="compat-row">
+  ${combo({ id: r + 'b', name: 'c_brand', value: c.brand || '', kind: 'brand', placeholder: 'Marca' })}
+  ${combo({ id: r + 'm', name: 'c_model', value: c.model || '', kind: 'model', parent: r + 'b', placeholder: 'Modelo' })}
   <input class="input y" name="c_from" inputmode="numeric" maxlength="4" placeholder="De" value="${c.from || ''}" aria-label="Ano inicial">
   <input class="input y" name="c_to" inputmode="numeric" maxlength="4" placeholder="Até" value="${c.to || ''}" aria-label="Ano final">
-  <button type="button" data-act="compat-del" aria-label="Remover">×</button></div>`;
+  <button type="button" data-act="compat-del" aria-label="Remover">×</button></div>`; };
 let productPhoto = null;
 VIEWS['loja-produto'] = id => {
   const s = myStore(); const p = id === 'novo' ? null : productById(id);
@@ -924,7 +988,7 @@ VIEWS['loja-produto'] = id => {
     <form class="stack lg" data-form="product" data-id="${p ? p.id : ''}" novalidate>
       ${field('name', 'Nome da peça', `required value="${esc(v.name)}" placeholder="Ex.: Pastilha de freio dianteira Cobreq"`)}
       <div class="field"><span>Foto</span><div class="row"><div style="width:84px;flex:none" id="photo-prev">${photo(v)}</div><label class="btn ghost sm grow">${ico('camera')} ${p && p.photo ? 'Trocar foto' : 'Tirar ou escolher foto'}<input type="file" accept="image/*" id="f-photo" hidden data-act-change="photo"></label></div></div>
-      <label class="field"><span>Categoria</span><select class="input" name="cat" id="f-cat">${CATS.map(c => `<option ${v.cat === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+      <div class="field"><span>Categoria</span>${combo({ id: 'f-cat', name: 'cat', value: v.cat, kind: 'cat', placeholder: 'Categoria' })}</div>
       <div class="field"><span>Compatibilidade</span>
         <label class="check"><input type="checkbox" name="universal" id="f-universal" ${v.universal ? 'checked' : ''}><span>Serve em qualquer carro (acessório, estética, lâmpada…)</span></label>
         <div class="stack" style="gap:6px" id="compat-list">${(v.compat.length ? v.compat : [{}]).map(compatRow).join('')}</div>
@@ -955,10 +1019,11 @@ function submitProduct(form) {
   const universal = form.universal.checked;
   const compat = $$('.compat-row', form).map(r => ({ brand: r.querySelector('[name=c_brand]').value, model: r.querySelector('[name=c_model]').value, from: +r.querySelector('[name=c_from]').value || 1990, to: +r.querySelector('[name=c_to]').value || new Date().getFullYear() + 1 })).filter(c => c.brand && c.model);
   if (!universal && !compat.length) return err('Adicione pelo menos um carro compatível, ou marque “serve em qualquer carro”.');
+  if (!form.cat.value) return err('Escolha a categoria.');
   const data = { name, cat: form.cat.value, universal, compat: universal ? [] : compat, priceMec, priceCli, inStock: form.inStock.value === '1', tier: form.tier.value || 'rapido', sponsored: form.sponsored.value === '1', photo: productPhoto || '' };
   const id = form.dataset.id;
   if (id) Object.assign(productById(id), data);
-  else DB.products.push({ id: uid('p'), storeId: s.id, icon: { Freios: '🛞', Motor: '⚙️', Filtros: '🛢️', Suspensão: '🔩', Elétrica: '🔋', Iluminação: '💡', Estética: '✨', Acessórios: '🧩' }[data.cat], hue: Math.floor(Math.random() * 360), createdAt: now(), ...data });
+  else DB.products.push({ id: uid('p'), storeId: s.id, icon: { Freios: '🛞', Motor: '⚙️', Filtros: '🛢️', Suspensão: '🔩', Elétrica: '🔋', Iluminação: '💡', Estética: '✨', Acessórios: '🧩' }[data.cat] || '🧩', hue: Math.floor(Math.random() * 360), createdAt: now(), ...data });
   save(); ui.lojaTab = 'produtos'; toast(`${ico('check')} ${id ? 'Peça salva' : 'Peça publicada'}`); go('loja');
 }
 
@@ -990,7 +1055,7 @@ function quoteCalc(q, mech) {
 VIEWS['orcamento-novo'] = (_, u) => {
   if (!u.approved) return VIEWS.aguardando('', u);
   const q = ui.quote || (ui.quote = { clientName: '', clientPhone: '', plate: '', service: '', labor: '', items: [], search: '' });
-  const car = PLATES[normPlate(q.plate)] || null;
+  const car = quoteCar(q);
   const calc = quoteCalc(q, u);
   const offers = offersFor({ car, q: q.search }).filter(o => o.inStock).slice(0, 8);
   return { keepScroll: true, html: `<div class="view stack lg">
@@ -1000,7 +1065,7 @@ VIEWS['orcamento-novo'] = (_, u) => {
       <p class="label">Cliente</p>
       <label class="field"><span>Nome do cliente</span><input class="input" id="q-clientName" data-bind="clientName" value="${esc(q.clientName)}"></label>
       <label class="field"><span>WhatsApp do cliente</span><input class="input" id="q-clientPhone" data-bind="clientPhone" data-mask="phone" inputmode="tel" value="${esc(q.clientPhone)}"></label>
-      <div class="field"><span>Placa (opcional)</span><label class="plate-input"><input id="q-plate" data-bind="plate" data-mask="plate" maxlength="8" value="${esc(q.plate)}" data-rerender aria-label="Placa do carro do cliente"></label>${car ? `<small>${esc(carName(car))}: mostrando peças compatíveis.</small>` : ''}</div>
+      <div class="field"><span>Placa (opcional)</span><label class="plate-input"><input id="q-plate" data-bind="plate" data-mask="plate" maxlength="8" value="${esc(q.plate)}" data-rerender aria-label="Placa do carro do cliente"></label>${lookupPlate(normPlate(q.plate)) ? `<small>${esc(carName(car))}: mostrando peças compatíveis.</small>` : `<div class="grid-car" style="grid-template-columns:1fr 1fr">${combo({ id: 'q-brand', kind: 'brand', value: q.brand || '', placeholder: 'Marca', bind: 'brand' })}${combo({ id: 'q-model', kind: 'model', parent: 'q-brand', value: q.model || '', placeholder: 'Modelo', bind: 'model' })}</div><small>${normPlate(q.plate).length === 7 ? 'Placa não encontrada. ' : ''}Escolha ou adicione o carro para filtrar as peças.</small>`}</div>
       <label class="field"><span>Serviço</span><input class="input" id="q-service" data-bind="service" value="${esc(q.service)}" placeholder="Ex.: troca das pastilhas dianteiras"></label>
     </div>
     <div class="card stack">
@@ -1017,6 +1082,7 @@ VIEWS['orcamento-novo'] = (_, u) => {
     <button class="btn primary block" data-act="quote-create">Gerar link de pagamento</button>
   </div>` };
 };
+function quoteCar(q) { return lookupPlate(normPlate(q.plate)) || (q.brand && q.model ? { brand: q.brand, model: q.model, year: null } : null); }
 function quoteSummary(calc, mechView) {
   return mechView
     ? `<div class="kv"><span>Peças (você paga)</span><span class="num">${brl(calc.partsCost)}</span></div><div class="kv"><span>Sua mão de obra</span><span class="num">${brl(calc.labor)}</span></div><div class="kv"><span>Entrega das peças</span><span class="num">${calc.deliveryTotal ? brl(calc.deliveryTotal) : 'Grátis'}</span></div><div class="kv total"><span>Cliente paga</span><span class="num">${brl(calc.total)}</span></div><p class="small" style="color:var(--good)">Você recebe ${brl(calc.labor)}. O cliente vê só o total.</p>`
@@ -1029,7 +1095,8 @@ function createQuote() {
   const labor = parseMoney(q.labor); if (!(labor >= 0)) return err('Digite o valor da mão de obra.');
   const calc = quoteCalc({ ...q, labor }, u);
   const plate = normPlate(q.plate);
-  const rec = { id: uid('q'), mechanicId: u.id, clientName: q.clientName.trim(), clientPhone: q.clientPhone, plate, car: PLATES[plate] || null, service: q.service.trim(), items: q.items.map(i => ({ ...i })), labor, partsCost: calc.partsCost, delivery: calc.delivery, total: calc.total, status: 'aberto', createdAt: now() };
+  if (validPlate(plate) && !lookupPlate(plate) && q.brand && q.model) DB.plates[plate] = { brand: q.brand, model: q.model, year: null };
+  const rec = { id: uid('q'), mechanicId: u.id, clientName: q.clientName.trim(), clientPhone: q.clientPhone, plate, car: quoteCar(q), service: q.service.trim(), items: q.items.map(i => ({ ...i })), labor, partsCost: calc.partsCost, delivery: calc.delivery, total: calc.total, status: 'aberto', createdAt: now() };
   DB.quotes.push(rec); save(); ui.quote = null; go('orcamento-' + rec.id);
 }
 VIEWS.orcamento = (id, u) => {
@@ -1145,7 +1212,8 @@ VIEWS.corrida = (id, u) => {
 VIEWS.admin = () => {
   const tab = ui.adminTab;
   const pend = DB.users.filter(u => !u.approved && ['mecanico', 'lojista', 'motoboy'].includes(u.role));
-  const tabs = [['aprovacoes', 'Aprovações', pend.length], ['lojas', 'Lojas'], ['numeros', 'Números']];
+  const nExtra = DB.extra.brands.length + Object.values(DB.extra.models).reduce((a, m) => a + m.length, 0) + DB.extra.cats.length;
+  const tabs = [['aprovacoes', 'Aprovações', pend.length], ['lojas', 'Lojas'], ['catalogo', 'Catálogo', nExtra], ['numeros', 'Números']];
   let body = '';
   if (tab === 'aprovacoes') body = pend.length ? pend.map(u => {
     const s = u.role === 'lojista' ? storeById(u.storeId) : null;
@@ -1164,6 +1232,16 @@ VIEWS.admin = () => {
       ${sp.active && !sp.eligible ? `<p class="small muted">${esc(sp.reason)}</p>` : ''}
       <div class="grid2"><button class="btn sm ghost" data-act="sim-late" data-id="${s.id}">Simular atraso TURBO</button><button class="btn sm ghost" data-act="turbo-restore" data-id="${s.id}" ${s.turboLost || s.turboLate ? '' : 'disabled'}>Zerar TURBO</button></div></div>`;
   }).join('');
+  if (tab === 'catalogo') {
+    const del = (kind, v, p = '') => `<button class="btn sm danger" data-act="extra-del" data-kind="${kind}" data-v="${esc(v)}" data-p="${esc(p)}" aria-label="Remover ${esc(v)}">×</button>`;
+    const models = Object.entries(DB.extra.models).flatMap(([b, ms]) => ms.map(m => [b, m]));
+    const plates = Object.entries(DB.plates);
+    body = `<p class="small muted">Marcas, modelos e categorias que lojistas, mecânicos e clientes adicionaram. Remova o que estiver errado ou duplicado.</p>
+      <div class="card stack" style="gap:6px"><p class="label">Marcas adicionadas</p>${DB.extra.brands.map(b => `<div class="row between"><span>${esc(b)}</span>${del('brand', b)}</div>`).join('') || '<p class="small muted">Nenhuma.</p>'}</div>
+      <div class="card stack" style="gap:6px"><p class="label">Modelos adicionados</p>${models.map(([b, m]) => `<div class="row between"><span>${esc(b)} <b>${esc(m)}</b></span>${del('model', m, b)}</div>`).join('') || '<p class="small muted">Nenhum.</p>'}</div>
+      <div class="card stack" style="gap:6px"><p class="label">Categorias adicionadas</p>${DB.extra.cats.map(c => `<div class="row between"><span>${esc(c)}</span>${del('cat', c)}</div>`).join('') || '<p class="small muted">Nenhuma.</p>'}</div>
+      <div class="card stack" style="gap:6px"><p class="label">Placas informadas pelos usuários</p>${plates.map(([p, c]) => `<div class="row between">${plateTag(p)}<span class="small">${esc(carName(c))}</span></div>`).join('') || '<p class="small muted">Nenhuma.</p>'}</div>`;
+  }
   if (tab === 'numeros') {
     const paid = DB.orders.filter(o => o.status !== 'recusado');
     const gmv = paid.reduce((a, o) => a + o.subtotal, 0), fees = paid.reduce((a, o) => a + o.fee, 0);
@@ -1190,7 +1268,7 @@ VIEWS.conta = (_, u) => {
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.navigator.standalone;
   return `<div class="view stack lg">
     <div class="row"><span class="avatar" style="width:56px;height:56px;font-size:1.4rem">${initials(u.name)}</span><div class="grow"><h2>${esc(u.role === 'mecanico' ? u.workshop : u.name)}</h2><p class="small muted">${roleName} ${u.approved ? '' : '· <span class="pill warn">aguardando aprovação</span>'}</p></div></div>
-    ${u.role === 'cliente' ? `<div class="card stack" style="gap:6px"><p class="label">Meu carro</p>${plateTag(u.plate, false)}<p>${PLATES[u.plate] ? esc(carName(PLATES[u.plate])) : 'Modelo não identificado pela placa'}</p></div>` : ''}
+    ${u.role === 'cliente' ? `<div class="card stack" style="gap:6px"><p class="label">Meu carro</p>${plateTag(u.plate, false)}<p>${lookupPlate(u.plate) ? esc(carName(lookupPlate(u.plate))) : 'Modelo não identificado pela placa'}</p></div>` : ''}
     ${u.role === 'mecanico' ? `<div class="card stack" style="gap:6px"><p class="label">Preço Parceiro</p>${u.approved ? '<p><span class="pill good">Liberado</span> Você vê o preço de mecânico em todas as lojas.</p>' : '<p><span class="pill warn">Em aprovação</span></p><a class="link" href="#aguardando">Pedir aprovação no WhatsApp</a>'}</div>` : ''}
     <div class="card list">
       ${ui.installEvt ? `<button class="row" style="width:100%;background:none;border:0;padding:12px 0;cursor:pointer" data-act="install">${ico('plus')}<span class="grow" style="text-align:left">Instalar o app na tela inicial</span>${ico('chev')}</button>` : ''}
@@ -1240,7 +1318,6 @@ function setupFeed() {
 }
 VIEWS['postar-video'] = (_, u) => {
   if (!u.approved) return VIEWS.aguardando('', u);
-  const prods = u.role === 'lojista' ? DB.products.filter(p => p.storeId === u.storeId) : DB.products.filter(p => storeById(p.storeId).approved);
   return `<div class="view">
     ${backBtn('descobrir', 'Descobrir')}
     <div class="pagehead"><h1>Postar vídeo</h1><p class="muted">De 30 a 60 segundos. Mostre o produto funcionando: limpeza, antes e depois, instalação.</p></div>
@@ -1248,7 +1325,7 @@ VIEWS['postar-video'] = (_, u) => {
       <label class="field"><span>Vídeo</span><input class="input" type="file" accept="video/*" capture="environment" id="v-file" name="file" required><small id="v-dur">Até 60 segundos.</small></label>
       <label class="field"><span>Chamada (aparece grande no vídeo)</span><input class="input" id="v-hook" name="hook" maxlength="40" required placeholder="Ex.: Farol amarelado nunca mais"></label>
       <label class="field"><span>Legenda</span><textarea class="input" id="v-caption" name="caption" maxlength="200" placeholder="Conte o que o produto faz"></textarea></label>
-      <label class="field"><span>Produto do botão COMPRAR AGORA</span><select class="input" id="v-product" name="productId" required>${prods.map(p => `<option value="${p.id}">${esc(p.name)} · ${esc(storeById(p.storeId).name)}</option>`).join('')}</select></label>
+      <div class="field"><span>Produto do botão COMPRAR AGORA</span>${combo({ id: 'v-product', name: 'productId', kind: 'product', placeholder: 'Pesquisar produto' })}</div>
       <p class="err-msg" id="form-err" role="alert"></p>
       <button class="btn primary block" type="submit">Publicar no Descobrir</button>
     </form></div>`;
@@ -1287,15 +1364,36 @@ function fileToDataURL(file, max = 640) {
 /* ============================ AÇÕES ============================ */
 function setStatus(o, st) { o.status = st; o.history.push({ s: st, t: now() }); }
 const ACTIONS = {
+  'combo-open': el => {
+    const k = COMBO[el.dataset.kind], parent = el.dataset.parent ? (document.getElementById(el.dataset.parent) || {}).value : '';
+    if (k.needsParent && !parent) return toast(k.needsParent);
+    ui.combo = { forId: el.dataset.for, kind: el.dataset.kind, parent };
+    modal(`<div class="row between"><h3>${k.title}${parent ? ` · ${esc(parent)}` : ''}</h3><button class="iconbtn" style="background:var(--surface-2);color:var(--ink)" data-act="modal-close" aria-label="Fechar">${ico('x')}</button></div>
+      <label class="searchbox" style="border:1.5px solid var(--line)">${ico('search')}<input id="combo-q" type="search" placeholder="${k.add ? 'Pesquisar ou digitar um novo' : 'Pesquisar'}" data-act-input="combo" autocomplete="off" enterkeyhint="done"></label>
+      <div id="combo-list" class="combo-list" role="listbox"></div>`);
+    comboFill(''); setTimeout(() => { const q = $('#combo-q'); q && q.focus(); }, 60);
+  },
+  'combo-pick': el => { modal(''); setComboValue(ui.combo.forId, el.dataset.v, el.dataset.l); },
+  'combo-add': el => comboAdd(el.dataset.v),
+  'extra-del': el => {
+    const { kind, v, p } = el.dataset;
+    if (kind === 'brand') { DB.extra.brands = DB.extra.brands.filter(x => x !== v); delete DB.extra.models[v]; }
+    if (kind === 'model') DB.extra.models[p] = (DB.extra.models[p] || []).filter(x => x !== v);
+    if (kind === 'cat') DB.extra.cats = DB.extra.cats.filter(x => x !== v);
+    save(); render();
+  },
   'modal-close': (el, e) => { if (e.target.closest('[data-stop]') && !el.matches('button')) return; modal(''); },
-  login: el => { setMe(el.dataset.id); ui.alerted = new Set(); const u = me(); ui.car = u.plate && PLATES[u.plate] ? { plate: u.plate, ...PLATES[u.plate] } : null; go(homeFor(u)); setTimeout(checkAlerts, 50); },
+  login: el => { setMe(el.dataset.id); ui.alerted = new Set(); const u = me(); ui.car = u.plate && lookupPlate(u.plate) ? { plate: u.plate, ...lookupPlate(u.plate) } : null; go(homeFor(u)); setTimeout(checkAlerts, 50); },
   logout: () => { setMe(null); go('boas-vindas'); },
   cat: el => { ui.cat = el.dataset.cat; $$('.chip').forEach(c => c.classList.toggle('on', c === el)); refreshResults(); },
   'car-clear': () => { ui.car = null; render(); },
   'pick-car': () => {
     const b = $('#pick-brand').value, m = $('#pick-model').value, y = +$('#pick-year').value;
     if (!b || !m) return toast('Escolha marca e modelo.');
-    ui.car = { brand: b, model: m, year: y >= 1980 && y <= 2030 ? y : null, plate: '' }; render();
+    const car = { brand: b, model: m, year: y >= 1980 && y <= 2030 ? y : null };
+    const plate = ui.pendingPlate || ''; ui.pendingPlate = '';
+    if (plate) { DB.plates[plate] = car; save(); }
+    ui.car = { ...car, plate }; render();
   },
   addr: () => modal(`<h3>Onde entregar?</h3>
     <button class="btn ghost block" data-act="geo">${ico('pin')} Usar minha localização</button>
@@ -1357,7 +1455,7 @@ const ACTIONS = {
   'compat-add': () => $('#compat-list').insertAdjacentHTML('beforeend', compatRow()),
   'compat-del': el => { const rows = $$('.compat-row'); if (rows.length > 1) el.closest('.compat-row').remove(); else el.closest('.compat-row').outerHTML = compatRow(); },
   'compat-plate': () => {
-    const pl = normPlate($('#compat-plate').value), car = PLATES[pl];
+    const pl = normPlate($('#compat-plate').value), car = lookupPlate(pl);
     if (!car) return toast('Placa não encontrada na consulta. Escolha marca e modelo.');
     $('#compat-list').insertAdjacentHTML('beforeend', compatRow({ brand: car.brand, model: car.model, from: car.year, to: car.year }));
     $('#compat-plate').value = ''; $('#f-universal').checked = false;
@@ -1386,7 +1484,7 @@ const ACTIONS = {
   },
   'turbo-restore': el => { const s = storeById(el.dataset.id); s.turboLate = 0; s.turboLost = false; s.lateLog = []; save(); render(); },
   reset: () => modal(`<h3>Apagar tudo?</h3><p>Volta aos dados de exemplo. Isso apaga cadastros, pedidos e vídeos deste aparelho.</p><div class="grid2"><button class="btn ghost" data-act="modal-close">Voltar</button><button class="btn danger" data-act="reset-ok">Apagar</button></div>`),
-  'reset-ok': () => { DB = seed(); save(); ui.cart = []; saveCart(); modal(''); setMe('u_admin'); render(); },
+  'reset-ok': () => { DB = migrate(seed()); save(); ui.cart = []; saveCart(); modal(''); setMe('u_admin'); render(); },
   like: el => { const u = me(), k = el.dataset.id + ':' + (u ? u.id : 'anon'); DB.likes[k] = !DB.likes[k]; save(); const v = DB.videos.find(x => x.id === el.dataset.id), on = DB.likes[k]; el.classList.toggle('liked', on); el.innerHTML = `<span class="circ">${ico('heart', on ? 'fill' : '')}</span>${v.likes + (on ? 1 : 0)}`; },
   'share-video': el => { const v = DB.videos.find(x => x.id === el.dataset.id); const text = `${stripTags(v.hook)} · Partz: ${appUrl('produto-' + v.productId)}`; try { if (navigator.share) return navigator.share({ text }).catch(() => {}); } catch (e) {} copyText(text); },
   mute: () => { ui.muted = !ui.muted; $$('video[data-vid]').forEach(v => v.muted = ui.muted); $$('[data-act=mute] .circ').forEach(c => c.innerHTML = ico(ui.muted ? 'mute' : 'sound')); },
@@ -1420,13 +1518,16 @@ document.addEventListener('submit', async e => {
     if (f.dataset.form === 'plate') {
       const pl = normPlate(f.plate.value);
       if (!validPlate(pl)) toast('Placa inválida. Ex.: BRA2E19');
-      else if (!PLATES[pl]) toast('Não achamos essa placa. Escolha o carro abaixo.');
-      else { ui.car = { plate: pl, ...PLATES[pl] }; render(); }
+      else if (!lookupPlate(pl)) { ui.pendingPlate = pl; render(); toast('Não achamos essa placa. Escolha ou adicione o carro.'); }
+      else { ui.car = { plate: pl, ...lookupPlate(pl) }; render(); }
     }
   } catch (x) { console.error(x); toast('Não deu certo: ' + esc(x.message)); }
   finally { btn && btn.isConnected && (btn.disabled = false); }
 });
 let inputTimer = null;
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.id === 'combo-q') { e.preventDefault(); const first = $('#combo-list .opt'); first && first.click(); }
+});
 document.addEventListener('input', e => {
   const el = e.target;
   const m = el.dataset.mask;
@@ -1435,6 +1536,12 @@ document.addEventListener('input', e => {
   if (m === 'doc') el.value = maskDoc(el.value);
   if (m === 'phone') el.value = maskPhone(el.value);
   if (m === 'plate') el.value = normPlate(el.value);
+  if (el.dataset.actInput === 'combo') comboFill(el.value);
+  if (el.id === 'f-plate' && el.value.length === 7) {
+    const car = lookupPlate(el.value), hint = $('#car-hint');
+    if (car) { setComboValue('f-brand', car.brand, car.brand); setComboValue('f-model', car.model, car.model); $('#f-year').value = car.year || ''; hint.textContent = `Achamos: ${carName(car)}.`; }
+    else if (hint) hint.textContent = 'Não achamos essa placa. Escolha a marca e o modelo, ou adicione.';
+  }
   if (el.dataset.actInput === 'q') { ui.q = el.value; clearTimeout(inputTimer); inputTimer = setTimeout(refreshResults, 150); }
   if (el.dataset.bind && ui.quote) {
     ui.quote[el.dataset.bind] = el.value;
@@ -1444,11 +1551,9 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', async e => {
   const el = e.target, act = el.dataset.actChange;
-  if (act === 'pick-brand') { const m = $('#pick-model'); m.innerHTML = '<option value="">Modelo</option>' + (CARS[el.value] || []).map(x => `<option>${x}</option>`).join(''); m.disabled = !el.value; }
   if (act === 'pay') { ui.payMethod = el.value; }
   if (act === 'dmode') { const s = myStore(); s.deliveryMode = el.value; save(); render(); toast(`${ico('check')} ${el.value === 'partz' ? 'Entrega pelo Partz' : 'Entrega própria'} ativada`); }
   if (act === 'photo' && el.files[0]) { productPhoto = await fileToDataURL(el.files[0]); $('#photo-prev').innerHTML = `<img class="ph" src="${productPhoto}" alt="">`; }
-  if (el.name === 'c_brand') { const sel = el.closest('.compat-row').querySelector('[name=c_model]'); sel.innerHTML = '<option value="">Modelo</option>' + (CARS[el.value] || []).map(x => `<option>${x}</option>`).join(''); }
   if (el.id === 'v-file' && el.files[0]) { const d = await videoDuration(el.files[0]); $('#v-dur').textContent = d ? `${Math.round(d)} segundos${d > 61 ? ' · passa do máximo de 60 s' : ''}` : 'Até 60 segundos.'; }
 });
 
