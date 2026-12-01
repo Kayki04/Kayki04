@@ -7,6 +7,7 @@
 /* ============================ CONFIG E REGRAS ============================ */
 const CONFIG = {
   SHOW_DEMO: true,                   // lista de perfis de demonstração (desligar no lançamento)
+  OWNER_PHONE: '21959240452',        // quem entra com este WhatsApp vai direto para o painel do dono
   PARTZ_WHATSAPP: '5511900000000',   // número do Partz que recebe os pedidos de aprovação
   FEE_RATE: 0.06,                    // taxa da plataforma sobre a venda
   SPONSOR_DAILY: 5,                  // R$ por dia de Patrocinado
@@ -129,7 +130,7 @@ function validCNPJ(v) {
 const maskCPF = v => onlyDigits(v).slice(0, 11).replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');
 const maskCNPJ = v => onlyDigits(v).slice(0, 14).replace(/(\d{2})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1/$2').replace(/(\d{4})(\d{1,2})$/, '$1-$2');
 const maskDoc = v => onlyDigits(v).length > 11 ? maskCNPJ(v) : maskCPF(v);
-const maskPhone = v => { const d = onlyDigits(v).slice(0, 11); return d.length > 10 ? d.replace(/(\d{2})(\d{5})(\d{0,4})/, '($1) $2-$3') : d.replace(/(\d{2})(\d{4})(\d{0,4})/, '($1) $2-$3').replace(/[-( )]+$/, ''); };
+const maskPhone = v => { let d = onlyDigits(v); if (d.length > 11 && d.startsWith('55')) d = d.slice(2); d = d.slice(0, 11); return d.length > 10 ? d.replace(/(\d{2})(\d{5})(\d{0,4})/, '($1) $2-$3') : d.replace(/(\d{2})(\d{4})(\d{0,4})/, '($1) $2-$3').replace(/[-( )]+$/, ''); };
 const waNumber = v => { const d = onlyDigits(v); return d.startsWith('55') ? d : '55' + d; };
 const waLink = (num, text) => `https://wa.me/${num ? waNumber(num) : ''}?text=${encodeURIComponent(text)}`;
 const appUrl = hash => location.href.split('#')[0] + '#' + hash;
@@ -259,7 +260,7 @@ function seed() {
     pr('p22', 's2', 'Filtro de óleo Tecfil PSL55', 'Filtros', '🛢️', 40, [C('Chevrolet', 'Onix', 2013, 2025), C('Chevrolet', 'Prisma', 2013, 2020)], 17, 27, 'rapido')
   ];
   const users = [
-    { id: 'u_admin', role: 'admin', name: 'Equipe Partz', approved: true, createdAt: t - 90 * DAY },
+    { id: 'u_admin', role: 'admin', name: 'Dono do Partz', whatsapp: '(21) 95924-0452', approved: true, createdAt: t - 90 * DAY },
     { id: 'u_cli', role: 'cliente', name: 'Ana Souza', cpf: '529.982.247-25', whatsapp: '(11) 98888-1001', plate: 'BRA2E19', approved: true, createdAt: t - 30 * DAY },
     { id: 'u_mec', role: 'mecanico', name: 'Carlos Mendes', doc: '11.444.777/0001-61', workshop: 'Oficina do Carlão', address: 'Rua Frei Caneca, 900 · Consolação', lat: -23.5570, lng: -46.6520, whatsapp: '(11) 97777-2002', approved: true, createdAt: t - 40 * DAY },
     { id: 'u_mec2', role: 'mecanico', name: 'Juliano Freitas', doc: '390.533.447-05', workshop: 'JF Motors', address: 'Rua Vergueiro, 1500', whatsapp: '(11) 97777-3003', facade: '', approved: false, createdAt: t - 5 * 3600000 },
@@ -543,7 +544,7 @@ function groupCard(g) {
 function offerCard(o) { return groupCard({ lead: o, list: [o], n: 1, sponsored: !!o.sponsored, inStock: !!o.inStock, min: o, fastest: o.tier, near: o.dist }); }
 
 /* ============================ ROTAS ============================ */
-const ROUTES = ['boas-vindas', 'entrar', 'cadastro', 'inicio', 'produto', 'carrinho', 'pagamento', 'pedidos', 'pedido', 'descobrir', 'postar-video', 'conta', 'loja-produto', 'loja', 'oficina', 'orcamento-novo', 'orcamento', 'pagar', 'motoboy', 'corrida', 'admin', 'aguardando', 'garagem', 'demo', 'cotacao-nova', 'cotacao', 'dono'];
+const ROUTES = ['boas-vindas', 'entrar', 'cadastro', 'inicio', 'produto', 'carrinho', 'pagamento', 'pedidos', 'pedido', 'descobrir', 'postar-video', 'conta', 'loja-produto', 'loja', 'oficina', 'orcamento-novo', 'orcamento', 'pagar', 'motoboy', 'corrida', 'admin', 'aguardando', 'garagem', 'demo', 'cotacao-nova', 'cotacao'];
 const SORTED_ROUTES = ROUTES.slice().sort((a, b) => b.length - a.length);
 function parseHash() {
   const h = decodeURIComponent(location.hash.slice(1));
@@ -560,7 +561,7 @@ function homeFor(u) {
   if (!u) return ui.guest ? 'inicio' : 'boas-vindas';
   return { cliente: 'inicio', mecanico: 'inicio', lojista: 'loja', motoboy: 'motoboy', admin: 'admin' }[u.role] || 'inicio';
 }
-const PUBLIC = new Set(['boas-vindas', 'entrar', 'demo', 'dono', 'cadastro', 'carrinho', 'pagar', 'descobrir', 'produto', 'inicio']);
+const PUBLIC = new Set(['boas-vindas', 'entrar', 'demo', 'cadastro', 'carrinho', 'pagar', 'descobrir', 'produto', 'inicio']);
 const ROLE_ONLY = { loja: ['lojista'], 'loja-produto': ['lojista'], oficina: ['mecanico'], 'orcamento-novo': ['mecanico'], orcamento: ['mecanico'], motoboy: ['motoboy'], corrida: ['motoboy'], admin: ['admin'], 'postar-video': ['lojista', 'mecanico'], garagem: ['cliente', 'mecanico', 'admin'], 'cotacao-nova': ['cliente', 'mecanico', 'admin'], cotacao: ['cliente', 'mecanico', 'admin'] };
 
 function navFor(u, r) {
@@ -600,7 +601,6 @@ function render() {
   if (rm && rm.blocked) { setMe(null); toast('Esta conta está bloqueada. Fale com o Partz.'); }
   const u = me();
   let r = r0;
-  if (rm && rm.role === 'admin' && !ownerOk() && r0 !== 'dono') { r0 && (ui.afterLogin = location.hash.slice(1)); history.replaceState(null, '', '#dono'); return render(); }
   if (r === 'demo' && !CONFIG.SHOW_DEMO) { r = 'entrar'; history.replaceState(null, '', '#entrar'); }
   if (!r) { r = homeFor(u); history.replaceState(null, '', '#' + r); }
   if (!u && !PUBLIC.has(r)) {
@@ -649,7 +649,6 @@ VIEWS['boas-vindas'] = () => ({
       <p class="note">Faz entregas de moto? <a class="link" href="#cadastro-motoboy">Seja motoboy parceiro</a></p>
       <a class="btn primary block xl" href="#entrar">Já tenho conta · Entrar</a>
       ${CONFIG.SHOW_DEMO ? '<p class="note">Quer só testar? <a class="link" href="#demo">Entrar com um perfil de demonstração</a></p>' : ''}
-      <p class="note" style="text-align:center;margin-top:8px"><a class="link" style="color:#AEB4BF" href="#dono">${ico('shield')} Acesso do dono</a></p>
     </div>
   </section>`
 });
@@ -1526,45 +1525,14 @@ const CONFIG_FIELDS = [
   ['SPONSOR_LATE_WINDOW_DAYS', 'Atraso pausa o Patrocinado por', 'dias'],
   ['RETURN_DAYS', 'Prazo do cliente para pedir troca', 'dias']
 ];
-async function pinHash(pin) {
-  const txt = 'partz:' + pin;
-  try { const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)); return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join(''); }
-  catch (e) { let h = 5381; for (const c of txt) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return 'd' + h.toString(16); }
+function loginOwner() {
+  let o = ownerUser();
+  if (!o) { o = { id: 'u_admin', role: 'admin', name: 'Dono do Partz', approved: true, createdAt: now() }; DB.users.push(o); }
+  o.whatsapp = maskPhone(CONFIG.OWNER_PHONE); o.blocked = false; save();
+  setMe(o.id); ui.login = null; ui.guest = false; ui.alerted = new Set(); ui.adminTab = ui.adminTab || 'resumo';
+  toast(`${ico('shield')} Bem-vindo ao painel do dono`); go('admin');
 }
-let ownerSession = false;
-const ownerOk = () => ownerSession || !!(SS && safe.get('partz:owner-ok', SS));
-function setOwnerOk(v) { ownerSession = !!v; if (SS) v ? safe.set('partz:owner-ok', '1', SS) : safe.del('partz:owner-ok', SS); }
-const ownerUser = () => DB.users.find(u => u.id === (DB.owner.userId || 'u_admin')) || DB.users.find(u => u.role === 'admin');
-
-VIEWS.dono = () => {
-  const first = !DB.owner.pin;
-  const locked = (ui.ownerLock || 0) > now();
-  return { noNav: true, html: `<div class="view stack lg">
-    ${backBtn('boas-vindas')}
-    <div class="pagehead"><span class="pill accent" style="align-self:flex-start">${ico('shield')} Acesso do dono</span><h1>${first ? 'Crie seu acesso' : 'Painel do dono'}</h1>
-      <p class="muted">${first ? 'Primeiro acesso: escolha um PIN de 6 números. Ele é pedido sempre que o painel for aberto numa aba nova.' : 'Digite seu PIN de 6 números.'}</p></div>
-    ${first ? `<form class="stack lg" data-form="owner-setup" novalidate>
-      ${field('oname', 'Seu nome', 'autocomplete="name"')}
-      ${field('ophone', 'Seu WhatsApp', 'inputmode="tel" data-mask="phone" autocomplete="tel"')}
-      <label class="field"><span>PIN (6 números)</span><input class="input codeinput num" id="f-pin" name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></label>
-      <label class="field"><span>Repita o PIN</span><input class="input codeinput num" id="f-pin2" name="pin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></label>
-      <p class="err-msg" id="form-err" role="alert"></p>
-      <button class="btn primary block xl" type="submit">Criar acesso e entrar</button></form>`
-    : `<form class="stack lg" data-form="owner-login" novalidate>
-      <label class="field"><span>PIN</span><input class="input codeinput num" id="f-pin" name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" ${locked ? 'disabled' : ''}></label>
-      <p class="err-msg" id="form-err" role="alert">${locked ? 'Muitas tentativas. Espere 1 minuto.' : ''}</p>
-      <button class="btn primary block xl" type="submit" ${locked ? 'disabled' : ''}>Entrar no painel</button>
-      <button type="button" class="link" data-act="pin-forgot">Esqueci o PIN</button></form>`}
-    ${!first && ui.pinReset ? `<form class="card stack" data-form="pin-reset" novalidate>
-      <p class="label">Criar PIN novo</p>
-      <div class="banner info">${ico('chat')}<div class="small">Mandamos um código para o WhatsApp do dono: ${esc(maskPhone((ownerUser() || {}).whatsapp || '') || 'o cadastrado')}.<br>${demoFlag}: o código é <b class="num">${ui.pinReset.code}</b></div></div>
-      <label class="field"><span>Código</span><input class="input codeinput num" id="f-rcode" name="rcode" inputmode="numeric" maxlength="4"></label>
-      <label class="field"><span>PIN novo (6 números)</span><input class="input codeinput num" id="f-npin" name="npin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></label>
-      <p class="err-msg" id="reset-err" role="alert"></p>
-      <button class="btn primary block" type="submit">Salvar PIN novo e entrar</button></form>` : ''}
-    <p class="small muted">${ico('info')} Nesta versão de teste os dados ficam neste aparelho, então o PIN protege a tela deste aparelho. Quando o Partz tiver servidor, o acesso do dono passa a ser conferido lá.</p>
-  </div>` };
-};
+const ownerUser = () => DB.users.find(u => u.id === 'u_admin') || DB.users.find(u => u.role === 'admin');
 
 function adminOrderRow(o) {
   const s = storeById(o.storeId) || {};
@@ -1724,12 +1692,10 @@ VIEWS.admin = () => {
       <p class="err-msg" id="cfg-err" role="alert"></p>
       <button class="btn primary block" data-act="cfg-save">Salvar configurações</button></div>
     <div class="card stack"><p class="label">Seu acesso</p>
+      <p class="small">Entre pela tela <b>Entrar</b> com o WhatsApp <b>${esc(maskPhone(CONFIG.OWNER_PHONE))}</b> e você cai direto neste painel.</p>
       <label class="field"><span>Seu nome</span><input class="input" id="own-n" value="${esc(o.name)}"></label>
-      <label class="field"><span>Seu WhatsApp</span><input class="input" id="own-w" inputmode="tel" data-mask="phone" value="${esc(o.whatsapp || '')}"></label>
-      <div class="grid2"><label class="field"><span>PIN atual</span><input class="input num" id="own-p0" type="password" inputmode="numeric" maxlength="6"></label><label class="field"><span>PIN novo</span><input class="input num" id="own-p1" type="password" inputmode="numeric" maxlength="6" placeholder="opcional"></label></div>
-      <p class="err-msg" id="own-err" role="alert"></p>
-      <button class="btn ghost block" data-act="own-save">Salvar meu acesso</button>
-      <button class="btn ghost block" data-act="owner-lock">${ico('shield')} Trancar o painel agora</button></div>`;
+      <button class="btn ghost block" data-act="own-save">Salvar nome</button>
+      <button class="btn ghost block" data-act="logout">${ico('x')} Sair do painel</button></div>`;
   }
   if (tab === 'dados') {
     body = `<div class="card stack"><p class="label">Cópia de segurança</p>
@@ -1761,7 +1727,6 @@ VIEWS.conta = (_, u) => {
       ${row(`${ico('chat')}<span class="grow">Ajuda pelo WhatsApp</span>`, `href="${waLink(CONFIG.PARTZ_WHATSAPP, 'Olá! Preciso de ajuda com o Partz.')}" target="_blank" rel="noopener"`)}
       ${row(`${ico('info')}<span class="grow">Rever as dicas das telas</span>`, 'data-act="tips-reset"')}
       ${u.role === 'admin' ? row(`${ico('shield')}<span class="grow">Painel do dono</span>`, 'href="#admin"') : ''}
-      ${u.role !== 'admin' ? row(`${ico('shield')}<span class="grow">Acesso do dono</span>`, 'href="#dono"') : ''}
       ${CONFIG.SHOW_DEMO && u.role !== 'admin' ? row(`${ico('user')}<span class="grow">Trocar de perfil (demonstração)</span>`, 'href="#demo"') : ''}
       <button class="menurow" style="color:var(--bad)" data-act="logout">${ico('x')}<span class="grow">Sair</span></button>
     </div>
@@ -1813,7 +1778,6 @@ VIEWS.entrar = () => {
       <button type="button" class="link" data-act="login-back">Usar outro número</button></form>`}
     <p class="small muted">Ainda não tem conta? <a class="link" href="#boas-vindas">Criar cadastro</a></p>
     ${me() ? '' : `<button class="btn ghost block" data-act="guest">Continuar sem cadastro</button>`}
-    <a class="btn ghost block" href="#dono">${ico('shield')} Acesso do dono</a>
     ${CONFIG.SHOW_DEMO ? '<p class="small muted">Só testando? <a class="link" href="#demo">Entrar com um perfil de demonstração</a></p>' : ''}
   </div>` };
 };
@@ -1831,6 +1795,7 @@ VIEWS.demo = () => {
 };
 function findUserByPhone(phone) {
   const d = onlyDigits(phone).replace(/^55/, '');
+  if (d === CONFIG.OWNER_PHONE) return ownerUser();
   return DB.users.find(u => onlyDigits(u.whatsapp).replace(/^55/, '') === d) || DB.users.find(u => u.role === 'lojista' && storeById(u.storeId) && onlyDigits(storeById(u.storeId).whatsapp).replace(/^55/, '') === d);
 }
 function addrModal() {
@@ -2087,16 +2052,7 @@ const ACTIONS = {
     cfg.SHOW_DEMO = $('#cfg-SHOW_DEMO').checked;
     DB.config = cfg; Object.assign(CONFIG, cfg); save(); render(); toast(`${ico('check')} Configurações salvas`);
   },
-  'own-save': async () => {
-    const o = ownerUser(), err = $('#own-err'), p0 = $('#own-p0').value, p1 = $('#own-p1').value;
-    if (await pinHash(p0) !== DB.owner.pin) { err.textContent = 'PIN atual errado.'; return; }
-    if (p1 && !/^\d{6}$/.test(p1)) { err.textContent = 'O PIN novo precisa ter 6 números.'; return; }
-    o.name = $('#own-n').value.trim() || o.name; o.whatsapp = $('#own-w').value;
-    if (p1) DB.owner.pin = await pinHash(p1);
-    save(); render(); toast(`${ico('check')} ${p1 ? 'PIN trocado' : 'Dados salvos'}`);
-  },
-  'pin-forgot': () => { ui.pinReset = { code: newCode() }; ui.ownerLock = 0; render(); setTimeout(() => { const c = $('#f-rcode'); c && c.focus(); }, 60); },
-  'owner-lock': () => { setOwnerOk(false); setAs(''); go('dono'); },
+  'own-save': () => { const o = ownerUser(); o.name = $('#own-n').value.trim() || o.name; save(); render(); toast(`${ico('check')} Nome salvo`); },
   backup: () => {
     const data = JSON.stringify(DB);
     if (window.PARTZ_NO_SW) return fallbackCopy(data);  // na prévia do Claude não dá para baixar arquivo
@@ -2232,10 +2188,9 @@ const ACTIONS = {
   'modal-close': (el, e) => { if (e.target.closest('[data-stop]') && !el.matches('button')) return; modal(''); },
   login: el => {
     const target = userById(el.dataset.id);
-    if (target && target.role === 'admin') { setMe(target.id); setOwnerOk(false); return go('dono'); }
     if (target && target.blocked) return toast('Esta conta está bloqueada. Fale com o Partz.');
     setMe(el.dataset.id); ui.alerted = new Set(); ui.seen = null; ui.login = null; ui.prefillPhone = ''; const u = me(); ui.car = u.plate && lookupPlate(u.plate) ? { plate: u.plate, ...lookupPlate(u.plate) } : ui.car; goAfterLogin(u); setTimeout(checkAlerts, 50); },
-  logout: () => { setMe(null); setOwnerOk(false); ui.guest = false; safe.del('partz:guest'); go('boas-vindas'); },
+  logout: () => { setMe(null); ui.guest = false; safe.del('partz:guest'); go('boas-vindas'); },
   guest: () => { ui.guest = true; ui.needLogin = false; safe.set('partz:guest', '1'); modal(''); go('inicio'); },
   'need-login': el => { ui.afterLogin = el.dataset.to || ''; ui.needLogin = true; go('entrar'); },
   cat: el => { ui.cat = el.dataset.cat; $$('.chip').forEach(c => c.classList.toggle('on', c === el)); refreshResults(); },
@@ -2332,10 +2287,10 @@ const ACTIONS = {
   'turbo-restore': el => { const s = storeById(el.dataset.id); s.turboLate = 0; s.turboLost = false; s.lateLog = []; save(); render(); },
   reset: () => modal(`<h3>Apagar tudo?</h3><p>Volta aos dados de exemplo. Isso apaga cadastros, pedidos e vídeos deste aparelho.</p><div class="grid2"><button class="btn ghost" data-act="modal-close">Voltar</button><button class="btn danger" data-act="reset-ok">Apagar</button></div>`),
   'reset-ok': () => {
-    const keep = { owner: DB.owner, config: DB.config, me: ownerUser() };
-    DB = migrate(seed()); DB.owner = keep.owner; DB.config = keep.config;
+    const keep = { config: DB.config, me: ownerUser() };
+    DB = migrate(seed()); DB.config = keep.config;
     const o = ownerUser(); if (o && keep.me) { o.name = keep.me.name; o.whatsapp = keep.me.whatsapp; }
-    save(); ui.cart = []; saveCart(); modal(''); setMe(o.id); setOwnerOk(true); ui.adminTab = 'resumo'; go('admin');
+    save(); ui.cart = []; saveCart(); modal(''); setMe(o.id); ui.adminTab = 'resumo'; go('admin');
   },
   like: el => { const u = me(), k = el.dataset.id + ':' + (u ? u.id : 'anon'); DB.likes[k] = !DB.likes[k]; save(); const v = DB.videos.find(x => x.id === el.dataset.id), on = DB.likes[k]; el.classList.toggle('liked', on); el.innerHTML = `<span class="circ">${ico('heart', on ? 'fill' : '')}</span>${v.likes + (on ? 1 : 0)}`; },
   'share-video': el => { const v = DB.videos.find(x => x.id === el.dataset.id); const text = `${stripTags(v.hook)} · Partz: ${appUrl('produto-' + v.productId)}`; try { if (navigator.share) return navigator.share({ text }).catch(() => {}); } catch (e) {} copyText(text); },
@@ -2370,43 +2325,15 @@ document.addEventListener('submit', async e => {
     if (f.dataset.form === 'product') submitProduct(f);
     if (f.dataset.form === 'video') await submitVideo(f);
     if (f.dataset.form === 'card') confirmPayment();
-    if (f.dataset.form === 'owner-setup') {
-      const err = m => { $('#form-err').textContent = m; };
-      if (DB.owner.pin) return go('dono');
-      if (!f.oname.value.trim()) return err('Digite seu nome.');
-      if (onlyDigits(f.ophone.value).length < 10) return err('Digite seu WhatsApp com DDD.');
-      if (!/^\d{6}$/.test(f.pin.value)) return err('O PIN precisa ter 6 números.');
-      if (f.pin.value !== f.pin2.value) return err('Os dois PINs estão diferentes.');
-      let o = ownerUser(); if (!o) { o = { id: 'u_admin', role: 'admin', approved: true, createdAt: now() }; DB.users.push(o); }
-      o.name = f.oname.value.trim(); o.whatsapp = f.ophone.value;
-      DB.owner = { userId: o.id, pin: await pinHash(f.pin.value), createdAt: now() };
-      save(); setMe(o.id); setOwnerOk(true); ui.adminTab = 'resumo'; toast(`${ico('check')} Acesso do dono criado`); return go('admin');
-    }
-    if (f.dataset.form === 'pin-reset') {
-      const err = m => { $('#reset-err').textContent = m; };
-      if (!ui.pinReset || onlyDigits(f.rcode.value) !== ui.pinReset.code) return err('Código errado.');
-      if (!/^\d{6}$/.test(f.npin.value)) return err('O PIN precisa ter 6 números.');
-      DB.owner.pin = await pinHash(f.npin.value); ui.pinReset = null; ui.ownerFails = 0; save();
-      setMe(ownerUser().id); setOwnerOk(true); toast(`${ico('check')} PIN novo salvo`); return go('admin');
-    }
-    if (f.dataset.form === 'owner-login') {
-      if ((ui.ownerLock || 0) > now()) return;
-      if (await pinHash(f.pin.value) !== DB.owner.pin) {
-        ui.ownerFails = (ui.ownerFails || 0) + 1;
-        if (ui.ownerFails >= 5) { ui.ownerFails = 0; ui.ownerLock = now() + 60000; return render(); }
-        $('#form-err').textContent = `PIN errado. Restam ${5 - ui.ownerFails} tentativa(s).`; f.pin.value = ''; return;
-      }
-      ui.ownerFails = 0; setMe(ownerUser().id); setOwnerOk(true);
-      const to = ui.afterLogin; ui.afterLogin = ''; return go(to && to !== 'dono' ? to : 'admin');
-    }
     if (f.dataset.form === 'login1') {
       const ph = f.phone.value; if (onlyDigits(ph).length < 10) { $('#form-err').textContent = 'Digite o WhatsApp com DDD.'; return; }
+      if (onlyDigits(ph).replace(/^55/, '') === CONFIG.OWNER_PHONE) return loginOwner();
       ui.login = { phone: maskPhone(ph), code: newCode() }; render(); setTimeout(() => { const c = $('#f-code'); c && c.focus(); }, 60);
     }
     if (f.dataset.form === 'login2') {
       if (onlyDigits(f.code.value) !== ui.login.code) { $('#form-err').textContent = 'Código errado. Confira a mensagem no WhatsApp.'; return; }
       const found = findUserByPhone(ui.login.phone);
-      if (found) return ACTIONS.login({ dataset: { id: found.id } });  // dono vai para o PIN; bloqueado é avisado
+      if (found) return ACTIONS.login({ dataset: { id: found.id } });  // bloqueado é avisado
       ui.prefillPhone = ui.login.phone;
       modal(`<h3>Ainda não tem cadastro</h3><p>Não achamos conta com ${esc(ui.login.phone)}. Como você vai usar o Partz?</p>
         <a class="btn primary block" href="#cadastro-cliente">Sou cliente</a><a class="btn ghost block" href="#cadastro-mecanico">Sou mecânico / oficina</a><a class="btn ghost block" href="#cadastro-lojista">Sou lojista</a><a class="btn ghost block" href="#cadastro-motoboy">Sou motoboy</a>`);
@@ -2489,7 +2416,7 @@ document.addEventListener('change', async e => {
     try {
       const d = JSON.parse(await el.files[0].text());
       if (!Array.isArray(d.users) || !Array.isArray(d.orders) || !Array.isArray(d.products)) throw new Error('arquivo não é uma cópia do Partz');
-      const keepOwner = DB.owner; DB = migrate(d); if (!DB.owner.pin) DB.owner = keepOwner; Object.assign(CONFIG, DB.config);
+      DB = migrate(d); Object.assign(CONFIG, DB.config);
       save(); render(); toast(`${ico('check')} Cópia restaurada`);
     } catch (x) { toast('Não deu para restaurar: ' + esc(x.message)); }
   }

@@ -38,7 +38,7 @@ Para entrar pelo WhatsApp no teste, use (11) 98888-1001 (cliente), (11) 97777-20
 
 ### Painel do dono
 
-Na primeira tela, embaixo, toque em **Acesso do dono**. No primeiro acesso você cria um PIN de 6 números; depois ele é pedido sempre que o painel é aberto numa aba nova (5 erros travam por 1 minuto). O dono não aparece na lista de perfis de demonstração.
+Na tela **Entrar**, digite o WhatsApp do dono (`CONFIG.OWNER_PHONE` em `app.js`) e você cai direto no painel, sem código. O dono não aparece na lista de perfis de demonstração.
 
 | Aba | O que dá para fazer |
 |---|---|
@@ -49,10 +49,10 @@ Na primeira tela, embaixo, toque em **Acesso do dono**. No primeiro acesso você
 | Lojas | Abrir/fechar, modo de entrega, dar dias de Patrocinado, registrar atraso, zerar TURBO, ver como loja |
 | Produtos | Mudar preço, estoque, prazo, Patrocinado ou esconder qualquer peça; tirar vídeos do ar |
 | Catálogo | Revisar marcas, modelos, categorias e placas adicionadas pelos usuários |
-| Configurações | Taxa da plataforma, preço do Patrocinado, taxa de entrega, raios, prazos, regra do TURBO, WhatsApp do Partz, ligar/desligar a demonstração; trocar o PIN; trancar o painel |
+| Configurações | Taxa da plataforma, preço do Patrocinado, taxa de entrega, raios, prazos, regra do TURBO, WhatsApp do Partz, ligar/desligar a demonstração; sair do painel |
 | Dados | Baixar cópia de tudo, restaurar de um arquivo, recomeçar (mantém o dono e as configurações) |
 
-Nesta versão sem servidor, o PIN protege a tela do aparelho. Com servidor, o acesso do dono passa a ser conferido lá.
+Atenção: nesta versão sem servidor, quem digitar o número do dono entra no painel. Com servidor, o código vai para o WhatsApp desse número e só quem tem o celular entra.
 
 ### Facilidade de uso (versão 3)
 
