@@ -5555,7 +5555,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       x.font='600 30px '+FNT;x.fillText('Indicação da loja  🐾',66,124);
       var cardX=90,cardY=226,cardW=W-180,cardH=560;
       x.save();x.shadowColor='rgba(11,42,91,.14)';x.shadowBlur=34;x.shadowOffsetY=12;x.fillStyle='#fff';cnvRound(x,cardX,cardY,cardW,cardH,40);x.fill();x.restore();
-      var im=prod.img?await loadImg('/_blob/'+prod.img):null;
+      var im=null;
+      if(prod.img){var src='/_blob/'+prod.img;src+=(src.indexOf('?')>-1?'&':'?')+'_c='+Date.now();im=await loadImg(src);if(!im)return null;}
       if(im){var pad=42,ix=cardX+pad,iy=cardY+pad,iw=cardW-2*pad,ih=cardH-2*pad,r=Math.max(iw/im.width,ih/im.height),sw=iw/r,sh=ih/r,sx=(im.width-sw)/2,sy=(im.height-sh)/2;x.save();cnvRound(x,ix,iy,iw,ih,26);x.clip();x.drawImage(im,sx,sy,sw,sh,ix,iy,iw,ih);x.restore();}
       else{x.fillStyle='#FFE2C2';cnvRound(x,cardX+40,cardY+40,cardW-80,cardH-80,26);x.fill();x.fillStyle='#FF7A00';x.textAlign='center';x.font='120px '+FNT;x.fillText('🐾',W/2,cardY+cardH/2);x.textAlign='left';}
       x.fillStyle='#0B2A5B';x.textBaseline='top';x.font='800 50px '+FNT;
@@ -5564,7 +5565,9 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       x.fillStyle='#FF7A00';cnvRound(x,64,py,pw,78,39);x.fill();
       x.fillStyle='#fff';x.textBaseline='middle';x.fillText(pt,92,py+41);
       x.fillStyle='#5A6B85';x.textBaseline='alphabetic';x.textAlign='right';x.font='600 29px '+FNT;x.fillText('Peça pelo app Gatecão • entrega no mesmo dia',W-64,H-46);x.textAlign='left';
-      return await new Promise(function(res){try{c.toBlob(function(b){res(b)},'image/jpeg',0.85)}catch(e){res(null)}});
+      var blob=await new Promise(function(res){try{c.toBlob(function(b){res(b)},'image/jpeg',0.85)}catch(e){res(null)}});
+      if(prod.img&&!blob)return null; // canvas "sujo" (sem CORS) → cai no plano B: foto real
+      return blob;
     }catch(e){return null}
   }
   function productPitch(prod){
