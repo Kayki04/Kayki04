@@ -134,12 +134,13 @@ const waNumber = v => { const d = onlyDigits(v); return d.startsWith('55') ? d :
 const waLink = (num, text) => `https://wa.me/${num ? waNumber(num) : ''}?text=${encodeURIComponent(text)}`;
 const appUrl = hash => location.href.split('#')[0] + '#' + hash;
 
+const MEM = {};  // usado quando o navegador bloqueia o armazenamento (modo anônimo, navegador de app)
 const safe = {
-  get(k, s = localStorage) { try { return s.getItem(k); } catch (e) { return null; } },
-  set(k, v, s = localStorage) { try { s.setItem(k, v); return true; } catch (e) { return false; } },
-  del(k, s = localStorage) { try { s.removeItem(k); } catch (e) {} }
+  get(k, s) { try { return (s || window.localStorage).getItem(k); } catch (e) { return k in MEM ? MEM[k] : null; } },
+  set(k, v, s) { try { (s || window.localStorage).setItem(k, v); return true; } catch (e) { MEM[k] = String(v); return false; } },
+  del(k, s) { try { (s || window.localStorage).removeItem(k); } catch (e) { delete MEM[k]; } }
 };
-let SS; try { SS = window.sessionStorage; } catch (e) { SS = null; }
+let SS; try { SS = window.sessionStorage; SS.getItem('x'); } catch (e) { SS = null; }
 
 /* ============================ HORÁRIO, CÓDIGOS ============================ */
 const DEFAULT_HOURS = { wk: ['08:00', '18:00'], sat: ['08:00', '13:00'], sun: null };
@@ -1530,8 +1531,9 @@ async function pinHash(pin) {
   try { const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)); return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join(''); }
   catch (e) { let h = 5381; for (const c of txt) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return 'd' + h.toString(16); }
 }
-const ownerOk = () => !!(SS && safe.get('partz:owner-ok', SS));
-function setOwnerOk(v) { if (SS) v ? safe.set('partz:owner-ok', '1', SS) : safe.del('partz:owner-ok', SS); }
+let ownerSession = false;
+const ownerOk = () => ownerSession || !!(SS && safe.get('partz:owner-ok', SS));
+function setOwnerOk(v) { ownerSession = !!v; if (SS) v ? safe.set('partz:owner-ok', '1', SS) : safe.del('partz:owner-ok', SS); }
 const ownerUser = () => DB.users.find(u => u.id === (DB.owner.userId || 'u_admin')) || DB.users.find(u => u.role === 'admin');
 
 VIEWS.dono = () => {
@@ -1551,7 +1553,15 @@ VIEWS.dono = () => {
     : `<form class="stack lg" data-form="owner-login" novalidate>
       <label class="field"><span>PIN</span><input class="input codeinput num" id="f-pin" name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" ${locked ? 'disabled' : ''}></label>
       <p class="err-msg" id="form-err" role="alert">${locked ? 'Muitas tentativas. Espere 1 minuto.' : ''}</p>
-      <button class="btn primary block xl" type="submit" ${locked ? 'disabled' : ''}>Entrar no painel</button></form>`}
+      <button class="btn primary block xl" type="submit" ${locked ? 'disabled' : ''}>Entrar no painel</button>
+      <button type="button" class="link" data-act="pin-forgot">Esqueci o PIN</button></form>`}
+    ${!first && ui.pinReset ? `<form class="card stack" data-form="pin-reset" novalidate>
+      <p class="label">Criar PIN novo</p>
+      <div class="banner info">${ico('chat')}<div class="small">Mandamos um código para o WhatsApp do dono: ${esc(maskPhone((ownerUser() || {}).whatsapp || '') || 'o cadastrado')}.<br>${demoFlag}: o código é <b class="num">${ui.pinReset.code}</b></div></div>
+      <label class="field"><span>Código</span><input class="input codeinput num" id="f-rcode" name="rcode" inputmode="numeric" maxlength="4"></label>
+      <label class="field"><span>PIN novo (6 números)</span><input class="input codeinput num" id="f-npin" name="npin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></label>
+      <p class="err-msg" id="reset-err" role="alert"></p>
+      <button class="btn primary block" type="submit">Salvar PIN novo e entrar</button></form>` : ''}
     <p class="small muted">${ico('info')} Nesta versão de teste os dados ficam neste aparelho, então o PIN protege a tela deste aparelho. Quando o Partz tiver servidor, o acesso do dono passa a ser conferido lá.</p>
   </div>` };
 };
@@ -1751,6 +1761,7 @@ VIEWS.conta = (_, u) => {
       ${row(`${ico('chat')}<span class="grow">Ajuda pelo WhatsApp</span>`, `href="${waLink(CONFIG.PARTZ_WHATSAPP, 'Olá! Preciso de ajuda com o Partz.')}" target="_blank" rel="noopener"`)}
       ${row(`${ico('info')}<span class="grow">Rever as dicas das telas</span>`, 'data-act="tips-reset"')}
       ${u.role === 'admin' ? row(`${ico('shield')}<span class="grow">Painel do dono</span>`, 'href="#admin"') : ''}
+      ${u.role !== 'admin' ? row(`${ico('shield')}<span class="grow">Acesso do dono</span>`, 'href="#dono"') : ''}
       ${CONFIG.SHOW_DEMO && u.role !== 'admin' ? row(`${ico('user')}<span class="grow">Trocar de perfil (demonstração)</span>`, 'href="#demo"') : ''}
       <button class="menurow" style="color:var(--bad)" data-act="logout">${ico('x')}<span class="grow">Sair</span></button>
     </div>
@@ -1802,6 +1813,7 @@ VIEWS.entrar = () => {
       <button type="button" class="link" data-act="login-back">Usar outro número</button></form>`}
     <p class="small muted">Ainda não tem conta? <a class="link" href="#boas-vindas">Criar cadastro</a></p>
     ${me() ? '' : `<button class="btn ghost block" data-act="guest">Continuar sem cadastro</button>`}
+    <a class="btn ghost block" href="#dono">${ico('shield')} Acesso do dono</a>
     ${CONFIG.SHOW_DEMO ? '<p class="small muted">Só testando? <a class="link" href="#demo">Entrar com um perfil de demonstração</a></p>' : ''}
   </div>` };
 };
@@ -2083,6 +2095,7 @@ const ACTIONS = {
     if (p1) DB.owner.pin = await pinHash(p1);
     save(); render(); toast(`${ico('check')} ${p1 ? 'PIN trocado' : 'Dados salvos'}`);
   },
+  'pin-forgot': () => { ui.pinReset = { code: newCode() }; ui.ownerLock = 0; render(); setTimeout(() => { const c = $('#f-rcode'); c && c.focus(); }, 60); },
   'owner-lock': () => { setOwnerOk(false); setAs(''); go('dono'); },
   backup: () => {
     const data = JSON.stringify(DB);
@@ -2369,6 +2382,13 @@ document.addEventListener('submit', async e => {
       DB.owner = { userId: o.id, pin: await pinHash(f.pin.value), createdAt: now() };
       save(); setMe(o.id); setOwnerOk(true); ui.adminTab = 'resumo'; toast(`${ico('check')} Acesso do dono criado`); return go('admin');
     }
+    if (f.dataset.form === 'pin-reset') {
+      const err = m => { $('#reset-err').textContent = m; };
+      if (!ui.pinReset || onlyDigits(f.rcode.value) !== ui.pinReset.code) return err('Código errado.');
+      if (!/^\d{6}$/.test(f.npin.value)) return err('O PIN precisa ter 6 números.');
+      DB.owner.pin = await pinHash(f.npin.value); ui.pinReset = null; ui.ownerFails = 0; save();
+      setMe(ownerUser().id); setOwnerOk(true); toast(`${ico('check')} PIN novo salvo`); return go('admin');
+    }
     if (f.dataset.form === 'owner-login') {
       if ((ui.ownerLock || 0) > now()) return;
       if (await pinHash(f.pin.value) !== DB.owner.pin) {
@@ -2504,4 +2524,5 @@ try {
 if (!safe.get(KEY)) save();
 render();
 netBanner();
+if (!safe.set('partz:probe', '1')) toast('Este navegador não está guardando dados. Tudo funciona, mas some ao fechar a página. Abra no Chrome ou Safari normal.', '', 9000);
 setTimeout(checkAlerts, 300);
