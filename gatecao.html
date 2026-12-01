@@ -4671,7 +4671,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     $('#mbQ').oninput=function(){
       if(!this.value.trim()){res.hidden=true;return}
       var list=prodSearch(this.value,12);
-      res.hidden=false;res.innerHTML=list.length?list.map(function(p){return '<button data-mbadd="'+esc(p.id)+'"><span>'+esc(pName(p))+'<br><span class="muted" style="font-size:12px">estoque '+stockOf(p)+(num(p.cost)>0?' · custo '+brl(p.cost):' · sem custo')+'</span></span><span class="pz">'+brl(priced(p).price)+'</span></button>'}).join(''):'<button disabled style="color:var(--muted)">Nenhum produto</button>';
+      res.hidden=false;res.innerHTML=list.length?list.map(function(p){return '<button data-mbadd="'+esc(p.id)+'"><span>'+esc(pName(p))+'<br><span class="muted" style="font-size:12px">estoque '+stockOf(p)+(num(p.cost)>0?' · custo '+brl(p.cost):' · sem custo')+'</span></span><span class="pz">'+brl(balcaoPrice(p))+'</span></button>'}).join(''):'<button disabled style="color:var(--muted)">Nenhum produto</button>';
     };
     res.onclick=function(e){var b=e.target.closest('[data-mbadd]');if(!b)return;var id=b.getAttribute('data-mbadd');MB.items[id]=(MB.items[id]||0)+1;$('#mbQ').value='';res.hidden=true;mbRender()};
     var mbsc=$('#mbScan');if(mbsc)mbsc.onclick=function(){openScanner(function(code){var pp=prodByCode(code);if(pp){MB.items[pp.id]=(MB.items[pp.id]||0)+1;mbRender();toast('Adicionado: '+pName(pp))}else{var el=$('#mbQ');if(el){el.value=code;el.dispatchEvent(new Event('input'))}toast('Nenhum produto com esse código')}})};
