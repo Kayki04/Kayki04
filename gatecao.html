@@ -959,6 +959,9 @@ nav.bar button{font-size:10.5px;padding:7px 0;line-height:1.15;text-align:center
 #printSlip .it .nm{flex:1;font-size:16px}
 #printSlip .row{display:flex;justify-content:space-between;gap:10px}
 #printSlip .mut{font-size:13px;font-weight:700}
+#printSlip .ctr{text-align:center}
+#printSlip .qr{display:block;margin:8px auto 4px;width:40mm;height:40mm;image-rendering:pixelated}
+#printSlip .fiscal{font-size:13px;font-weight:800;text-align:center;border:2px solid #000;padding:4px;margin:7px 0;letter-spacing:.5px}
 /* Balcão / retaguarda */
 .mbres{border:1px solid var(--line);border-radius:12px;max-height:240px;overflow:auto;margin-top:6px}
 .mbres button{display:flex;justify-content:space-between;gap:10px;width:100%;border:0;background:#fff;border-bottom:1px solid var(--line);padding:10px 12px;text-align:left;font:inherit;color:var(--brand)}
@@ -4746,7 +4749,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       if(MB.quoteId){try{await X.db.doc('quotes/'+MB.quoteId).delete()}catch(w){}}
       toast(MB.cust?'Venda registrada para '+MB.cust.name:'Venda avulsa registrada');
       var oid=o.id;MB.items={};MB.price={};MB.cust=null;MB.addr={};MB.quoteId=null;
-      renderAdmin();printOrder(uid,oid);
+      renderAdmin();openPrintChoice(uid,oid);
     }catch(e){var _s=$('#mbSave');if(_s)_s.disabled=false;wfail(e)}
   }
   async function mbSaveQuote(){
@@ -6824,6 +6827,45 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     h+='<div class="ph mut" style="margin-top:8px">Gatecão Pet Shop · obrigado!</div>';
     sl.innerHTML=h;
     setTimeout(function(){window.print()},60);
+  }
+  function loadQR(){
+    if(window.qrcode)return Promise.resolve();
+    var urls=['https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js','https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js','https://unpkg.com/qrcode-generator@1.4.4/qrcode.js'];
+    return new Promise(function(res){var i=0;(function go(){if(window.qrcode)return res();if(i>=urls.length)return res();var s=document.createElement('script');s.src=urls[i++];s.onload=function(){res()};s.onerror=function(){go()};document.head.appendChild(s)})()});
+  }
+  function qrDataUrl(text){try{if(!window.qrcode)return '';var q=window.qrcode(0,'M');q.addData(String(text));q.make();return q.createDataURL(6,2)}catch(e){return ''}}
+  async function printReceipt(uid,oid){
+    var o=allOrders().filter(function(x){return x.id===oid&&x.uid===uid})[0];if(!o)return;
+    try{await loadQR()}catch(e){}
+    var url=String(S('reciboUrl','')||'https://gatecao.com.br').trim();if(!/^https?:\/\//i.test(url))url='https://'+url;
+    var qr=qrDataUrl(url),sl=$('#printSlip');
+    var h='<div class="ph"><b>GATECÃO</b><br><span class="mut">Gatecão Pet Shop</span></div>';
+    var addr=S('lojaAddr','');if(addr)h+='<div class="ctr mut">'+esc(addr)+'</div>';
+    var cnpj=S('lojaCnpj','');if(cnpj)h+='<div class="ctr mut">CNPJ '+esc(cnpj)+'</div>';
+    h+='<div class="fiscal">COMPROVANTE DE VENDA<br>DOCUMENTO SEM VALOR FISCAL</div>';
+    h+='<div class="row"><span>Venda</span><b>#'+esc(String(o.id).slice(-5))+'</b></div>';
+    h+='<div class="row"><span>'+esc(fmtTs(o.ts))+'</span><span>'+esc(o.mode||'')+'</span></div>';
+    if(o.name)h+='<div class="row"><span>Cliente</span><span>'+esc(o.name)+'</span></div>';
+    h+='<hr>';
+    (o.items||[]).forEach(function(i){var lt=r2(num(i.p)*num(i.q));h+='<div class="row"><span>'+num(i.q)+'x '+esc(i.n)+'</span><span>'+brl(lt)+'</span></div>'+(num(i.q)>1?'<div class="mut" style="margin:-3px 0 4px">'+num(i.q)+' x '+brl(num(i.p))+'</div>':'')});
+    h+='<hr>';
+    if(num(o.pixOff))h+='<div class="row"><span>Desconto</span><span>- '+brl(o.pixOff)+'</span></div>';
+    if(num(o.cashUse))h+='<div class="row"><span>Cashback</span><span>- '+brl(o.cashUse)+'</span></div>';
+    if(num(o.fee))h+='<div class="row"><span>Entrega</span><span>'+brl(o.fee)+'</span></div>';
+    h+='<div class="row big"><span>TOTAL</span><span>'+brl(o.total)+'</span></div>';
+    h+='<div class="row"><span>Pagamento</span><span>'+esc(o.pay||'')+'</span></div>';
+    h+='<hr><div class="ctr mut">Aponte a câmera e conheça nossa loja:</div>';
+    if(qr)h+='<img class="qr" src="'+qr+'" alt="QR">';
+    h+='<div class="ctr mut">'+esc(url.replace(/^https?:\/\//,''))+'</div>';
+    h+='<div class="ph mut" style="margin-top:8px">Obrigado pela preferência! 🐾</div>';
+    sl.innerHTML=h;setTimeout(function(){window.print()},90);
+  }
+  function openPrintChoice(uid,oid){
+    mpBox('<div class="mpcard" style="max-width:360px"><div class="mphd"><b>Venda registrada ✓</b><button class="ghost" id="mpX">Fechar</button></div><p class="hint" style="margin:0">O que você quer imprimir?</p><button class="btn" id="pkGer" style="margin-top:4px">Cupom gerencial (separação)</button><button class="btn alt" id="pkCli">Via do cliente (comprovante)</button><button class="ghost" id="pkNo">Agora não</button></div>');
+    var x=$('#mpX');if(x)x.onclick=mpClose;
+    var no=$('#pkNo');if(no)no.onclick=mpClose;
+    var g=$('#pkGer');if(g)g.onclick=function(){mpClose();printOrder(uid,oid)};
+    var c=$('#pkCli');if(c)c.onclick=function(){mpClose();printReceipt(uid,oid)};
   }
   var ACT={
     mpTog:async function(){var on=!(S('mpOn')===true);try{await X.db.doc('settings/store').set(Object.assign({},D.settings,{mpOn:on}));toast(on?'Pagamento online ligado':'Pagamento online desligado');renderAdmin()}catch(e){wfail(e)}},
