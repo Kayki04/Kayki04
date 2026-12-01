@@ -17,6 +17,8 @@ const CONFIG = {
   COURIER_RADIUS_KM: 5,              // raio em que o motoboy vê entregas
   ACCEPT_MIN: 3,                     // minutos para a loja aceitar; depois o pedido é cancelado
   RETURN_DAYS: 7,                    // prazo para pedir troca
+  MAX_INSTALLMENTS: 3,               // parcelas sem juros no cartão
+  MIN_INSTALLMENT: 20,               // valor mínimo de cada parcela
   REQUEST_RADIUS_KM: 8,              // lojas que recebem a cotação por foto
   DELIVERY_BASE: 6.9,                // taxa de entrega Partz: base + por km
   DELIVERY_PER_KM: 1.5,
@@ -203,6 +205,7 @@ const newCode = () => String(1000 + Math.floor(Math.random() * 9000));
 /* ============================ ÍCONES ============================ */
 const I = {
   bolt: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 1L3 14h7.5L9 23l11-14h-7.5z"/></svg>',
+  zap: '<path d="M13 2.5L4.5 13.5h6.5l-1 8 8.5-11h-6.5z"/>',
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   play: '<rect x="4" y="2.5" width="16" height="19" rx="3"/><path d="M10 8.5v7l6-3.5z"/>',
   receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
@@ -239,6 +242,7 @@ const I = {
 };
 /* Logo Partz (gerado por partz/brand/make_brand.py) */
 const LOGO = '<svg class="logo" viewBox="-22 0 420 100" aria-hidden="true" focusable="false"><g transform="skewX(-12)"><g fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linejoin="miter"><path d="M11 100V11H55V52H11"/><path d="M93 100V11H137V100M93 60H137"/><path d="M175 100V11H219V52H175"/><path d="M245 11H315M280 11V100"/></g><polygon fill="#FFFFFF" points="196,63 220,63 232,100 208,100"/><polygon fill="#FFC20E" transform="translate(328 0)" points="0,0 70,0 70,22 40,50 66,50 36,78 70,78 70,100 0,100 0,78 30,50 4,50 34,22 0,22"/></g></svg>';
+const LOGO_LIGHT = '<svg class="logo" viewBox="0 0 556 120" aria-hidden="true" focusable="false"><polygon fill="#FFC20E" stroke="#FFC20E" stroke-width="7.96" stroke-linejoin="round" points="56.00,5.98 102.78,32.99 102.78,87.01 56.00,114.02 9.22,87.01 9.22,32.99"/><g transform="translate(56.00 60.00) skewX(-12) scale(0.6710) translate(-35 -50)"><polygon fill="#12141A" points="0,0 70,0 70,22 40,50 66,50 36,78 70,78 70,100 0,100 0,78 30,50 4,50 34,22 0,22"/></g><g transform="translate(158 10)"><g transform="skewX(-12)"><g fill="none" stroke="#12141A" stroke-width="22" stroke-linejoin="miter"><path d="M11 100V11H55V52H11"/><path d="M93 100V11H137V100M93 60H137"/><path d="M175 100V11H219V52H175"/><path d="M245 11H315M280 11V100"/></g><polygon fill="#12141A" points="196,63 220,63 232,100 208,100"/><polygon fill="#12141A" transform="translate(328 0)" points="0,0 70,0 70,22 40,50 66,50 36,78 70,78 70,100 0,100 0,78 30,50 4,50 34,22 0,22"/></g></g></svg>';
 const ico = (n, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 
 /* ============================ DADOS DE DEMONSTRAÇÃO ============================ */
@@ -392,7 +396,7 @@ const myStore = () => { const u = me(); return u && u.role === 'lojista' ? store
 const ui = {
   car: null, q: '', cat: '', lojaTab: 'pedidos', adminTab: 'resumo', payMethod: 'pix', cart: loadCart(),
   address: JSON.parse(safe.get('partz:addr') || 'null') || { ...CONFIG.CENTER },
-  quote: null, alerted: new Set(), muted: true, installEvt: null, sort: 'perto', symptom: '', fulfil: 'entrega', seen: null, login: null, prefillPhone: '', alarmMuted: false, prodFilter: '', guest: safe.get('partz:guest') === '1', afterLogin: '', needLogin: false
+  quote: null, alerted: new Set(), muted: true, installEvt: null, sort: 'perto', symptom: '', fulfil: 'entrega', seen: null, login: null, prefillPhone: '', alarmMuted: false, prodFilter: '', recent: (() => { try { return JSON.parse(safe.get('partz:recent') || '[]'); } catch (e) { return []; } })(), vitAll: false, guest: safe.get('partz:guest') === '1', afterLogin: '', needLogin: false
 };
 function loadCart() { try { return JSON.parse(safe.get('partz:cart') || '[]'); } catch (e) { return []; } }
 function saveCart() { safe.set('partz:cart', JSON.stringify(ui.cart)); }
@@ -603,8 +607,84 @@ function groupCard(g) {
 }
 function offerCard(o) { return groupCard({ lead: o, list: [o], n: 1, sponsored: !!o.sponsored, inStock: !!o.inStock, min: o, fastest: o.tier, near: o.dist }); }
 
+/* ============================ VITRINE (padrões que vendem) ============================ */
+const CAT_ICON = { Freios: '🛞', Motor: '⚙️', Filtros: '🛢️', Suspensão: '🔩', Elétrica: '🔋', Iluminação: '💡', Estética: '✨', Acessórios: '🧩' };
+const canBuyRole = u => !u || ['cliente', 'mecanico', 'admin'].includes(u.role);
+const soldOf = pid => DB.orders.filter(o => o.status !== 'recusado').reduce((a, o) => a + o.items.filter(i => i.pid === pid).reduce((x, i) => x + i.qty, 0), 0);
+const arrivalText = (tier, s) => storeIsOpen(s) ? `Chega hoje até ${time(now() + TIERS[tier].min * 60000)}` : `Loja fechada · ${nextOpenText(s)}`;
+const installments = v => Math.max(1, Math.min(CONFIG.MAX_INSTALLMENTS || 1, Math.floor(v / (CONFIG.MIN_INSTALLMENT || 20))));
+const instText = v => { const n = installments(v); return n > 1 ? `ou ${n}x de ${brl(v / n)} sem juros` : ''; };
+const instShort = v => { const n = installments(v); return n > 1 ? `ou ${n}x de ${brl(v / n)}` : ''; };
+function pushRecent(pid) { ui.recent = [pid, ...(ui.recent || []).filter(x => x !== pid)].slice(0, 12); safe.set('partz:recent', JSON.stringify(ui.recent)); }
+
+/* Card de produto em grade (2 colunas) com botão "+" para adicionar sem sair da tela. */
+function pcard(g) {
+  const u = me(), many = g.n > 1, t = g.sponsored ? g.lead : (g.inStock ? g.min : g.lead), p = t.p;
+  const sold = g.list.reduce((a, x) => a + soldOf(x.p.id), 0);
+  const fits = ui.car && !p.universal;
+  const partner = RULES.canSeePartnerPrice(u);
+  return `<div class="pcard ${g.inStock ? '' : 'out'} ${g.sponsored ? 'sp' : ''}">
+    <a class="pcard-link" href="#produto-${p.id}">
+      <div class="pimg">${photo(p)}<span class="pbadge">${tierBadge(g.inStock ? g.fastest : t.tier)}</span>${g.inStock ? '' : `<span class="pout">${t.open ? 'Sem estoque' : 'Fechada'}</span>`}</div>
+      <div class="pbody">
+        ${g.sponsored ? '<span class="tag tiny" style="align-self:flex-start">Patrocinado</span>' : ''}
+        <span class="pname">${esc(p.name)}</span>
+        ${fits ? `<span class="fits">${ico('check')} Serve no seu ${esc(ui.car.model)}</span>` : ''}
+        <span class="pprice">${many && t === g.min ? '<span class="tiny muted">a partir de</span>' : ''}<b class="num">${brl(t.price)}</b></span>
+        ${partner ? '<span class="tiny" style="color:var(--good);font-weight:700">Preço parceiro</span>' : instShort(t.price) ? `<span class="tiny muted">${instShort(t.price)}</span>` : ''}
+        <span class="pmeta">${many ? `${g.n} lojas · a ${fmtKm(g.near)}` : `${stars(t.s)} · ${fmtKm(t.dist)}`}${sold ? ` · ${sold} vendido${sold > 1 ? 's' : ''}` : ''}</span>
+      </div></a>
+    ${g.inStock && canBuyRole(u) ? `<button class="qadd" data-act="quick-add" data-id="${p.id}" aria-label="Adicionar ${esc(p.name)} ao carrinho">${ico('plus')}</button>` : ''}
+  </div>`;
+}
+const single = o => ({ lead: o, list: [o], n: 1, sponsored: !!o.sponsored, inStock: !!o.inStock, min: o, fastest: o.tier, near: o.dist });
+const rail = (title, items, more = '') => items.length ? `<section class="stack" style="gap:10px"><div class="secthead"><h2>${title}</h2>${more}</div><div class="rail">${items.join('')}</div></section>` : '';
+function storeCard(s) {
+  const offers = offersFor({ car: ui.car, onlyStore: s.id }).filter(o => o.inStock);
+  const fastest = offers.reduce((m, o) => TIER_ORDER.indexOf(o.tier) < TIER_ORDER.indexOf(m) ? o.tier : m, 'normal');
+  const d = km(ui.address, s), fee = RULES.deliveryFee(s.deliveryMode, d), open = storeIsOpen(s);
+  return `<a class="scard ${open ? '' : 'closed'}" href="#vitrine-${s.id}">
+    <span class="slogo">${esc(initials(s.name))}</span>
+    <b class="ellipsis" style="width:100%">${esc(s.name)}</b>
+    <span class="tiny">${stars(s)} · ${fmtKm(d)}</span>
+    <span class="tiny muted">${open ? `${TIERS[fastest].eta} · ${fee ? 'entrega ' + brl(fee) : 'entrega grátis'}` : 'Fechada agora'}</span>
+    <span class="tiny muted">${offers.length} peça${offers.length === 1 ? '' : 's'} para você</span></a>`;
+}
+function nearStores() {
+  return DB.stores.filter(s => s.approved && !s.blocked && offersFor({ car: ui.car, onlyStore: s.id }).some(o => o.inStock))
+    .sort((a, b) => (storeIsOpen(b) - storeIsOpen(a)) || (km(ui.address, a) - km(ui.address, b)));
+}
+/* "Aproveite e leve": outras peças em estoque da mesma loja que servem no veículo. */
+function upsell(storeId, exclude = []) {
+  return offersFor({ car: ui.car, onlyStore: storeId }).filter(o => o.inStock && !exclude.includes(o.p.id))
+    .sort((a, b) => a.price - b.price).slice(0, 8);
+}
+function miniCard(o) {
+  return `<div class="mcard"><a href="#produto-${o.p.id}" class="mcard-link">${photo(o.p)}<span class="pname small">${esc(o.p.name)}</span><b class="num">${brl(o.price)}</b></a>
+    ${canBuyRole(me()) ? `<button class="btn sm" data-act="quick-add" data-id="${o.p.id}">${ico('plus')} Levar</button>` : ''}</div>`;
+}
+function refreshChrome() {
+  const u = me(), h = $('.topbar'); if (h) h.outerHTML = topbar(u);
+  const n = $('.bottomnav'); if (n && (u || ui.guest)) n.outerHTML = navFor(u, currentRoute);
+}
+/* Adiciona ao carrinho (um pedido = uma loja). Devolve true se adicionou. */
+function addToCart(pid, qty, after) {
+  const p = productById(pid), cur = ui.cart[0] && productById(ui.cart[0].pid);
+  const doAdd = () => {
+    const line = ui.cart.find(c => c.pid === p.id); if (line) line.qty += qty; else ui.cart.push({ pid: p.id, qty });
+    saveCart(); modal(''); refreshChrome();
+    if (after) after(); else toast(`${ico('check')} No carrinho · <a href="#carrinho" style="color:var(--accent)">ver carrinho</a>`);
+  };
+  if (cur && cur.storeId !== p.storeId) {
+    ACTIONS._pendingAdd = () => { ui.cart = []; doAdd(); };
+    return modal(`<h3>Trocar de loja?</h3><p>Seu carrinho tem peças da <b>${esc(storeById(cur.storeId).name)}</b>. Cada pedido sai de uma loja só, para chegar rápido.</p><div class="grid2"><button class="btn ghost" data-act="modal-close">Manter</button><button class="btn primary" data-act="cart-replace">Trocar e adicionar</button></div>`);
+  }
+  doAdd();
+}
+
+
 /* ============================ ROTAS ============================ */
-const ROUTES = ['boas-vindas', 'entrar', 'cadastro', 'inicio', 'produto', 'carrinho', 'pagamento', 'pedidos', 'pedido', 'descobrir', 'postar-video', 'conta', 'loja-produto', 'loja', 'oficina', 'orcamento-novo', 'orcamento', 'pagar', 'motoboy', 'corrida', 'admin', 'aguardando', 'garagem', 'demo', 'cotacao-nova', 'cotacao'];
+const ROUTES = ['boas-vindas', 'entrar', 'cadastro', 'inicio', 'produto', 'carrinho', 'pagamento', 'pedidos', 'pedido', 'descobrir', 'postar-video', 'conta', 'loja-produto', 'loja', 'oficina', 'orcamento-novo', 'orcamento', 'pagar', 'motoboy', 'corrida', 'admin', 'aguardando', 'garagem', 'demo', 'cotacao-nova', 'cotacao', 'vitrine'];
 const SORTED_ROUTES = ROUTES.slice().sort((a, b) => b.length - a.length);
 function parseHash() {
   const h = decodeURIComponent(location.hash.slice(1));
@@ -621,12 +701,12 @@ function homeFor(u) {
   if (!u) return ui.guest ? 'inicio' : 'boas-vindas';
   return { cliente: 'inicio', mecanico: 'inicio', lojista: 'loja', motoboy: 'motoboy', admin: 'admin' }[u.role] || 'inicio';
 }
-const PUBLIC = new Set(['boas-vindas', 'entrar', 'demo', 'cadastro', 'carrinho', 'pagar', 'descobrir', 'produto', 'inicio']);
+const PUBLIC = new Set(['boas-vindas', 'entrar', 'demo', 'vitrine', 'cadastro', 'carrinho', 'pagar', 'descobrir', 'produto', 'inicio']);
 const ROLE_ONLY = { loja: ['lojista'], 'loja-produto': ['lojista'], oficina: ['mecanico'], 'orcamento-novo': ['mecanico'], orcamento: ['mecanico'], motoboy: ['motoboy'], corrida: ['motoboy'], admin: ['admin'], 'postar-video': ['lojista', 'mecanico'], garagem: ['cliente', 'mecanico', 'admin'], 'cotacao-nova': ['cliente', 'mecanico', 'admin'], cotacao: ['cliente', 'mecanico', 'admin'] };
 
 function navFor(u, r) {
   if (!u) {
-    const n = ui.cart.reduce((a, i) => a + i.qty, 0), act = { produto: 'inicio', pagamento: 'carrinho' }[r] || r;
+    const n = ui.cart.reduce((a, i) => a + i.qty, 0), act = { produto: 'inicio', vitrine: 'inicio', pagamento: 'carrinho' }[r] || r;
     return `<nav class="bottomnav" aria-label="Navegação">${[['inicio', 'home', 'Início'], ['descobrir', 'play', 'Descobrir'], ['carrinho', 'cart', n ? `Carrinho (${n})` : 'Carrinho'], ['entrar', 'user', 'Entrar']].map(([h, i, l]) => `<a href="#${h}" class="${act === h ? 'on' : ''}" ${act === h ? 'aria-current="page"' : ''}>${ico(i)}${l}</a>`).join('')}</nav>`;
   }
   const items = {
@@ -636,7 +716,7 @@ function navFor(u, r) {
     motoboy: [['motoboy', 'bike', 'Entregas'], ['conta', 'user', 'Conta']],
     admin: [['admin', 'shield', 'Painel'], ['inicio', 'home', 'Busca'], ['descobrir', 'play', 'Descobrir'], ['conta', 'user', 'Conta']]
   }[u.role];
-  const active = { produto: 'inicio', carrinho: 'inicio', pagamento: 'inicio', pedido: 'pedidos', 'loja-produto': 'loja', 'orcamento-novo': 'oficina', orcamento: 'oficina', corrida: 'motoboy', 'postar-video': 'descobrir', garagem: 'inicio', 'cotacao-nova': 'inicio', cotacao: 'pedidos' }[r] || r;
+  const active = { vitrine: 'inicio', produto: 'inicio', carrinho: 'inicio', pagamento: 'inicio', pedido: 'pedidos', 'loja-produto': 'loja', 'orcamento-novo': 'oficina', orcamento: 'oficina', corrida: 'motoboy', 'postar-video': 'descobrir', garagem: 'inicio', 'cotacao-nova': 'inicio', cotacao: 'pedidos' }[r] || r;
   const newOrders = u.role === 'lojista' && (DB.orders.some(o => o.storeId === u.storeId && (o.status === 'novo' || (o.ret && o.ret.status === 'solicitada'))) || openRequestsFor(storeById(u.storeId)).some(r => !r.replies.some(x => x.storeId === u.storeId)));
   return `<nav class="bottomnav" aria-label="Navegação">${items.map(([h, i, l]) => `<a href="#${h}" class="${active === h ? 'on' : ''}" ${active === h ? 'aria-current="page"' : ''}>${ico(i)}${l}${h === 'loja' && newOrders ? '<span class="dot"></span>' : ''}</a>`).join('')}</nav>`;
 }
@@ -644,9 +724,9 @@ function topbar(u) {
   const cartN = ui.cart.reduce((a, i) => a + i.qty, 0);
   const shop = !u || ['cliente', 'mecanico', 'admin'].includes(u.role);
   return `<header class="topbar">
-    <a class="wordmark" href="#${homeFor(u)}" aria-label="Partz, início">${LOGO}</a>
+    <a class="wordmark" href="#${homeFor(u)}" aria-label="Partz, início">${LOGO_LIGHT}</a>
     ${shop ? `<button class="addr" data-act="addr"><span class="label">Entregar em</span><span class="val">${esc(ui.address.label)} ▾</span></button>
-    <a class="iconbtn" href="#carrinho" aria-label="Carrinho, ${cartN} itens">${ico('cart')}${cartN ? `<span class="badge">${cartN}</span>` : ''}</a>` : `<div class="grow"></div><span class="small" style="color:#AEB4BF">${esc(u.role === 'lojista' ? (myStore() || {}).name || '' : u.name)}</span>`}
+    <a class="iconbtn" href="#carrinho" aria-label="Carrinho, ${cartN} itens">${ico('cart')}${cartN ? `<span class="badge">${cartN}</span>` : ''}</a>` : `<div class="grow"></div><span class="small muted">${esc(u.role === 'lojista' ? (myStore() || {}).name || '' : u.name)}</span>`}
   </header>`;
 }
 
@@ -687,28 +767,52 @@ window.addEventListener('hashchange', () => { modal(''); render(); });
 /* ============================ TELAS ============================ */
 const VIEWS = {};
 
+/* ---------- Página da loja (vitrine) ---------- */
+VIEWS.vitrine = (id, u) => {
+  const s = storeById(id);
+  if (!s || !s.approved || s.blocked) return `<div class="view"><div class="empty"><h3>Loja não encontrada</h3><a class="btn" href="#inicio">Voltar</a></div></div>`;
+  const d = km(ui.address, s), fee = RULES.deliveryFee(s.deliveryMode, d);
+  const all = ui.vitAll || !ui.car || !offersFor({ car: ui.car, onlyStore: id }).length;
+  const offers = sortOffers(offersFor({ car: all ? null : ui.car, onlyStore: s.id, q: ui.vitQ }), 'barato');
+  const reviews = DB.reviews.filter(r => r.storeId === s.id && r.text).sort((a, b) => b.t - a.t).slice(0, 3);
+  return { keepScroll: false, html: `<div class="view stack lg">
+    ${backBtn('inicio')}
+    <div class="card stack" style="gap:10px">
+      <div class="row"><span class="slogo big">${esc(initials(s.name))}</span><div class="grow"><h1 style="font-size:1.6rem">${esc(s.name)}</h1><p class="small">${stars(s)} · ${s.ratingCount} avaliações · ${fmtKm(d)}</p></div></div>
+      <div class="row wrap" style="gap:6px">${storeIsOpen(s) ? '<span class="pill good">Aberta</span>' : `<span class="pill bad">${esc(hoursText(s))}</span>`}<span class="pill neutral">${fee ? 'Entrega ' + brl(fee) : 'Entrega grátis'}</span><span class="pill neutral">Retirada grátis</span></div>
+      <p class="small muted">${esc(s.address)}</p>
+      ${reviews.map(r => `<div class="review"><span class="stars">${'★'.repeat(r.n)}</span> <span class="small">“${esc(r.text)}”</span> <span class="tiny muted">${esc(r.name)}</span></div>`).join('')}
+    </div>
+    ${ui.car && offersFor({ car: ui.car, onlyStore: id }).length ? `<div class="sortbar" role="group" aria-label="Filtrar" style="align-self:flex-start"><button class="${all ? '' : 'on'}" data-act="vit-all" data-v="0">Para seu ${esc(ui.car.model)}</button><button class="${all ? 'on' : ''}" data-act="vit-all" data-v="1">Tudo da loja</button></div>` : ''}
+    <div class="pgrid">${offers.length ? offers.map(o => pcard(single(o))).join('') : '<div class="empty" style="grid-column:1/-1"><p>Nada desta loja para o seu veículo. Veja tudo da loja.</p></div>'}</div>
+  </div>` };
+};
+
+
 /* ---------- Boas-vindas ---------- */
 VIEWS['boas-vindas'] = () => ({
   noTop: true, noNav: true,
   html: `<section class="welcome">
-    <div class="stack" style="gap:14px">
-      <h1 class="mark" aria-label="Partz">${LOGO}</h1>
-      <div class="speed" aria-hidden="true"></div>
+    <div class="whero">
+      <h1 class="mark" aria-label="Partz">${LOGO_LIGHT}</h1>
       <p class="tagline">A peça certa,<br><em>em 30 minutos.</em></p>
-      <p class="note">Autopeças das lojas perto de você, com entrega por motoboy. Para quem dirige, para quem conserta e para quem vende.</p>
-      <button class="btn block xl guestbtn" data-act="guest">Ver peças sem cadastro ${ico('chev')}</button>
-      <p class="note" style="margin-top:-6px">Busque, compare e monte o carrinho. O cadastro só é pedido na hora de pagar.</p>
+      <p class="muted">Autopeças das lojas perto de você para carro, moto, van e caminhão, com entrega por motoboy ou retirada no balcão.</p>
+      <div class="wicons" aria-hidden="true">${VTYPES.map(t => `<span>${ico(VICON[t])}<span class="tiny">${t}</span></span>`).join('')}</div>
+      <button class="btn primary block xl" data-act="guest">Ver peças agora ${ico('chev')}</button>
+      <a class="btn ghost block" href="#entrar">Já tenho conta · Entrar</a>
     </div>
+    <ul class="wtrust">
+      <li>${ico('zap')}<span><b>Chega em até 30 min</b><br>ou retire grátis na loja</span></li>
+      <li>${ico('check')}<span><b>Troca em ${CONFIG.RETURN_DAYS} dias</b><br>se a peça não servir</span></li>
+      <li>${ico('shield')}<span><b>Lojas verificadas</b><br>PIX ou cartão</span></li>
+    </ul>
     <div class="stack">
-      <p class="label" style="color:#AEB4BF">Como você vai usar o Partz?</p>
+      <p class="label">Criar cadastro</p>
       <a class="role" href="#cadastro-cliente"><span class="ic">${ico('user')}</span><span class="stack" style="gap:2px"><h3>SOU CLIENTE</h3><p>Compro peça para meu carro, moto ou van. Libera na hora.</p></span><span class="go">${ico('chev')}</span></a>
-      <a class="role" href="#cadastro-mecanico"><span class="ic">${ico('wrench')}</span><span class="stack" style="gap:2px"><h3>SOU MECÂNICO / OFICINA</h3><p>Preço Parceiro e orçamento com link de pagamento. Aprovação pelo WhatsApp.</p></span><span class="go">${ico('chev')}</span></a>
-      <a class="role" href="#cadastro-lojista"><span class="ic">${ico('store')}</span><span class="stack" style="gap:2px"><h3>SOU LOJISTA</h3><p>Vendo autopeças e recebo pedidos com entrega. Aprovação pelo WhatsApp.</p></span><span class="go">${ico('chev')}</span></a>
-    </div>
-    <div class="stack" style="gap:8px">
-      <p class="note">Faz entregas de moto? <a class="link" href="#cadastro-motoboy">Seja motoboy parceiro</a></p>
-      <a class="btn primary block xl" href="#entrar">Já tenho conta · Entrar</a>
-      ${CONFIG.SHOW_DEMO ? '<p class="note">Quer só testar? <a class="link" href="#demo">Entrar com um perfil de demonstração</a></p>' : ''}
+      <a class="role" href="#cadastro-mecanico"><span class="ic">${ico('wrench')}</span><span class="stack" style="gap:2px"><h3>SOU MECÂNICO / OFICINA</h3><p>Preço Parceiro e orçamento com link de pagamento.</p></span><span class="go">${ico('chev')}</span></a>
+      <a class="role" href="#cadastro-lojista"><span class="ic">${ico('store')}</span><span class="stack" style="gap:2px"><h3>SOU LOJISTA</h3><p>Venda para quem está perto, com entrega.</p></span><span class="go">${ico('chev')}</span></a>
+      <p class="small muted">Faz entregas de moto? <a class="link" href="#cadastro-motoboy">Seja motoboy parceiro</a></p>
+      ${CONFIG.SHOW_DEMO ? '<p class="small muted">Quer só testar? <a class="link" href="#demo">Entrar com um perfil de demonstração</a></p>' : ''}
     </div>
   </section>`
 });
@@ -827,73 +931,111 @@ VIEWS.inicio = (_, u) => {
   const car = ui.car;
   const pendingMec = u && u.role === 'mecanico' && !u.approved;
   const sym = SYMPTOMS.find(s => s.id === ui.symptom);
+  const first = u ? u.name.split(' ')[0] : '';
   return { keepScroll: false, html: `
-  <section class="searchhead stack" style="gap:14px">
-    <h1>Qual peça <em>pro seu veículo?</em></h1>
-    ${car ? `<div class="carline"><span class="vbadge">${vehIcon(car)}</span><span class="grow"><b>${esc(carName(car))}</b><br><span class="small" style="color:#AEB4BF">Mostrando só o que serve</span></span><button class="btn sm dark" style="background:rgba(255,255,255,.12)" data-act="${u && ['cliente', 'mecanico'].includes(u.role) ? 'garage' : 'car-clear'}">Trocar</button></div>`
-    : u && garage(u).length ? `<div class="stack" style="gap:8px"><span class="small" style="color:#AEB4BF">Escolha o veículo</span><div class="chips dark">${garage(u).map((c, i) => `<button class="chip vpick" data-act="garage-pick" data-i="${i}">${vehIcon(c)} ${esc(carName(c))}</button>`).join('')}<a class="chip vpick" href="#garagem">${ico('plus')} Outro</a></div></div>`
-    : `<div class="stack pickbox" style="gap:10px">${vehiclePicker('pick')}<button type="button" class="btn primary block" data-act="pick-car">Ver peças para este veículo</button></div>`}
-    <label class="searchbox">${ico('search')}<input id="q" type="search" placeholder="Pastilha, filtro, bateria, lâmpada…" value="${esc(ui.q)}" data-act-input="q" aria-label="Buscar peça"></label>
+  <section class="hero">
+    <p class="hello">${first ? `Olá, ${esc(first)}!` : 'Olá!'} ${car ? 'Peças para o seu veículo' : 'Para qual veículo é a peça?'}</p>
+    ${car ? `<div class="carline"><span class="vbadge">${vehIcon(car)}</span><span class="grow"><b>${esc(carName(car))}</b><br><span class="small muted">${esc(car.type || 'Carro')} · mostrando só o que serve</span></span><button class="btn sm ghost" data-act="${u && ['cliente', 'mecanico'].includes(u.role) ? 'garage' : 'car-clear'}">Trocar</button></div>`
+    : u && garage(u).length ? `<div class="chips vrow">${garage(u).map((c, i) => `<button class="chip vpick" data-act="garage-pick" data-i="${i}">${vehIcon(c)} ${esc(carName(c))}</button>`).join('')}<a class="chip vpick" href="#garagem">${ico('plus')} Outro</a></div>`
+    : `<div class="stack pickbox" style="gap:10px">${vehiclePicker('pick')}<button type="button" class="btn dark block" data-act="pick-car">Ver peças para este veículo</button></div>`}
+    <label class="searchbox">${ico('search')}<input id="q" type="search" placeholder="Buscar pastilha, filtro, bateria…" value="${esc(ui.q)}" data-act-input="q" aria-label="Buscar peça"></label>
   </section>
-  <div class="view stack">
+  <div class="view stack lg">
     ${!u ? `<div class="banner info">${ico('user')}<div class="grow small">Você está vendo sem cadastro. Para comprar, é só entrar com o WhatsApp.</div><a class="btn sm" href="#entrar">Entrar</a></div>` : ''}
     ${pendingMec ? `<div class="banner warn">${ico('info')}<div><b>Preço Parceiro em aprovação.</b> Até lá você vê o preço de cliente. <a class="link" href="#aguardando">Ver status</a></div></div>` : ''}
     ${ui.installEvt ? `<div class="banner info">${ico('plus')}<div class="grow"><b>Instale o Partz</b><br><span class="small">Abre como app, direto da tela inicial.</span></div><button class="btn sm" data-act="install">Instalar</button></div>` : ''}
-    <div class="helpbox stack" style="gap:10px">
-      <div class="row between"><b>Não sabe o nome da peça?</b><a class="btn sm dark" href="#cotacao-nova">${ico('camera')} Mandar foto</a></div>
-      <div class="chips" role="group" aria-label="O que está acontecendo com o carro?">${SYMPTOMS.map(s => `<button class="chip ${ui.symptom === s.id ? 'on' : ''}" data-act="symptom" data-id="${s.id}">${esc(s.t)}</button>`).join('')}</div>
-      ${sym ? `<div class="banner info">${ico('wrench')}<div class="grow"><b>${esc(sym.t)}</b><br><span class="small">${esc(sym.hint)} Na dúvida, mande uma foto e as lojas respondem.</span></div><button class="link small" data-act="symptom" data-id="">Limpar</button></div>` : ''}
-    </div>
-    <div class="chips" role="group" aria-label="Categorias"><button class="chip ${ui.cat ? '' : 'on'}" data-act="cat" data-cat="">Tudo</button>${allCats().map(c => `<button class="chip ${ui.cat === c ? 'on' : ''}" data-act="cat" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
-    <div class="row between wrap"><p class="label" id="res-count"></p>
-      <div class="sortbar" role="group" aria-label="Ordenar">${Object.entries(SORTS).map(([k, l]) => `<button class="${ui.sort === k ? 'on' : ''}" data-act="sort" data-sort="${k}">${l}</button>`).join('')}</div></div>
-    <div class="stack" id="results"></div>
+    <div id="home-sections" class="stack lg"></div>
+    <section class="stack" style="gap:10px" id="grid-sec">
+      <div class="secthead"><h2 id="res-title">Peças</h2><span class="small muted" id="res-count"></span></div>
+      <div id="active-filters"></div>
+      <div class="sortbar" role="group" aria-label="Ordenar" style="align-self:flex-start">${Object.entries(SORTS).map(([k, l]) => `<button class="${ui.sort === k ? 'on' : ''}" data-act="sort" data-sort="${k}">${l}</button>`).join('')}</div>
+      <div class="pgrid" id="results"></div>
+    </section>
   </div>`, after: refreshResults };
 };
+function homeSections() {
+  const car = ui.car, sym = SYMPTOMS.find(s => s.id === ui.symptom);
+  const groups = groupOffers(offersFor({ car }));
+  const turbo = groups.filter(g => g.inStock && g.fastest === 'turbo').slice(0, 10);
+  const best = groups.filter(g => g.inStock).map(g => ({ g, n: g.list.reduce((a, x) => a + soldOf(x.p.id), 0) })).filter(x => x.n).sort((a, b) => b.n - a.n).slice(0, 10).map(x => x.g);
+  const recent = (ui.recent || []).map(productById).filter(p => p && storeById(p.storeId) && storeById(p.storeId).approved && !p.hidden).slice(0, 10);
+  const stores = nearStores().slice(0, 10);
+  return `
+    <ul class="trust">
+      <li>${ico('zap')}<span>Chega em até<br><b>30 min</b></span></li>
+      <li>${ico('check')}<span>Troca em<br><b>${CONFIG.RETURN_DAYS} dias</b></span></li>
+      <li>${ico('store')}<span>Retirada<br><b>grátis</b></span></li>
+    </ul>
+    <section class="stack" style="gap:10px"><div class="secthead"><h2>Categorias</h2></div>
+      <div class="cats">${allCats().slice(0, 8).map(c => `<button class="cat" data-act="cat" data-cat="${esc(c)}"><span class="ci">${CAT_ICON[c] || '🧩'}</span>${esc(c)}</button>`).join('')}</div></section>
+    <a class="promo" href="#cotacao-nova"><span class="grow"><b>Não sabe o nome da peça?</b><br><span class="small">Mande uma foto. As lojas perto respondem com preço e prazo.</span></span><span class="promo-ic">${ico('camera')}</span></a>
+    <section class="stack" style="gap:10px"><div class="secthead"><h2>O que está acontecendo?</h2></div>
+      <div class="chips" role="group" aria-label="Sintomas">${SYMPTOMS.map(s => `<button class="chip ${ui.symptom === s.id ? 'on' : ''}" data-act="symptom" data-id="${s.id}">${esc(s.t)}</button>`).join('')}</div></section>
+    ${rail(`${ico('zap')} Chega em até 30 min`, turbo.map(pcard))}
+    ${rail('Mais vendidos perto de você', best.map(pcard))}
+    ${rail('Lojas perto de você', stores.map(storeCard))}
+    ${rail('Vistos recentemente', recent.map(p => { const o = offersFor({}).find(x => x.p.id === p.id); return o ? pcard(single(o)) : ''; }).filter(Boolean))}`;
+}
 function refreshResults() {
   const el = $('#results'); if (!el) return;
   const sym = SYMPTOMS.find(s => s.id === ui.symptom);
+  const filtering = !!(ui.q.trim() || ui.cat || sym);
   const groups = groupOffers(offersFor({ car: ui.car, q: ui.q, cat: ui.cat, words: sym ? sym.words : null }));
-  el.innerHTML = groups.length ? groups.map(groupCard).join('') : `<div class="empty"><h3>Nada por aqui</h3><p>Tente outra categoria ou outro termo. Se não souber o nome, mande uma foto da peça.</p><a class="btn primary" href="#cotacao-nova">${ico('camera')} Mandar foto</a></div>`;
+  const hs = $('#home-sections'); if (hs) hs.innerHTML = filtering ? '' : homeSections();
+  el.innerHTML = groups.length ? groups.map(pcard).join('') : `<div class="empty" style="grid-column:1/-1"><h3>Nada por aqui</h3><p>Tente outro termo ou outra categoria. Se não souber o nome, mande uma foto da peça.</p><a class="btn primary" href="#cotacao-nova">${ico('camera')} Mandar foto</a></div>`;
   const c = $('#res-count'); if (c) c.textContent = `${groups.length} peça${groups.length === 1 ? '' : 's'}`;
+  const t = $('#res-title'); if (t) t.textContent = filtering ? 'Resultados' : ui.car ? `Tudo para o seu ${ui.car.model}` : 'Todas as peças';
+  const af = $('#active-filters');
+  if (af) af.innerHTML = filtering ? `<div class="row wrap" style="gap:6px">${ui.q.trim() ? `<span class="fchip">“${esc(ui.q.trim())}”</span>` : ''}${ui.cat ? `<span class="fchip">${esc(ui.cat)}</span>` : ''}${sym ? `<span class="fchip">${esc(sym.t)}</span>` : ''}<button class="link small" data-act="clear-filters">Limpar</button></div>${sym ? `<div class="banner info" style="margin-top:8px">${ico('wrench')}<div class="small">${esc(sym.hint)} Na dúvida, <a class="link" href="#cotacao-nova">mande uma foto</a>.</div></div>` : ''}` : '';
 }
 
 /* ---------- Produto ---------- */
 VIEWS.produto = (id, u) => {
   const p = productById(id); if (!p) return `<div class="view"><div class="empty"><h3>Peça não encontrada</h3><a class="btn" href="#inicio">Voltar</a></div></div>`;
+  pushRecent(p.id);
   const s = storeById(p.storeId), tier = RULES.effectiveTier(p, s), dist = km(ui.address, s), open = storeIsOpen(s);
   const fits = ui.car ? RULES.compatible(p, ui.car) : null;
   const same = sortOffers(offersFor({ car: fits === false ? null : ui.car }).filter(o => normTxt(o.p.name) === normTxt(p.name)), ui.sort);
   const sp = RULES.sponsorStatus(s);
-  const canBuy = !u || ['cliente', 'mecanico', 'admin'].includes(u.role);
+  const canBuy = canBuyRole(u);
   const reviews = DB.reviews.filter(r => r.storeId === s.id && r.text).sort((a, b) => b.t - a.t).slice(0, 2);
-  return `<div class="view stack lg">
+  const price = RULES.priceFor(p, u), sold = soldOf(p.id), ok = p.inStock && open;
+  const extra = upsell(s.id, [p.id]);
+  return `<div class="view stack lg pdp">
     ${backBtn('inicio')}
-    ${photo(p, 'big')}
-    <div class="stack" style="gap:8px">
-      <div class="row wrap" style="gap:6px">${tierBadge(tier)}${p.sponsored && sp.eligible ? '<span class="tag">Patrocinado</span>' : ''}<span class="tag">${esc(p.cat)}</span></div>
-      <h1>${esc(p.name)}</h1>
-      ${priceBlock(p, u)}
-      ${!open ? `<span class="pill bad" style="align-self:flex-start">Loja fechada · ${esc(nextOpenText(s))}</span>` : p.inStock ? '<span class="pill good" style="align-self:flex-start">Em estoque</span>' : '<span class="pill bad" style="align-self:flex-start">Sem estoque</span>'}
+    <div class="pgal">${photo(p, 'big')}<span class="pbadge">${tierBadge(tier)}</span></div>
+    <div class="stack" style="gap:6px">
+      <div class="row wrap" style="gap:6px">${p.sponsored && sp.eligible ? '<span class="tag">Patrocinado</span>' : ''}<span class="tag">${esc(p.cat)}</span>${sold ? `<span class="tag">${sold} vendido${sold > 1 ? 's' : ''}</span>` : ''}</div>
+      <h1 class="ptitle">${esc(p.name)}</h1>
+      <a class="small" href="#vitrine-${s.id}" style="text-decoration:none;color:var(--muted)">Vendido por <b style="color:var(--rapido)">${esc(s.name)}</b> · ${stars(s)}</a>
     </div>
+    <div class="stack" style="gap:2px">
+      ${RULES.canSeePartnerPrice(u) ? priceBlock(p, u) : `<span class="bigprice num">${brl(price)}</span>${instText(price) ? `<span class="small" style="color:var(--good);font-weight:600">${instText(price)} no cartão</span>` : ''}`}
+    </div>
+    ${ok ? `<div class="arrive">${ico('zap')}<div><b>${arrivalText(tier, s)}</b><br><span class="small muted">${s.deliveryMode === 'partz' ? `Entrega ${brl(RULES.deliveryFee('partz', dist))}` : 'Entrega grátis'} · ou retire grátis na loja (${fmtKm(dist)})</span></div></div>`
+    : `<div class="banner bad">${ico('warn')}<div>${!open ? `Loja fechada · ${esc(nextOpenText(s))}` : 'Sem estoque nesta loja.'}${same.length > 1 ? ' Veja abaixo outras lojas com esta peça.' : ''}</div></div>`}
     ${fits === false ? `<div class="banner bad">${ico('warn')}<div>Esta peça <b>não aparece como compatível</b> com ${esc(carName(ui.car))}. Confira antes de comprar.</div></div>` : ''}
     ${fits === true && !p.universal ? `<div class="banner good">${ico('check')}<div>Serve no seu <b>${esc(carName(ui.car))}</b>.</div></div>` : ''}
-    ${same.length > 1 ? `<div class="stack" style="gap:8px"><div class="row between"><p class="label">Escolha a loja · ${same.length} opções</p></div>
+    ${canBuy && ok ? `<div class="row between"><span class="label">Quantidade</span><div class="qty"><button data-act="qty-local" data-d="-1" aria-label="Menos">−</button><span id="qty" class="num">1</span><button data-act="qty-local" data-d="1" aria-label="Mais">+</button></div></div>` : ''}
+    ${same.length > 1 ? `<div class="stack" style="gap:8px"><p class="label">Compare em ${same.length} lojas</p>
       <div class="card list" style="padding-block:4px">${same.map(o => `<a class="storepick ${o.p.id === p.id ? 'on' : ''}" href="#produto-${o.p.id}" ${o.p.id === p.id ? 'aria-current="true"' : ''}>
         <span class="radio" aria-hidden="true"></span>
         <span class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(o.s.name)}</b><span class="small muted">${stars(o.s)} · ${fmtKm(o.dist)}${o.inStock ? '' : o.open ? ' · sem estoque' : ' · fechada'}</span></span>
         <span class="stack" style="gap:4px;align-items:flex-end"><b class="num">${brl(o.price)}</b>${tierBadge(o.tier)}</span></a>`).join('')}</div></div>` : ''}
+    ${extra.length ? `<section class="stack" style="gap:10px"><div class="secthead"><h2>Aproveite e leve</h2><span class="small muted">mesma entrega</span></div><div class="rail">${extra.map(miniCard).join('')}</div></section>` : ''}
     <div class="card flat stack" style="gap:6px"><p class="label">Compatibilidade</p>${p.universal ? `<p>Serve em qualquer ${p.forTypes && p.forTypes.length ? p.forTypes.map(t => t.toLowerCase()).join(', ') : 'veículo'}.</p>` : p.compat.map(c => `<p class="row" style="gap:6px">${vehIcon(c)}${esc(c.brand)} ${esc(c.model)} <span class="muted num">${c.from}–${c.to}</span></p>`).join('')}</div>
-    <div class="card flat stack" style="gap:6px">
-      <p class="label">Vendido e entregue por</p>
+    <a class="card flat stack" style="gap:6px;text-decoration:none;color:inherit" href="#vitrine-${s.id}">
+      <div class="row between"><p class="label">Loja</p><span class="link small">Ver loja</span></div>
       <div class="row between"><b>${esc(s.name)}</b>${stars(s)}</div>
-      <p class="small muted">${esc(s.address)} · ${fmtKm(dist)} de você · ${esc(hoursText(s))}</p>
-      <p class="small">${s.deliveryMode === 'partz' ? `Entrega por motoboy Partz · ${brl(RULES.deliveryFee('partz', dist))}` : 'Entrega pelo motoboy da loja · grátis'} · ou retire na loja</p>
+      <p class="small muted">${esc(s.address)} · ${fmtKm(dist)} · ${esc(hoursText(s))}</p>
       ${reviews.map(r => `<div class="review"><span class="stars">${'★'.repeat(r.n)}</span> <span class="small">“${esc(r.text)}”</span><br><span class="tiny muted">${esc(r.name)} · ${dateShort(r.t)}</span></div>`).join('')}
-    </div>
-    <div class="banner good">${ico('check')}<div class="small"><b>Peça não serviu?</b> Troca ou dinheiro de volta em até ${CONFIG.RETURN_DAYS} dias. O motoboy busca.</div></div>
-    ${canBuy ? `<div class="buybar"><div class="qty"><button data-act="qty-local" data-d="-1" aria-label="Menos">−</button><span id="qty" class="num">1</span><button data-act="qty-local" data-d="1" aria-label="Mais">+</button></div>
-      <button class="btn primary grow" data-act="add-cart" data-id="${p.id}" ${p.inStock && open ? '' : 'disabled'}>${!open ? 'Loja fechada' : p.inStock ? 'Adicionar ao carrinho' : 'Sem estoque'}</button></div>` : ''}
+    </a>
+    <ul class="trust">
+      <li>${ico('check')}<span>Troca em<br><b>${CONFIG.RETURN_DAYS} dias</b></span></li>
+      <li>${ico('shield')}<span>Pagamento<br><b>seguro</b></span></li>
+      <li>${ico('pix')}<span>PIX ou<br><b>cartão</b></span></li>
+    </ul>
+    ${canBuy ? `<div class="buybar2"><button class="btn ghost" data-act="add-cart" data-id="${p.id}" ${ok ? '' : 'disabled'}>${ico('cart')} Adicionar</button><button class="btn primary" data-act="buy-now" data-id="${p.id}" ${ok ? '' : 'disabled'}>${ok ? 'Comprar agora' : !open ? 'Loja fechada' : 'Sem estoque'}</button></div>` : ''}
   </div>`;
 };
 
@@ -912,31 +1054,40 @@ function cartInfo() {
 }
 VIEWS.carrinho = (_, u) => {
   const c = cartInfo();
-  if (!c) return `<div class="view"><div class="empty"><h3>Carrinho vazio</h3><p>Busque pela placa e escolha a peça.</p><a class="btn primary" href="#inicio">Buscar peças</a></div></div>`;
+  if (!c) return `<div class="view"><div class="empty">${ico('cart')}<h3>Seu carrinho está vazio</h3><p>Escolha seu veículo e encontre a peça certa.</p><a class="btn primary" href="#inicio">Ver peças</a></div></div>`;
   const a = ui.address, open = storeIsOpen(c.s);
+  const extra = upsell(c.s.id, c.lines.map(l => l.pid));
   return `<div class="view stack lg">
-    <div class="pagehead"><h1>Carrinho</h1><p class="muted">${esc(c.s.name)} · ${fmtKm(c.dist)}</p></div>
+    <div class="pagehead"><h1>Carrinho</h1><a class="small" style="color:var(--muted);text-decoration:none" href="#vitrine-${c.s.id}">${esc(c.s.name)} · ${fmtKm(c.dist)} · <span class="link">ver loja</span></a></div>
     ${open ? '' : `<div class="banner bad">${ico('warn')}<div><b>A loja está fechada.</b> ${esc(nextOpenText(c.s))}.</div></div>`}
-    <div class="card list">${c.lines.map(l => `<div class="row" style="padding:10px 0;align-items:flex-start"><div style="width:56px;flex:none">${photo(l.p)}</div>
-      <div class="grow stack" style="gap:6px"><b style="line-height:1.25">${esc(l.p.name)}</b><span class="num">${brl(RULES.priceFor(l.p, u))}</span>
-      <div class="qty" style="align-self:flex-start"><button data-act="cart-qty" data-id="${l.pid}" data-d="-1" aria-label="Menos">−</button><span class="num">${l.qty}</span><button data-act="cart-qty" data-id="${l.pid}" data-d="1" aria-label="Mais">+</button></div></div></div>`).join('')}</div>
+    <div class="card list">${c.lines.map(l => `<div class="row" style="padding:10px 0;align-items:flex-start"><a href="#produto-${l.pid}" style="width:64px;flex:none">${photo(l.p)}</a>
+      <div class="grow stack" style="gap:6px;min-width:0"><b style="line-height:1.25">${esc(l.p.name)}</b><span class="num"><b>${brl(RULES.priceFor(l.p, u) * l.qty)}</b>${l.qty > 1 ? ` <span class="small muted">(${brl(RULES.priceFor(l.p, u))} cada)</span>` : ''}</span>
+      <div class="qty" style="align-self:flex-start"><button data-act="cart-qty" data-id="${l.pid}" data-d="-1" aria-label="${l.qty > 1 ? 'Menos' : 'Tirar do carrinho'}">${l.qty > 1 ? '−' : '×'}</button><span class="num">${l.qty}</span><button data-act="cart-qty" data-id="${l.pid}" data-d="1" aria-label="Mais">+</button></div></div></div>`).join('')}</div>
+    ${extra.length ? `<section class="stack" style="gap:10px"><div class="secthead"><h2>Aproveite e leve</h2><span class="small muted">sem taxa extra de entrega</span></div><div class="rail">${extra.map(miniCard).join('')}</div></section>` : ''}
     <div class="card stack" style="gap:10px">
+      <p class="label">Como receber</p>
       <div class="seg" role="radiogroup" aria-label="Como receber">
         <label><input type="radio" name="fulfil" value="entrega" ${c.pickup ? '' : 'checked'} data-act-change="fulfil"><span><b>Entregar</b><span class="tiny">até ${TIERS[c.tier].eta}</span></span></label>
         <label><input type="radio" name="fulfil" value="retirada" ${c.pickup ? 'checked' : ''} data-act-change="fulfil"><span><b>Retirar na loja</b><span class="tiny">${fmtKm(c.dist)} · grátis</span></span></label></div>
       ${c.pickup ? `<p class="small">${ico('pin')} ${esc(c.s.address)}<br><span class="muted">Você recebe um código para mostrar no balcão.</span></p>`
       : `<button class="addrline" data-act="addr">${ico('pin')}<span class="grow"><b>${esc(a.label)}</b>${a.comp ? `<br><span class="small muted">${esc(a.comp)}</span>` : ''}${a.ref ? `<br><span class="small muted">Ref.: ${esc(a.ref)}</span>` : ''}</span><span class="link">Trocar</span></button>
-         <p class="small muted">${c.s.deliveryMode === 'partz' ? 'Motoboy parceiro Partz' : 'Motoboy da própria loja'} · ${tierBadge(c.tier)}</p>`}
+         ${open ? `<div class="arrive">${ico('zap')}<b>${arrivalText(c.tier, c.s)}</b></div>` : ''}`}
     </div>
-    <div class="card stack" style="gap:10px">
-      <p class="label">Pagamento</p>
-      <div class="seg" role="radiogroup"><label><input type="radio" name="pay" value="pix" ${ui.payMethod === 'pix' ? 'checked' : ''} data-act-change="pay"><span>${ico('pix')} PIX</span></label><label><input type="radio" name="pay" value="cartao" ${ui.payMethod === 'cartao' ? 'checked' : ''} data-act-change="pay"><span>${ico('card')} Cartão</span></label></div>
+    <div class="card stack" style="gap:6px">
+      <p class="label">Resumo</p>
       <div class="kv"><span>Peças</span><span class="num">${brl(c.subtotal)}</span></div>
-      <div class="kv"><span>${c.pickup ? 'Retirada' : 'Entrega'}</span><span class="num">${c.deliveryFee ? brl(c.deliveryFee) : 'Grátis'}</span></div>
+      <div class="kv"><span>${c.pickup ? 'Retirada' : 'Entrega'}</span><span class="num">${c.deliveryFee ? brl(c.deliveryFee) : '<b style="color:var(--good)">Grátis</b>'}</span></div>
       <div class="kv total"><span>Total</span><span class="num">${brl(c.total)}</span></div>
+      ${instText(c.total) ? `<p class="small" style="color:var(--good);text-align:right;font-weight:600">${instText(c.total)} no cartão</p>` : ''}
     </div>
-    <div class="banner good">${ico('check')}<div class="small"><b>Peça não serviu?</b> Troca ou dinheiro de volta em até ${CONFIG.RETURN_DAYS} dias.</div></div>
-    ${u ? `<button class="btn primary block" data-act="checkout" ${open ? '' : 'disabled'}>Pagar ${brl(c.total)}</button>` : `<button class="btn primary block xl" data-act="need-login" data-to="pagamento">Entrar para pagar ${brl(c.total)}</button><p class="small muted" style="text-align:center">Sem senha: só um código no WhatsApp. Seu carrinho fica guardado.</p>`}
+    <ul class="trust">
+      <li>${ico('check')}<span>Troca em<br><b>${CONFIG.RETURN_DAYS} dias</b></span></li>
+      <li>${ico('shield')}<span>Pagamento<br><b>seguro</b></span></li>
+      <li>${ico('pix')}<span>PIX aprova<br><b>na hora</b></span></li>
+    </ul>
+    <div class="buybar2 single">${u ? `<div class="stack" style="gap:0"><span class="tiny muted">Total</span><b class="num" style="font-size:1.2rem">${brl(c.total)}</b></div><button class="btn primary grow" data-act="checkout" ${open ? '' : 'disabled'}>Ir para o pagamento</button>`
+      : `<button class="btn primary grow" data-act="need-login" data-to="pagamento">Entrar e pagar ${brl(c.total)}</button>`}</div>
+    ${u ? '' : '<p class="small muted" style="text-align:center">Sem senha: só um código no WhatsApp. Seu carrinho fica guardado.</p>'}
   </div>`;
 };
 function fakePixCode(total, ref) { return `00020126580014BR.GOV.BCB.PIX0136partz-demo-${ref}5204000053039865406${total.toFixed(2)}5802BR5905PARTZ6009SAO PAULO62070503***6304DEMO`; }
@@ -953,6 +1104,7 @@ function payScreen({ title, total, ref, back }) {
     : `<form class="card stack" data-form="card"><label class="field"><span>Número do cartão</span><input class="input" id="cc-num" inputmode="numeric" placeholder="0000 0000 0000 0000" autocomplete="cc-number" required></label>
       <label class="field"><span>Nome no cartão</span><input class="input" id="cc-name" autocomplete="cc-name" required></label>
       <div class="grid2"><label class="field"><span>Validade</span><input class="input" id="cc-exp" placeholder="MM/AA" autocomplete="cc-exp" required></label><label class="field"><span>CVV</span><input class="input" id="cc-cvv" inputmode="numeric" maxlength="4" autocomplete="cc-csc" required></label></div>
+      ${installments(total) > 1 ? `<label class="field"><span>Parcelas</span><select class="input" id="cc-inst" data-act-change="inst">${Array.from({ length: installments(total) }, (_, i) => `<option value="${i + 1}" ${(ui.inst || 1) === i + 1 ? 'selected' : ''}>${i + 1}x de ${brl(total / (i + 1))} sem juros</option>`).join('')}</select></label>` : ''}
       <button class="btn primary block" type="submit">Pagar ${brl(total)} (simular)</button></form>`}
   </div>`;
 }
@@ -979,7 +1131,7 @@ function createOrder({ buyer, store, lines, address, pay, quoteId = null, pickup
     storeId: store.id, items: lines.map(l => ({ pid: l.pid, name: l.name, qty: l.qty, unit: l.unit, icon: l.icon, hue: l.hue })),
     subtotal, deliveryMode: mode, deliveryFee, dist, fee: RULES.platformFee(subtotal), pay, status: 'novo', createdAt: t,
     promisedMin: TIERS[tier].min, tier, address: { ...address }, courierId: null, history: [{ s: 'novo', t }], late: false, rated: 0, quoteId,
-    deliveryCode: newCode(), total: round2(subtotal + deliveryFee)
+    deliveryCode: newCode(), installments: pay === 'cartao' ? Math.min(ui.inst || 1, installments(subtotal + deliveryFee)) : 1, total: round2(subtotal + deliveryFee)
   };
   DB.orders.push(o); return o;
 }
@@ -1575,7 +1727,9 @@ const CONFIG_FIELDS = [
   ['TURBO_MAX_LATE', 'Atrasos até a loja perder o TURBO', 'vezes'],
   ['SPONSOR_MIN_RATING', 'Avaliação mínima para o Patrocinado ficar no ar', '★'],
   ['SPONSOR_LATE_WINDOW_DAYS', 'Atraso pausa o Patrocinado por', 'dias'],
-  ['RETURN_DAYS', 'Prazo do cliente para pedir troca', 'dias']
+  ['RETURN_DAYS', 'Prazo do cliente para pedir troca', 'dias'],
+  ['MAX_INSTALLMENTS', 'Parcelas sem juros no cartão (máximo)', 'x'],
+  ['MIN_INSTALLMENT', 'Valor mínimo de cada parcela', 'R$']
 ];
 function loginOwner() {
   let o = ownerUser();
@@ -2113,7 +2267,7 @@ const ACTIONS = {
     } catch (e) { fallbackCopy(data); }
   },
   /* ----- busca ----- */
-  symptom: el => { ui.symptom = el.dataset.id && ui.symptom !== el.dataset.id ? el.dataset.id : ''; const y = window.scrollY; render(); window.scrollTo(0, y); },
+  symptom: el => { ui.symptom = el.dataset.id && ui.symptom !== el.dataset.id ? el.dataset.id : ''; refreshResults(); const g = $('#grid-sec'); if (g) g.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
   sort: el => { ui.sort = el.dataset.sort; $$('.sortbar button').forEach(b => b.classList.toggle('on', b === el)); refreshResults(); },
   'tip-ok': el => { const s = tipsSeen(); s[el.dataset.r] = 1; safe.set('partz:tips', JSON.stringify(s)); el.closest('.tip').remove(); },
   'tips-reset': () => { safe.del('partz:tips'); toast(`${ico('check')} As dicas vão aparecer de novo em cada tela.`); },
@@ -2244,7 +2398,7 @@ const ACTIONS = {
   logout: () => { setMe(null); ui.guest = false; safe.del('partz:guest'); go('boas-vindas'); },
   guest: () => { ui.guest = true; ui.needLogin = false; safe.set('partz:guest', '1'); modal(''); go('inicio'); },
   'need-login': el => { ui.afterLogin = el.dataset.to || ''; ui.needLogin = true; go('entrar'); },
-  cat: el => { ui.cat = el.dataset.cat; $$('.chip').forEach(c => c.classList.toggle('on', c === el)); refreshResults(); },
+  cat: el => { ui.cat = el.dataset.cat; refreshResults(); const g = $('#grid-sec'); if (g) g.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
   'car-clear': () => { ui.car = null; render(); },
   'pick-car': () => {
     const car = readVehicle('pick');
@@ -2277,16 +2431,11 @@ const ACTIONS = {
     navigator.geolocation.getCurrentPosition(p => { $('#f-lat').value = p.coords.latitude; $('#f-lng').value = p.coords.longitude; msg.textContent = 'Localização da loja salva.'; }, () => { msg.textContent = 'Não foi possível. Vamos usar o endereço.'; }, { timeout: 8000 });
   },
   'qty-local': el => { const q = $('#qty'); q.textContent = Math.max(1, Math.min(20, +q.textContent + +el.dataset.d)); },
-  'add-cart': el => {
-    const p = productById(el.dataset.id), qty = +($('#qty') || { textContent: 1 }).textContent;
-    const cur = ui.cart[0] && productById(ui.cart[0].pid);
-    const add = () => { const line = ui.cart.find(c => c.pid === p.id); if (line) line.qty += qty; else ui.cart.push({ pid: p.id, qty }); saveCart(); modal(''); render(); toast(`${ico('check')} No carrinho · <a href="#carrinho" style="color:var(--accent)">ver</a>`); };
-    if (cur && cur.storeId !== p.storeId) {
-      ACTIONS._pendingAdd = () => { ui.cart = []; add(); };
-      return modal(`<h3>Trocar de loja?</h3><p>Seu carrinho tem peças da <b>${esc(storeById(cur.storeId).name)}</b>. Cada pedido sai de uma loja só, para chegar rápido.</p><div class="grid2"><button class="btn ghost" data-act="modal-close">Manter</button><button class="btn primary" data-act="cart-replace">Limpar e adicionar</button></div>`);
-    }
-    add();
-  },
+  'add-cart': el => addToCart(el.dataset.id, +(($('#qty') || {}).textContent || 1)),
+  'quick-add': el => addToCart(el.dataset.id, 1),
+  'buy-now': el => addToCart(el.dataset.id, +(($('#qty') || {}).textContent || 1), () => go('carrinho')),
+  'clear-filters': () => { ui.q = ''; ui.cat = ''; ui.symptom = ''; const q = $('#q'); if (q) q.value = ''; refreshResults(); },
+  'vit-all': el => { ui.vitAll = el.dataset.v === '1'; render(); },
   'cart-replace': () => ACTIONS._pendingAdd && ACTIONS._pendingAdd(),
   'cart-qty': el => { const l = ui.cart.find(c => c.pid === el.dataset.id); if (!l) return; l.qty += +el.dataset.d; if (l.qty <= 0) ui.cart = ui.cart.filter(c => c !== l); saveCart(); render(); },
   checkout: () => go('pagamento'),
@@ -2449,6 +2598,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   const el = e.target, act = el.dataset.actChange;
   if (act === 'pay') { ui.payMethod = el.value; }
+  if (act === 'inst') ui.inst = +el.value;
   if (act === 'fulfil') { ui.fulfil = el.value; render(); }
   if (el.name === 'c_type') setComboValue(el.id.slice(0, -1) + 'b', '', '');
   if (el.id === 'q-savetpl' && ui.quote) ui.quote.saveTpl = el.checked;

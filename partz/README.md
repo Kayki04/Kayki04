@@ -36,6 +36,10 @@ Para entrar pelo WhatsApp no teste, use (11) 98888-1001 (cliente), (11) 97777-20
 | 7. Aba Descobrir estilo vídeo curto com COMPRAR AGORA; lojista e mecânico postam vídeos de até 60 s | `VIEWS.descobrir`, `VIEWS['postar-video']` |
 | 8. Taxas: 6% sobre a venda, entrega Partz paga pelo cliente, Patrocinado à parte; painel financeiro da loja e números do admin | `CONFIG`, `lojaConfig`, `VIEWS.admin` |
 
+### Vitrine (versão 4)
+
+Tema sempre claro (só o feed de vídeos é escuro). Início em formato de vitrine: veículo do cliente no topo, faixa de confiança (30 min, troca em 7 dias, retirada grátis), categorias com ícone, "mande uma foto", sintomas, fileiras "Chega em até 30 min", "Mais vendidos perto de você", "Lojas perto de você" e "Vistos recentemente", e a grade de 2 colunas com botão **+** para adicionar sem sair da tela. Página da loja (vitrine). Página da peça com preço grande, parcelamento, "chega hoje até HH:MM", comparação entre lojas, "aproveite e leve" e botões **Adicionar** / **Comprar agora** fixos. Carrinho com "aproveite e leve", resumo, parcelamento e botão fixo de pagamento. Parcelas sem juros configuráveis no painel do dono (máximo de parcelas e valor mínimo de cada uma).
+
 ### Painel do dono
 
 Na tela **Entrar**, digite o WhatsApp do dono (`CONFIG.OWNER_PHONE` em `app.js`) e você cai direto no painel, sem código. O dono não aparece na lista de perfis de demonstração.
