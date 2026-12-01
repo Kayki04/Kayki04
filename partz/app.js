@@ -116,6 +116,7 @@ const RULES = {
     if (!car) return true;
     if (p.universal) return !p.forTypes || !p.forTypes.length || p.forTypes.includes(car.type || 'Carro');
     const t = car.type || 'Carro';
+    if (!car.brand) return (p.compat || []).some(c => (c.type || 'Carro') === t);
     return (p.compat || []).some(c => (c.type || 'Carro') === t && c.brand === car.brand && c.model === car.model && (!car.year || (car.year >= c.from && car.year <= c.to)));
   }
 };
@@ -206,6 +207,15 @@ const newCode = () => String(1000 + Math.floor(Math.random() * 9000));
 const I = {
   bolt: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 1L3 14h7.5L9 23l11-14h-7.5z"/></svg>',
   zap: '<path d="M13 2.5L4.5 13.5h6.5l-1 8 8.5-11h-6.5z"/>',
+  c_freios: '<circle cx="11" cy="12" r="8"/><circle cx="11" cy="12" r="2.6"/><path d="M11 4v2.2M11 17.8V20M3 12h2.2M16.8 12H19"/><path d="M17.5 6.5l3.5 1.5v8l-3.5 1.5"/>',
+  c_motor: '<path d="M4 10h2V8h3V6h6v2h3l2 2h1v6h-1l-2 2H8l-2-2H4z"/><path d="M2 11v4M10 12h4"/>',
+  c_filtros: '<rect x="6" y="6" width="12" height="15" rx="2.5"/><path d="M9 3h6v3H9zM6 10.5h12M6 15.5h12"/>',
+  c_susp: '<path d="M9 2.5h6M12 2.5v3M8 6.5l8 2.2M8 10.5l8 2.2M8 14.5l8 2.2M12 18.5v3M9 21.5h6"/>',
+  c_eletr: '<rect x="3" y="7" width="18" height="12" rx="2"/><path d="M7 7V5h3v2M14 7V5h3v2M6.5 13h3M14.5 13h3M16 11.5v3"/>',
+  c_luz: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1.1 1.3 1.1 2.2h5c0-.9.5-1.7 1.1-2.2A6 6 0 0 0 12 3z"/>',
+  c_estet: '<path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z"/><path d="M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',
+  c_acess: '<path d="M12 2.5l5 7h-3l4 6h-4.5l2.5 4.5H8l2.5-4.5H6l4-6H7z"/>',
+  tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   play: '<rect x="4" y="2.5" width="16" height="19" rx="3"/><path d="M10 8.5v7l6-3.5z"/>',
   receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
@@ -451,6 +461,10 @@ function toast(html, kind = '', ms = 2800) {
   const el = document.createElement('div'); el.className = 'toast ' + kind; el.innerHTML = html;
   const box = $('#toasts'); box.appendChild(el); while (box.children.length > 2) box.firstElementChild.remove(); setTimeout(() => el.remove(), ms);
 }
+function modal2(html) {
+  let box = document.getElementById('modal2'); if (!box) { box = document.createElement('div'); box.id = 'modal2'; document.body.appendChild(box); }
+  box.innerHTML = html ? `<div class="modal-bg top" data-act="modal-close"><div class="modal" role="dialog" aria-modal="true" data-stop>${html}</div></div>` : '';
+}
 function modal(html) { $('#modal').innerHTML = html ? `<div class="modal-bg" data-act="modal-close"><div class="modal" role="dialog" aria-modal="true" data-stop>${html}</div></div>` : ''; }
 function go(hash) { if (location.hash.slice(1) === hash) render(); else location.hash = hash; }
 function copyText(text) {
@@ -463,7 +477,9 @@ const tierBadge = t => `<span class="tier ${TIERS[t].cls}">${t === 'turbo' ? I.b
 const stars = s => s.ratingCount ? `<span class="stars">★ ${fmtRating(RULES.rating(s))}</span>` : '<span class="pill neutral">Nova</span>';
 const photo = (p, cls = '') => p.photo ? `<img class="ph ${cls}" src="${esc(p.photo)}" alt="">` : `<div class="ph ph-art ${cls}" style="--h:${p.hue || 40}" aria-hidden="true"><span>${p.icon || '🔧'}</span></div>`;
 const plateTag = (p, sm = true) => p ? `<span class="plate ${sm ? 'sm' : ''}"><b>${esc(fmtPlate(p))}</b></span>` : '';
-const carName = c => c ? `${c.brand} ${c.model}${c.year ? ' ' + c.year : ''}` : '';
+const VALL = { Carro: 'Todos os carros', Moto: 'Todas as motos', Van: 'Todas as vans', 'Caminhão': 'Todos os caminhões' };
+const VPL = { Carro: 'carro', Moto: 'moto', Van: 'van', 'Caminhão': 'caminhão' };
+const carName = c => !c ? '' : !c.brand ? VALL[c.type || 'Carro'] : `${c.brand} ${c.model}${c.year ? ' ' + c.year : ''}`;
 const vehIcon = c => ico(VICON[(c && c.type) || 'Carro'] || 'car');
 const backBtn = (to, label = 'Voltar') => `<button class="back" data-go="${to}">${ico('back')} ${label}</button>`;
 const initials = n => String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
@@ -520,7 +536,7 @@ function comboAdd(name) {
   if (c.kind === 'brand') { const e = exists(vBrands(t)); if (e) name = e; else (DB.extra.vb[t] = DB.extra.vb[t] || []).push(name); }
   if (c.kind === 'model') { const e = exists(vModels(t, c.parent)); if (e) name = e; else (DB.extra.vm[t + '|' + c.parent] = DB.extra.vm[t + '|' + c.parent] || []).push(name); }
   if (c.kind === 'cat') { const e = exists(allCats()); if (e) name = e; else DB.extra.cats.push(name); }
-  save(); modal(''); setComboValue(c.forId, name, name); toast(`${ico('check')} “${esc(name)}” adicionado`);
+  save(); modal2(''); setComboValue(c.forId, name, name); toast(`${ico('check')} “${esc(name)}” adicionado`);
 }
 
 /* Tipo de veículo (carro, moto, van, caminhão) + marca + modelo + ano. */
@@ -621,7 +637,7 @@ function pushRecent(pid) { ui.recent = [pid, ...(ui.recent || []).filter(x => x 
 function pcard(g) {
   const u = me(), many = g.n > 1, t = g.sponsored ? g.lead : (g.inStock ? g.min : g.lead), p = t.p;
   const sold = g.list.reduce((a, x) => a + soldOf(x.p.id), 0);
-  const fits = ui.car && !p.universal;
+  const fits = ui.car && ui.car.model && !p.universal;
   const partner = RULES.canSeePartnerPrice(u);
   return `<div class="pcard ${g.inStock ? '' : 'out'} ${g.sponsored ? 'sp' : ''}">
     <a class="pcard-link" href="#produto-${p.id}">
@@ -762,11 +778,20 @@ function render() {
   if (r === 'cadastro' && ui.prefillPhone) { const w = $('#f-whatsapp'); if (w && !w.value) w.value = ui.prefillPhone; }
   storeAlarm();
 }
-window.addEventListener('hashchange', () => { modal(''); render(); });
+window.addEventListener('hashchange', () => { modal(''); modal2(''); render(); });
 
 /* ============================ TELAS ============================ */
 const VIEWS = {};
 
+function vehSheet() {
+  const u = me(), g = u && ['cliente', 'mecanico'].includes(u.role) ? garage(u) : [];
+  const cur = ui.car && ui.car.brand ? carName(ui.car) : '';
+  modal(`<div class="row between"><h3>Para qual veículo?</h3><button class="iconbtn" style="background:var(--surface-2);color:var(--ink)" data-act="modal-close" aria-label="Fechar">${ico('x')}</button></div>
+    ${g.length ? `<div class="stack" style="gap:6px"><p class="label">Seus veículos</p>${g.map((c, i) => `<button class="opt" data-act="garage-pick" data-i="${i}"><span class="vbadge sm">${vehIcon(c)}</span><span class="grow"><b>${esc(carName(c))}</b><small>${esc(c.type || 'Carro')}</small></span>${cur === carName(c) ? ico('check') : ''}</button>`).join('')}</div><p class="label">Outro veículo</p>` : ''}
+    ${vehiclePicker('vs', { type: (ui.car || {}).type })}
+    <button class="btn primary block xl" data-act="veh-choose">Ver peças para este veículo</button>
+    ${ui.car ? '<button class="btn ghost block" data-act="car-clear">Ver peças de todos os veículos</button>' : ''}`);
+}
 /* ---------- Página da loja (vitrine) ---------- */
 VIEWS.vitrine = (id, u) => {
   const s = storeById(id);
@@ -783,7 +808,7 @@ VIEWS.vitrine = (id, u) => {
       <p class="small muted">${esc(s.address)}</p>
       ${reviews.map(r => `<div class="review"><span class="stars">${'★'.repeat(r.n)}</span> <span class="small">“${esc(r.text)}”</span> <span class="tiny muted">${esc(r.name)}</span></div>`).join('')}
     </div>
-    ${ui.car && offersFor({ car: ui.car, onlyStore: id }).length ? `<div class="sortbar" role="group" aria-label="Filtrar" style="align-self:flex-start"><button class="${all ? '' : 'on'}" data-act="vit-all" data-v="0">Para seu ${esc(ui.car.model)}</button><button class="${all ? 'on' : ''}" data-act="vit-all" data-v="1">Tudo da loja</button></div>` : ''}
+    ${ui.car && offersFor({ car: ui.car, onlyStore: id }).length ? `<div class="sortbar" role="group" aria-label="Filtrar" style="align-self:flex-start"><button class="${all ? '' : 'on'}" data-act="vit-all" data-v="0">${ui.car.model ? 'Para seu ' + esc(ui.car.model) : 'Para ' + esc(VPL[ui.car.type] || 'carro')}</button><button class="${all ? 'on' : ''}" data-act="vit-all" data-v="1">Tudo da loja</button></div>` : ''}
     <div class="pgrid">${offers.length ? offers.map(o => pcard(single(o))).join('') : '<div class="empty" style="grid-column:1/-1"><p>Nada desta loja para o seu veículo. Veja tudo da loja.</p></div>'}</div>
   </div>` };
 };
@@ -931,17 +956,15 @@ VIEWS.inicio = (_, u) => {
   const car = ui.car;
   const pendingMec = u && u.role === 'mecanico' && !u.approved;
   const sym = SYMPTOMS.find(s => s.id === ui.symptom);
-  const first = u ? u.name.split(' ')[0] : '';
   return { keepScroll: false, html: `
-  <section class="hero">
-    <p class="hello">${first ? `Olá, ${esc(first)}!` : 'Olá!'} ${car ? 'Peças para o seu veículo' : 'Para qual veículo é a peça?'}</p>
-    ${car ? `<div class="carline"><span class="vbadge">${vehIcon(car)}</span><span class="grow"><b>${esc(carName(car))}</b><br><span class="small muted">${esc(car.type || 'Carro')} · mostrando só o que serve</span></span><button class="btn sm ghost" data-act="${u && ['cliente', 'mecanico'].includes(u.role) ? 'garage' : 'car-clear'}">Trocar</button></div>`
-    : u && garage(u).length ? `<div class="chips vrow">${garage(u).map((c, i) => `<button class="chip vpick" data-act="garage-pick" data-i="${i}">${vehIcon(c)} ${esc(carName(c))}</button>`).join('')}<a class="chip vpick" href="#garagem">${ico('plus')} Outro</a></div>`
-    : `<div class="stack pickbox" style="gap:10px">${vehiclePicker('pick')}<button type="button" class="btn dark block" data-act="pick-car">Ver peças para este veículo</button></div>`}
-    <label class="searchbox">${ico('search')}<input id="q" type="search" placeholder="Buscar pastilha, filtro, bateria…" value="${esc(ui.q)}" data-act-input="q" aria-label="Buscar peça"></label>
+  <section class="homehead">
+    <label class="searchbox big">${ico('search')}<input id="q" type="search" placeholder="O que você precisa? Ex.: pastilha de freio" value="${esc(ui.q)}" data-act-input="q" aria-label="Buscar peça"></label>
+    <button class="vpill ${car ? 'set' : ''}" data-act="veh-open">
+      <span class="vbadge">${car ? vehIcon(car) : ico('car')}</span>
+      <span class="grow" style="min-width:0"><span class="tiny muted" style="display:block">${car ? (car.brand ? 'Peças para o seu veículo' : 'Mostrando peças de') : 'Para qual veículo é a peça?'}</span><b class="ellipsis" style="display:block">${car ? esc(carName(car)) : 'Escolher meu veículo'}</b></span>
+      <span class="vpill-cta">${car ? 'Trocar' : 'Escolher'}${ico('chev')}</span></button>
   </section>
   <div class="view stack lg">
-    ${!u ? `<div class="banner info">${ico('user')}<div class="grow small">Você está vendo sem cadastro. Para comprar, é só entrar com o WhatsApp.</div><a class="btn sm" href="#entrar">Entrar</a></div>` : ''}
     ${pendingMec ? `<div class="banner warn">${ico('info')}<div><b>Preço Parceiro em aprovação.</b> Até lá você vê o preço de cliente. <a class="link" href="#aguardando">Ver status</a></div></div>` : ''}
     ${ui.installEvt ? `<div class="banner info">${ico('plus')}<div class="grow"><b>Instale o Partz</b><br><span class="small">Abre como app, direto da tela inicial.</span></div><button class="btn sm" data-act="install">Instalar</button></div>` : ''}
     <div id="home-sections" class="stack lg"></div>
@@ -953,27 +976,56 @@ VIEWS.inicio = (_, u) => {
     </section>
   </div>`, after: refreshResults };
 };
+const SLIDES = [
+  { cls: 's-yel', t: 'A peça certa em até <em>30 min</em>', s: 'Lojas perto de você, com entrega por motoboy.', cta: 'Ver o que chega rápido', act: 'data-act="promo-fast"', art: 'zap' },
+  { cls: 's-dark', t: 'Não sabe o nome da peça?', s: 'Mande uma foto. As lojas respondem com preço e prazo.', cta: 'Mandar foto', href: '#cotacao-nova', art: 'camera' },
+  { cls: 's-green', t: 'Retire <em>grátis</em> no balcão', s: 'Compre no app e busque na loja mais perto.', cta: 'Ver lojas perto', act: 'data-act="promo-stores"', art: 'store' },
+  { cls: 's-blue', t: 'Peças para <em>moto</em>', s: 'Kit relação, pastilha, óleo, bateria e mais.', cta: 'Ver peças de moto', act: 'data-act="veh-type" data-v="Moto"', art: 'bike' }
+];
+const CAT_ICO = { Freios: 'c_freios', Motor: 'c_motor', Filtros: 'c_filtros', Suspensão: 'c_susp', Elétrica: 'c_eletr', Iluminação: 'c_luz', Estética: 'c_estet', Acessórios: 'c_acess' };
+function slidesHTML() {
+  return `<section class="slides" aria-label="Destaques"><div class="slider" id="slider">${SLIDES.map((x, i) => {
+    const inner = `<span class="sl-txt"><b>${x.t}</b><span>${x.s}</span><span class="sl-cta">${x.cta}${ico('chev')}</span></span><span class="sl-art">${ico(x.art)}</span>`;
+    return x.href ? `<a class="slide ${x.cls}" href="${x.href}" aria-label="Destaque ${i + 1} de ${SLIDES.length}">${inner}</a>` : `<button class="slide ${x.cls}" ${x.act} aria-label="Destaque ${i + 1} de ${SLIDES.length}">${inner}</button>`;
+  }).join('')}</div><div class="dots" aria-hidden="true">${SLIDES.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div></section>`;
+}
+function setupSlider() {
+  clearInterval(ui.slideT);
+  const el = $('#slider'); if (!el) return;
+  const dots = $$('.slides .dots i'), step = () => (el.firstElementChild ? el.firstElementChild.offsetWidth + 10 : el.clientWidth);
+  const idx = () => Math.round(el.scrollLeft / step());
+  el.addEventListener('scroll', () => { const k = idx(); dots.forEach((d, i) => d.classList.toggle('on', i === k)); }, { passive: true });
+  el.addEventListener('pointerdown', () => { ui.slidePause = now() + 8000; }, { passive: true });
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  ui.slideT = setInterval(() => {
+    if (!document.body.contains(el)) return clearInterval(ui.slideT);
+    if ((ui.slidePause || 0) > now() || document.hidden) return;
+    el.scrollTo({ left: ((idx() + 1) % SLIDES.length) * step(), behavior: 'smooth' });
+  }, 5000);
+}
 function homeSections() {
-  const car = ui.car, sym = SYMPTOMS.find(s => s.id === ui.symptom);
+  const car = ui.car;
   const groups = groupOffers(offersFor({ car }));
   const turbo = groups.filter(g => g.inStock && g.fastest === 'turbo').slice(0, 10);
   const best = groups.filter(g => g.inStock).map(g => ({ g, n: g.list.reduce((a, x) => a + soldOf(x.p.id), 0) })).filter(x => x.n).sort((a, b) => b.n - a.n).slice(0, 10).map(x => x.g);
   const recent = (ui.recent || []).map(productById).filter(p => p && storeById(p.storeId) && storeById(p.storeId).approved && !p.hidden).slice(0, 10);
   const stores = nearStores().slice(0, 10);
   return `
+    ${slidesHTML()}
+    <section class="stack" style="gap:10px"><div class="secthead"><h2>Compre por veículo</h2></div>
+      <div class="vtrow">${VTYPES.map(t => `<button class="vtile ${car && !car.brand && car.type === t ? 'on' : ''}" data-act="veh-type" data-v="${t}">${ico(VICON[t])}<span>${t}</span></button>`).join('')}</div></section>
+    <section class="stack" style="gap:10px"><div class="secthead"><h2>Categorias</h2></div>
+      <div class="cats">${allCats().slice(0, 8).map(c => `<button class="cat" data-act="cat" data-cat="${esc(c)}"><span class="ci">${ico(CAT_ICO[c] || 'tag')}</span>${esc(c)}</button>`).join('')}</div></section>
     <ul class="trust">
       <li>${ico('zap')}<span>Chega em até<br><b>30 min</b></span></li>
       <li>${ico('check')}<span>Troca em<br><b>${CONFIG.RETURN_DAYS} dias</b></span></li>
       <li>${ico('store')}<span>Retirada<br><b>grátis</b></span></li>
     </ul>
-    <section class="stack" style="gap:10px"><div class="secthead"><h2>Categorias</h2></div>
-      <div class="cats">${allCats().slice(0, 8).map(c => `<button class="cat" data-act="cat" data-cat="${esc(c)}"><span class="ci">${CAT_ICON[c] || '🧩'}</span>${esc(c)}</button>`).join('')}</div></section>
-    <a class="promo" href="#cotacao-nova"><span class="grow"><b>Não sabe o nome da peça?</b><br><span class="small">Mande uma foto. As lojas perto respondem com preço e prazo.</span></span><span class="promo-ic">${ico('camera')}</span></a>
-    <section class="stack" style="gap:10px"><div class="secthead"><h2>O que está acontecendo?</h2></div>
-      <div class="chips" role="group" aria-label="Sintomas">${SYMPTOMS.map(s => `<button class="chip ${ui.symptom === s.id ? 'on' : ''}" data-act="symptom" data-id="${s.id}">${esc(s.t)}</button>`).join('')}</div></section>
     ${rail(`${ico('zap')} Chega em até 30 min`, turbo.map(pcard))}
     ${rail('Mais vendidos perto de você', best.map(pcard))}
-    ${rail('Lojas perto de você', stores.map(storeCard))}
+    <div id="rail-stores">${rail('Lojas perto de você', stores.map(storeCard))}</div>
+    <section class="stack" style="gap:10px"><div class="secthead"><h2>O que está acontecendo?</h2></div>
+      <div class="chips" role="group" aria-label="Sintomas">${SYMPTOMS.map(s => `<button class="chip ${ui.symptom === s.id ? 'on' : ''}" data-act="symptom" data-id="${s.id}">${esc(s.t)}</button>`).join('')}</div></section>
     ${rail('Vistos recentemente', recent.map(p => { const o = offersFor({}).find(x => x.p.id === p.id); return o ? pcard(single(o)) : ''; }).filter(Boolean))}`;
 }
 function refreshResults() {
@@ -981,10 +1033,10 @@ function refreshResults() {
   const sym = SYMPTOMS.find(s => s.id === ui.symptom);
   const filtering = !!(ui.q.trim() || ui.cat || sym);
   const groups = groupOffers(offersFor({ car: ui.car, q: ui.q, cat: ui.cat, words: sym ? sym.words : null }));
-  const hs = $('#home-sections'); if (hs) hs.innerHTML = filtering ? '' : homeSections();
+  const hs = $('#home-sections'); if (hs) { hs.innerHTML = filtering ? '' : homeSections(); setupSlider(); }
   el.innerHTML = groups.length ? groups.map(pcard).join('') : `<div class="empty" style="grid-column:1/-1"><h3>Nada por aqui</h3><p>Tente outro termo ou outra categoria. Se não souber o nome, mande uma foto da peça.</p><a class="btn primary" href="#cotacao-nova">${ico('camera')} Mandar foto</a></div>`;
   const c = $('#res-count'); if (c) c.textContent = `${groups.length} peça${groups.length === 1 ? '' : 's'}`;
-  const t = $('#res-title'); if (t) t.textContent = filtering ? 'Resultados' : ui.car ? `Tudo para o seu ${ui.car.model}` : 'Todas as peças';
+  const t = $('#res-title'); if (t) t.textContent = filtering ? 'Resultados' : ui.car ? (ui.car.model ? `Tudo para o seu ${ui.car.model}` : `Peças de ${VPL[ui.car.type] || 'carro'}`) : 'Todas as peças';
   const af = $('#active-filters');
   if (af) af.innerHTML = filtering ? `<div class="row wrap" style="gap:6px">${ui.q.trim() ? `<span class="fchip">“${esc(ui.q.trim())}”</span>` : ''}${ui.cat ? `<span class="fchip">${esc(ui.cat)}</span>` : ''}${sym ? `<span class="fchip">${esc(sym.t)}</span>` : ''}<button class="link small" data-act="clear-filters">Limpar</button></div>${sym ? `<div class="banner info" style="margin-top:8px">${ico('wrench')}<div class="small">${esc(sym.hint)} Na dúvida, <a class="link" href="#cotacao-nova">mande uma foto</a>.</div></div>` : ''}` : '';
 }
@@ -994,7 +1046,7 @@ VIEWS.produto = (id, u) => {
   const p = productById(id); if (!p) return `<div class="view"><div class="empty"><h3>Peça não encontrada</h3><a class="btn" href="#inicio">Voltar</a></div></div>`;
   pushRecent(p.id);
   const s = storeById(p.storeId), tier = RULES.effectiveTier(p, s), dist = km(ui.address, s), open = storeIsOpen(s);
-  const fits = ui.car ? RULES.compatible(p, ui.car) : null;
+  const fits = ui.car && ui.car.brand ? RULES.compatible(p, ui.car) : null;
   const same = sortOffers(offersFor({ car: fits === false ? null : ui.car }).filter(o => normTxt(o.p.name) === normTxt(p.name)), ui.sort);
   const sp = RULES.sponsorStatus(s);
   const canBuy = canBuyRole(u);
@@ -2273,7 +2325,7 @@ const ACTIONS = {
   'tips-reset': () => { safe.del('partz:tips'); toast(`${ico('check')} As dicas vão aparecer de novo em cada tela.`); },
   /* ----- garagem e endereço ----- */
   garage: () => go('garagem'),
-  'garage-pick': el => { ui.car = { ...garage(me())[+el.dataset.i] }; currentRoute === 'inicio' ? render() : go('inicio'); },
+  'garage-pick': el => { modal(''); ui.car = { ...garage(me())[+el.dataset.i] }; currentRoute === 'inicio' ? render() : go('inicio'); },
   'garage-del': el => { garage(me()).splice(+el.dataset.i, 1); save(); render(); },
   'garage-none': () => { ui.car = null; go('inicio'); },
   addr: () => addrModal(),
@@ -2376,12 +2428,12 @@ const ACTIONS = {
     if (k.needsParent && !parent) return toast(k.needsParent);
     const vtype = el.dataset.vtype ? ((document.getElementById(el.dataset.vtype) || {}).value || 'Carro') : 'Carro';
     ui.combo = { forId: el.dataset.for, kind: el.dataset.kind, parent, vtype };
-    modal(`<div class="row between"><h3>${k.title}${['brand', 'model'].includes(el.dataset.kind) ? ` · ${esc(vtype)}` : ''}${parent ? ` · ${esc(parent)}` : ''}</h3><button class="iconbtn" style="background:var(--surface-2);color:var(--ink)" data-act="modal-close" aria-label="Fechar">${ico('x')}</button></div>
+    modal2(`<div class="row between"><h3>${k.title}${['brand', 'model'].includes(el.dataset.kind) ? ` · ${esc(vtype)}` : ''}${parent ? ` · ${esc(parent)}` : ''}</h3><button class="iconbtn" style="background:var(--surface-2);color:var(--ink)" data-act="modal-close" aria-label="Fechar">${ico('x')}</button></div>
       <label class="searchbox" style="border:1.5px solid var(--line)">${ico('search')}<input id="combo-q" type="search" placeholder="${k.add ? 'Pesquisar ou digitar um novo' : 'Pesquisar'}" data-act-input="combo" autocomplete="off" enterkeyhint="done"></label>
       <div id="combo-list" class="combo-list" role="listbox"></div>`);
     comboFill(''); setTimeout(() => { const q = $('#combo-q'); q && q.focus(); }, 60);
   },
-  'combo-pick': el => { modal(''); setComboValue(ui.combo.forId, el.dataset.v, el.dataset.l); },
+  'combo-pick': el => { modal2(''); setComboValue(ui.combo.forId, el.dataset.v, el.dataset.l); },
   'combo-add': el => comboAdd(el.dataset.v),
   'extra-del': el => {
     const { kind, v, p } = el.dataset;
@@ -2390,7 +2442,7 @@ const ACTIONS = {
     if (kind === 'cat') DB.extra.cats = DB.extra.cats.filter(x => x !== v);
     save(); render();
   },
-  'modal-close': (el, e) => { if (e.target.closest('[data-stop]') && !el.matches('button')) return; modal(''); },
+  'modal-close': (el, e) => { if (e.target.closest('[data-stop]') && !el.matches('button')) return; (el.closest('#modal2') ? modal2 : modal)(''); },
   login: el => {
     const target = userById(el.dataset.id);
     if (target && target.blocked) return toast('Esta conta está bloqueada. Fale com o Partz.');
@@ -2399,7 +2451,17 @@ const ACTIONS = {
   guest: () => { ui.guest = true; ui.needLogin = false; safe.set('partz:guest', '1'); modal(''); go('inicio'); },
   'need-login': el => { ui.afterLogin = el.dataset.to || ''; ui.needLogin = true; go('entrar'); },
   cat: el => { ui.cat = el.dataset.cat; refreshResults(); const g = $('#grid-sec'); if (g) g.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
-  'car-clear': () => { ui.car = null; render(); },
+  'car-clear': () => { modal(''); ui.car = null; render(); },
+  'veh-open': () => vehSheet(),
+  'veh-type': el => { modal(''); ui.car = { type: el.dataset.v }; ui.q = ''; ui.cat = ''; ui.symptom = ''; render(); },
+  'veh-choose': () => {
+    const car = readVehicle('vs'); if (!car) return toast('Escolha a marca e o modelo.');
+    const u = me();
+    if (u && ['cliente', 'mecanico'].includes(u.role) && !garage(u).some(c => carName(c) === carName(car) && c.type === car.type)) { garage(u).push(car); save(); toast(`${ico('check')} ${esc(carName(car))} salvo na sua garagem`); }
+    ui.car = car; modal(''); render();
+  },
+  'promo-fast': () => { ui.sort = 'rapido'; refreshResults(); $$('.sortbar button').forEach(b => b.classList.toggle('on', b.dataset.sort === 'rapido')); const g = $('#grid-sec'); if (g) g.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+  'promo-stores': () => { const r = $('#rail-stores'); if (r) r.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
   'pick-car': () => {
     const car = readVehicle('pick');
     if (!car) return toast('Escolha o tipo, a marca e o modelo.');

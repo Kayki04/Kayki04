@@ -510,6 +510,56 @@ body::before{background:var(--surface)}
 .role .go{color:var(--ink)}
 .welcome .label{color:var(--muted)}
 .welcome .link{color:var(--rapido)}
+/* ===== Início v5 ===== */
+.modal-bg.top{z-index:52}
+.homehead{background:var(--surface);padding-block:10px 14px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:10px;border-bottom:1px solid var(--line)}
+.searchbox.big{background:var(--surface-2);min-height:52px;border-radius:14px;box-shadow:none}
+.searchbox.big .ico{color:var(--muted)}
+.vpill{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border-radius:14px;border:1.5px dashed var(--line);background:var(--surface);text-align:left;cursor:pointer;color:var(--ink);font:inherit}
+.vpill.set{border-style:solid;background:var(--accent-soft);border-color:transparent}
+.vpill b{font-size:1rem}
+.vpill .vbadge{width:42px;height:42px;border-radius:12px}
+.vbadge.sm{width:36px;height:36px;border-radius:10px}
+.vbadge.sm .ico{width:20px;height:20px}
+.vpill-cta{display:flex;align-items:center;font-weight:700;color:var(--rapido);font-size:.9rem;flex:none}
+.vpill-cta .ico{width:18px;height:18px}
+.slides{margin:0 -16px}
+.slider{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 16px;scrollbar-width:none}
+.slider::-webkit-scrollbar{display:none}
+.slide{flex:none;width:calc(100% - 40px);min-height:150px;border-radius:20px;padding:18px;display:flex;align-items:center;gap:12px;text-decoration:none;border:0;text-align:left;cursor:pointer;scroll-snap-align:center;overflow:hidden;position:relative;font:inherit}
+.sl-txt{display:flex;flex-direction:column;gap:6px;flex:1;min-width:0;position:relative;z-index:1}
+.sl-txt b{font-family:var(--f-display);font-size:1.6rem;line-height:1.02;font-weight:800;text-wrap:balance}
+.sl-txt em{font-style:italic}
+.sl-txt>span{font-size:.88rem;line-height:1.35}
+.sl-cta{font-weight:700;display:inline-flex!important;align-items:center;margin-top:2px}
+.sl-cta .ico{width:16px;height:16px}
+.sl-art{width:86px;height:86px;border-radius:50%;display:grid;place-items:center;flex:none;position:relative;z-index:1}
+.sl-art .ico{width:46px;height:46px;stroke-width:1.8}
+.s-yel{background:var(--accent);color:var(--accent-ink)}
+.s-yel::after{content:"";position:absolute;right:-30px;bottom:14px;width:180px;height:10px;background:repeating-linear-gradient(-60deg,rgba(18,20,26,.16) 0 12px,transparent 12px 22px)}
+.s-yel .sl-art{background:var(--ink);color:var(--accent)}
+.s-yel .sl-art .ico{fill:var(--accent);stroke:none}
+.s-dark{background:var(--ink);color:#fff}
+.s-dark .sl-txt>span{color:#C9CED7}
+.s-dark .sl-cta{color:var(--accent)!important}
+.s-dark .sl-art{background:var(--accent);color:var(--accent-ink)}
+.s-green{background:#DDF4E6;color:var(--ink)}
+.s-green em{color:var(--good)}
+.s-green .sl-art{background:var(--good);color:#fff}
+.s-blue{background:#E2EBFF;color:var(--ink)}
+.s-blue em{color:var(--rapido)}
+.s-blue .sl-art{background:var(--rapido);color:#fff}
+.dots{display:flex;justify-content:center;gap:6px;margin-top:10px}
+.dots i{width:6px;height:6px;border-radius:3px;background:#CBD0D8;transition:width .25s}
+.dots i.on{width:20px;background:var(--ink)}
+.vtrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.vtile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 4px 12px;border-radius:16px;background:var(--surface);box-shadow:var(--shadow);border:1.5px solid transparent;font-weight:700;font-size:.82rem;cursor:pointer;color:var(--ink);font-family:var(--f-body)}
+.vtile .ico{width:32px;height:32px;stroke-width:1.7}
+.vtile.on{border-color:var(--ink);background:var(--accent-soft)}
+.cat .ci{background:var(--accent-soft);box-shadow:none;color:var(--ink)}
+.cat .ci .ico{width:28px;height:28px;stroke-width:1.7}
+.cat:hover .ci{box-shadow:0 0 0 2px var(--accent)}
+.opt .vbadge{flex:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
