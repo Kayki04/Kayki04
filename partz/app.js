@@ -19,6 +19,9 @@ const CONFIG = {
   RETURN_DAYS: 7,                    // prazo para pedir troca
   MAX_INSTALLMENTS: 3,               // parcelas sem juros no cartão
   MIN_INSTALLMENT: 20,               // valor mínimo de cada parcela
+  RELEASE_PIX_DAYS: 1,               // venda no PIX libera na carteira X dias depois da entrega
+  RELEASE_CARD_DAYS: 30,             // venda no cartão libera X dias depois da venda
+  MIN_WITHDRAW: 10,                  // saque mínimo
   REQUEST_RADIUS_KM: 8,              // lojas que recebem a cotação por foto
   DELIVERY_BASE: 6.9,                // taxa de entrega Partz: base + por km
   DELIVERY_PER_KM: 1.5,
@@ -374,6 +377,8 @@ function seed() {
   const [cli, mec, moto] = ['u_cli', 'u_mec', 'u_moto'].map(id => users.find(u => u.id === id));
   const it = (pid, qty, mecPrice) => { const p = products.find(x => x.id === pid); return { pid, name: p.name, qty, unit: mecPrice ? p.priceMec : p.priceCli, icon: p.icon, hue: p.hue }; };
   const orders = [
+    mk(1036, cli, 's1', [it('p7', 1)], 'propria', 'entregue', 60 * 24 * 3, { deliveredAt: t - 3 * DAY + 40 * 60000, pay: 'cartao' }),
+    mk(1037, mec, 's1', [it('p4', 2, true)], 'partz', 'entregue', 60 * 6, { address: { label: mec.address, lat: mec.lat, lng: mec.lng }, deliveredAt: t - 6 * 3600000 + 25 * 60000, courierId: 'u_moto' }),
     mk(1038, cli, 's1', [it('p4', 1), it('p15', 4)], 'partz', 'entregue', 60 * 26, { deliveredAt: t - 60 * 26 * 60000 + 24 * 60000, courierId: 'u_moto', rated: 5 }),
     mk(1039, mec, 's3', [it('p14', 1, true)], 'partz', 'entregue', 60 * 5, { address: { label: mec.address, lat: mec.lat, lng: mec.lng }, deliveredAt: t - 60 * 5 * 60000 + 27 * 60000, courierId: 'u_moto' }),
     mk(1040, cli, 's6', [it('p10', 1)], 'propria', 'entregue', 60 * 3, { deliveredAt: t - 60 * 3 * 60000 + 22 * 60000 }),
@@ -400,7 +405,8 @@ function seed() {
     { storeId: 's1', n: 4, text: 'Tudo certo, só a embalagem veio amassada.', name: 'Rodrigo', t: t - 3 * DAY },
     { storeId: 's3', n: 5, text: 'Atendimento top e o motoboy foi super educado.', name: 'Carlos', t: t - 2 * DAY }];
   const templates = [{ id: 't1', mechanicId: 'u_mec', name: 'Troca de óleo completa', service: 'Troca de óleo e filtro', labor: 60, items: [{ pid: 'p4', qty: 1 }, { pid: 'p15', qty: 4 }], own: [] }];
-  return { v: 2, seq: 1043, requests, reviews, templates, stores, products, users, orders, videos, quotes, sponsorBuys: [{ storeId: 's1', days: 15, value: 75, t: t - 3 * DAY }, { storeId: 's4', days: 7, value: 35, t: t - 2 * DAY }], likes: {}, created: t };
+  const withdrawals = [{ id: 'w1', userId: 'u_moto', amount: 10, pix: 'rafa.lima@email.com', t: t - 20 * 3600000 }];
+  return { v: 2, seq: 1043, withdrawals, requests, reviews, templates, stores, products, users, orders, videos, quotes, sponsorBuys: [{ storeId: 's1', days: 15, value: 75, t: t - 3 * DAY }, { storeId: 's4', days: 7, value: 35, t: t - 2 * DAY }], likes: {}, created: t };
 }
 
 /* ============================ CATÁLOGO (fixo + adicionado pelos usuários) ============================ */
@@ -418,7 +424,7 @@ Object.assign(CONFIG, DB.config);
 function loadDB() { let d = null; const raw = safe.get(KEY); if (raw) { try { d = JSON.parse(raw); } catch (e) {} } return migrate(d || seed()); }
 function migrate(d) { d.extra = d.extra || {}; d.extra.vb = d.extra.vb || {}; d.extra.vm = d.extra.vm || {};
   if (d.extra.brands) { d.extra.vb.Carro = [...new Set([...(d.extra.vb.Carro || []), ...d.extra.brands])]; Object.entries(d.extra.models || {}).forEach(([b, ms]) => { d.extra.vm['Carro|' + b] = [...new Set([...(d.extra.vm['Carro|' + b] || []), ...ms])]; }); delete d.extra.brands; delete d.extra.models; }
-  (d.users || []).forEach(u => { if (u.plate && !u.cars) u.cars = []; delete u.plate; (u.cars || []).forEach(c => { c.type = c.type || 'Carro'; delete c.plate; }); }); d.extra.cats = d.extra.cats || []; delete d.plates; d.requests = d.requests || []; d.reviews = d.reviews || []; d.templates = d.templates || []; d.owner = d.owner || {}; d.config = d.config || {};
+  (d.users || []).forEach(u => { if (u.plate && !u.cars) u.cars = []; delete u.plate; (u.cars || []).forEach(c => { c.type = c.type || 'Carro'; delete c.plate; }); }); d.extra.cats = d.extra.cats || []; delete d.plates; d.requests = d.requests || []; d.reviews = d.reviews || []; d.templates = d.templates || []; d.withdrawals = d.withdrawals || []; d.owner = d.owner || {}; d.config = d.config || {};
   d.orders.forEach(o => { if (!o.deliveryCode) o.deliveryCode = newCode(); }); return d; }
 let bc = null; try { bc = new BroadcastChannel('partz'); } catch (e) {}
 function save() { DB.rev = (DB.rev || 0) + 1; safe.set(KEY, JSON.stringify(DB)); try { bc && bc.postMessage({ t: 'db' }); } catch (e) {} checkAlerts(true); }
@@ -734,7 +740,7 @@ function addToCart(pid, qty, after) {
 
 
 /* ============================ ROTAS ============================ */
-const ROUTES = ['boas-vindas', 'entrar', 'cadastro', 'inicio', 'produto', 'carrinho', 'pagamento', 'pedidos', 'pedido', 'descobrir', 'postar-video', 'conta', 'loja-produto', 'loja', 'oficina', 'orcamento-novo', 'orcamento', 'pagar', 'motoboy', 'corrida', 'admin', 'aguardando', 'garagem', 'demo', 'cotacao-nova', 'cotacao', 'vitrine'];
+const ROUTES = ['boas-vindas', 'entrar', 'cadastro', 'inicio', 'produto', 'carrinho', 'pagamento', 'pedidos', 'pedido', 'descobrir', 'postar-video', 'conta', 'loja-produto', 'loja', 'oficina', 'orcamento-novo', 'orcamento', 'pagar', 'motoboy', 'corrida', 'admin', 'aguardando', 'garagem', 'demo', 'cotacao-nova', 'cotacao', 'vitrine', 'carteira'];
 const SORTED_ROUTES = ROUTES.slice().sort((a, b) => b.length - a.length);
 function parseHash() {
   const h = decodeURIComponent(location.hash.slice(1));
@@ -752,7 +758,7 @@ function homeFor(u) {
   return { cliente: 'inicio', mecanico: 'inicio', lojista: 'loja', motoboy: 'motoboy', admin: 'admin' }[u.role] || 'inicio';
 }
 const PUBLIC = new Set(['boas-vindas', 'entrar', 'demo', 'vitrine', 'cadastro', 'carrinho', 'pagar', 'descobrir', 'produto', 'inicio']);
-const ROLE_ONLY = { loja: ['lojista'], 'loja-produto': ['lojista'], oficina: ['mecanico'], 'orcamento-novo': ['mecanico'], orcamento: ['mecanico'], motoboy: ['motoboy'], corrida: ['motoboy'], admin: ['admin'], 'postar-video': ['lojista', 'mecanico'], garagem: ['cliente', 'mecanico', 'admin'], 'cotacao-nova': ['cliente', 'mecanico', 'admin'], cotacao: ['cliente', 'mecanico', 'admin'] };
+const ROLE_ONLY = { loja: ['lojista'], 'loja-produto': ['lojista'], oficina: ['mecanico'], 'orcamento-novo': ['mecanico'], orcamento: ['mecanico'], motoboy: ['motoboy'], corrida: ['motoboy'], admin: ['admin'], 'postar-video': ['lojista', 'mecanico'], garagem: ['cliente', 'mecanico', 'admin'], carteira: ['lojista', 'mecanico', 'motoboy'], 'cotacao-nova': ['cliente', 'mecanico', 'admin'], cotacao: ['cliente', 'mecanico', 'admin'] };
 
 function navFor(u, r) {
   if (!u) {
@@ -766,7 +772,7 @@ function navFor(u, r) {
     motoboy: [['motoboy', 'bike', 'Entregas'], ['conta', 'user', 'Conta']],
     admin: [['admin', 'shield', 'Painel'], ['inicio', 'home', 'Busca'], ['descobrir', 'play', 'Descobrir'], ['conta', 'user', 'Conta']]
   }[u.role];
-  const active = { vitrine: 'inicio', produto: 'inicio', carrinho: 'inicio', pagamento: 'inicio', pedido: 'pedidos', 'loja-produto': 'loja', 'orcamento-novo': 'oficina', orcamento: 'oficina', corrida: 'motoboy', 'postar-video': 'descobrir', garagem: 'inicio', 'cotacao-nova': 'inicio', cotacao: 'pedidos' }[r] || r;
+  const active = { carteira: ({ lojista: 'loja', mecanico: 'oficina', motoboy: 'motoboy' })[u.role], vitrine: 'inicio', produto: 'inicio', carrinho: 'inicio', pagamento: 'inicio', pedido: 'pedidos', 'loja-produto': 'loja', 'orcamento-novo': 'oficina', orcamento: 'oficina', corrida: 'motoboy', 'postar-video': 'descobrir', garagem: 'inicio', 'cotacao-nova': 'inicio', cotacao: 'pedidos' }[r] || r;
   const newOrders = u.role === 'lojista' && (DB.orders.some(o => o.storeId === u.storeId && (o.status === 'novo' || (o.ret && o.ret.status === 'solicitada'))) || openRequestsFor(storeById(u.storeId)).some(r => !r.replies.some(x => x.storeId === u.storeId)));
   return `<nav class="bottomnav" aria-label="Navegação">${items.map(([h, i, l]) => `<a href="#${h}" class="${active === h ? 'on' : ''}" ${active === h ? 'aria-current="page"' : ''}>${ico(i)}${l}${h === 'loja' && newOrders ? '<span class="dot"></span>' : ''}</a>`).join('')}</nav>`;
 }
@@ -826,6 +832,82 @@ function vehSheet() {
     <button class="btn primary block xl" data-act="veh-choose">Ver peças para este veículo</button>
     ${ui.car ? '<button class="btn ghost block" data-act="car-clear">Ver peças de todos os veículos</button>' : ''}`);
 }
+/* ---------- Carteira (loja, oficina, motoboy) ----------
+   O saldo é calculado a partir das vendas, entregas e saques. Nesta versão o dinheiro é simulado;
+   em produção cada pessoa tem uma subconta de pagamento em seu nome no parceiro escolhido. */
+function ledger(u) {
+  const E = [], t = now();
+  const relOrder = o => o.pay === 'cartao' ? o.createdAt + CONFIG.RELEASE_CARD_DAYS * DAY : (o.status === 'entregue' && o.deliveredAt ? o.deliveredAt + CONFIG.RELEASE_PIX_DAYS * DAY : null);
+  if (u.role === 'lojista') DB.orders.filter(o => o.storeId === u.storeId && o.status !== 'recusado').forEach(o => {
+    const amt = round2(o.subtotal - o.fee);
+    E.push({ t: o.createdAt, label: `Venda ${o.code}`, sub: `${brl(o.subtotal)} − taxa Partz ${brl(o.fee)} · ${o.pay === 'cartao' ? 'cartão' : 'PIX'}`, amt, release: relOrder(o), wait: o.status !== 'entregue' ? 'libera depois da entrega' : '' });
+    if (o.ret && o.ret.status === 'reembolsado') { const rt = o.ret.t_reembolsado || t; E.push({ t: rt, label: `Devolução ${o.code}`, sub: 'Peça devolvida pelo cliente', amt: -amt, release: rt }); }
+  });
+  if (u.role === 'mecanico') DB.quotes.filter(q => q.mechanicId === u.id && q.status === 'pago').forEach(q => {
+    E.push({ t: q.paidAt, label: `Orçamento ${q.clientName}`, sub: `Mão de obra${(q.own || []).length ? ' + peças da oficina' : ''} · ${q.pay === 'cartao' ? 'cartão' : 'PIX'}`, amt: mechShare(q), release: q.pay === 'cartao' ? q.paidAt + CONFIG.RELEASE_CARD_DAYS * DAY : q.paidAt + CONFIG.RELEASE_PIX_DAYS * DAY });
+  });
+  if (u.role === 'motoboy') DB.orders.filter(o => o.courierId === u.id && o.status === 'entregue' && o.deliveryMode === 'partz').forEach(o => {
+    E.push({ t: o.deliveredAt, label: `Entrega ${o.code}`, sub: `${(storeById(o.storeId) || {}).name || ''} → ${o.address.label}`, amt: o.deliveryFee, release: o.deliveredAt });
+  });
+  DB.withdrawals.filter(w => w.userId === u.id).forEach(w => E.push({ t: w.t, label: 'Saque', sub: `PIX para ${w.pix}`, amt: -w.amount, release: w.t, out: true }));
+  E.sort((a, b) => b.t - a.t);
+  const free = E.filter(e => e.release && e.release <= t);
+  const pending = E.filter(e => !(e.release && e.release <= t));
+  const available = round2(free.reduce((a, e) => a + e.amt, 0));
+  const toReceive = round2(pending.reduce((a, e) => a + e.amt, 0));
+  const withdrawn = round2(E.filter(e => e.out).reduce((a, e) => a - e.amt, 0));
+  const earned = round2(E.filter(e => !e.out).reduce((a, e) => a + e.amt, 0));
+  const days = {};
+  pending.forEach(e => { const k = e.release ? new Date(e.release).toDateString() : 'entrega'; (days[k] = days[k] || { release: e.release, amt: 0, n: 0, wait: !e.release }).amt += e.amt; days[k].n++; });
+  const schedule = Object.values(days).sort((a, b) => (a.release || 9e15) - (b.release || 9e15));
+  return { E, available: Math.max(0, available), debt: available < 0 ? round2(-available) : 0, toReceive, withdrawn, earned, schedule };
+}
+const relDay = ts => { if (!ts) return 'Depois da entrega'; const d = new Date(ts), t = new Date(); const diff = Math.round((new Date(d.toDateString()) - new Date(t.toDateString())) / DAY); return diff <= 0 ? 'Hoje' : diff === 1 ? 'Amanhã' : `${WEEKDAY[d.getDay()].replace(/^./, c => c.toUpperCase())}, ${dateShort(ts)}`; };
+VIEWS.carteira = (_, u) => {
+  const L = ledger(u), back = { lojista: 'loja', mecanico: 'oficina', motoboy: 'motoboy' }[u.role];
+  return `<div class="view stack lg">
+    ${backBtn(back)}
+    <div class="pagehead"><h1>Carteira</h1><p class="muted">Seu dinheiro fica aqui. Você saca quando quiser, por PIX.</p></div>
+    <div class="wallet">
+      <span class="small">Disponível para sacar</span>
+      <b class="wbal num">${brl(L.available)}</b>
+      <button class="btn primary block" data-act="withdraw-open" ${L.available > 0 ? '' : 'disabled'}>${ico('pix')} Sacar</button>
+      ${L.debt ? `<p class="small" style="color:#FFB4B0">Uma devolução ficou maior que o saldo: <b>${brl(L.debt)}</b> serão descontados das próximas vendas.</p>` : ''}
+      <div class="wrow"><div><span class="tiny">A receber</span><b class="num">${brl(L.toReceive)}</b></div><div><span class="tiny">Já sacado</span><b class="num">${brl(L.withdrawn)}</b></div><div><span class="tiny">Total ganho</span><b class="num">${brl(L.earned)}</b></div></div>
+    </div>
+    ${L.schedule.length ? `<section class="stack" style="gap:8px"><h2>Próximos valores</h2>
+      <div class="card list" style="padding-block:4px">${L.schedule.map(d => `<div class="row between" style="padding:10px 0"><span><b>${relDay(d.release)}</b><br><span class="small muted">${d.n} ${d.n === 1 ? 'lançamento' : 'lançamentos'}${d.wait ? ' · aguardando o cliente receber' : ''}</span></span><b class="num" style="color:var(--good)">+ ${brl(d.amt)}</b></div>`).join('')}</div></section>` : ''}
+    <section class="stack" style="gap:8px"><h2>Extrato</h2>
+      ${L.E.length ? `<div class="card list" style="padding-block:4px">${L.E.slice(0, 40).map(e => { const free = e.release && e.release <= now(); return `<div class="row" style="padding:10px 0;align-items:flex-start">
+        <span class="wic ${e.out ? 'out' : e.amt < 0 ? 'neg' : ''}">${ico(e.out ? 'share' : e.amt < 0 ? 'back' : 'plus')}</span>
+        <span class="grow" style="min-width:0"><b>${esc(e.label)}</b><br><span class="small muted ellipsis" style="display:block">${esc(e.sub)}</span><span class="tiny muted">${dateShort(e.t)} ${time(e.t)}${e.out ? '' : free ? ' · liberado' : ` · libera: ${relDay(e.release).toLowerCase()}`}</span></span>
+        <b class="num" style="color:${e.amt < 0 ? 'var(--ink)' : 'var(--good)'}">${e.amt < 0 ? '−' : '+'} ${brl(Math.abs(e.amt))}</b></div>`; }).join('')}</div>` : '<div class="empty"><p>Nenhum lançamento ainda.</p></div>'}</section>
+    <div class="card flat stack" style="gap:6px"><p class="label">Chave PIX para saque</p>
+      <div class="row between"><b>${esc(u.pix || 'Nenhuma cadastrada')}</b><button class="link small" data-act="pix-edit">${u.pix ? 'Trocar' : 'Cadastrar'}</button></div>
+      <p class="small muted">${u.role === 'motoboy' ? 'Cada entrega cai na hora.' : `Vendas no PIX liberam ${CONFIG.RELEASE_PIX_DAYS ? `${CONFIG.RELEASE_PIX_DAYS} dia(s) depois da entrega` : 'na entrega'}; no cartão, ${CONFIG.RELEASE_CARD_DAYS} dias depois da venda.`}</p></div>
+    <p class="small muted" style="text-align:center">${demoFlag} · Os valores e saques desta versão são simulados.</p>
+  </div>`;
+};
+function withdrawModal() {
+  const u = me(), L = ledger(u);
+  if (!u.pix) return pixModal(true);
+  modal(`<div class="row between"><h3>Sacar</h3><button class="iconbtn" style="background:var(--surface-2);color:var(--ink)" data-act="modal-close" aria-label="Fechar">${ico('x')}</button></div>
+    <p class="small muted">Disponível: <b class="num">${brl(L.available)}</b></p>
+    <label class="field"><span>Quanto você quer sacar?</span><input class="input num" id="wd-amt" inputmode="decimal" value="${String(L.available.toFixed(2)).replace('.', ',')}"></label>
+    <div class="row wrap" style="gap:6px">${[50, 100, 200].filter(v => v < L.available).map(v => `<button class="chip" data-act="wd-fill" data-v="${v}">${brl(v)}</button>`).join('')}<button class="chip" data-act="wd-fill" data-v="${L.available}">Tudo</button></div>
+    <p class="small">Vai para a chave PIX <b>${esc(u.pix)}</b> <button class="link small" data-act="pix-edit">trocar</button></p>
+    <p class="err-msg" id="wd-err" role="alert"></p>
+    <button class="btn primary block xl" data-act="withdraw-ok">Confirmar saque</button>`);
+}
+function pixModal(thenWithdraw) {
+  const u = me();
+  modal(`<div class="row between"><h3>Chave PIX</h3><button class="iconbtn" style="background:var(--surface-2);color:var(--ink)" data-act="modal-close" aria-label="Fechar">${ico('x')}</button></div>
+    <p class="small muted">CPF, CNPJ, celular, e-mail ou chave aleatória. Precisa estar no seu nome.</p>
+    <label class="field"><span>Chave PIX</span><input class="input" id="pix-in" value="${esc(u.pix || '')}" autocomplete="off"></label>
+    <p class="err-msg" id="pix-err" role="alert"></p>
+    <button class="btn primary block" data-act="pix-save" data-then="${thenWithdraw ? '1' : ''}">Salvar chave</button>`);
+}
+
 /* ---------- Página da loja (vitrine) ---------- */
 VIEWS.vitrine = (id, u) => {
   const s = storeById(id);
@@ -1463,6 +1545,7 @@ function lojaConfig(s, orders) {
     <div class="card stack"><p class="label">Selo TURBO (30 min)</p>
       ${s.turboLost ? `<p><span class="pill bad">Perdido</span> ${s.turboLate} atrasos em entregas TURBO.</p><p class="small muted">Fale com o Partz para revisar.</p>`
       : `<p><span class="pill good">Ativo</span> ${s.turboLate || 0} de ${CONFIG.TURBO_MAX_LATE} atrasos.</p><p class="small muted">${turboLeft === 1 ? '<b>Atenção:</b> mais 1 atraso e a loja perde o TURBO.' : `Se atrasar ${CONFIG.TURBO_MAX_LATE} vezes uma entrega prometida em 30 min, a loja perde o selo automaticamente.`}</p>`}</div>
+    ${(() => { const u = me(); return `<a class="wcard" href="#carteira"><span class="wic">${ico('pix')}</span><span class="grow"><span class="small muted">Carteira · disponível para sacar</span><br><b class="num">${brl(ledger(u).available)}</b></span><span class="small" style="color:var(--rapido);font-weight:700">Ver ${ico('chev')}</span></a>`; })()}
     <div class="card stack"><p class="label">Financeiro</p>
       <div class="stats"><div class="stat"><span class="small muted">Vendas</span><b class="num">${brl(gross)}</b></div><div class="stat"><span class="small muted">Taxa Partz (${CONFIG.FEE_RATE * 100}%)</span><b class="num">${brl(fees)}</b></div>
       <div class="stat"><span class="small muted">Você recebe</span><b class="num" style="color:var(--good)">${brl(gross - fees)}</b></div><div class="stat"><span class="small muted">Patrocinado</span><b class="num">${brl(spSpent)}</b></div></div></div>
@@ -1541,6 +1624,7 @@ VIEWS.oficina = (_, u) => {
   const seen = q => q.status === 'pago' ? '<span class="pill good">Pago</span>' : q.viewedAt ? `<span class="pill info">Cliente abriu ${time(q.viewedAt)}</span>` : '<span class="pill warn">Ainda não abriu</span>';
   return `<div class="view stack lg">
     <div class="pagehead"><h1>${esc(u.workshop)}</h1><p class="muted">Peça pelo Preço Parceiro + sua mão de obra. O cliente paga por link e não vê quanto você pagou na peça.</p></div>
+    ${`<a class="wcard" href="#carteira"><span class="wic">${ico('pix')}</span><span class="grow"><span class="small muted">Carteira · disponível para sacar</span><br><b class="num">${brl(ledger(u).available)}</b></span><span class="small" style="color:var(--rapido);font-weight:700">Ver ${ico('chev')}</span></a>`}
     <div class="stats"><div class="card stat"><span class="small muted">Você recebeu</span><b class="num" style="color:var(--good)">${brl(earned)}</b></div><div class="card stat"><span class="small muted">Orçamentos pagos</span><b class="num">${paid.length} de ${qs.length}</b></div></div>
     <a class="btn primary block" href="#orcamento-novo" data-act="quote-new">${ico('plus')} Novo orçamento</a>
     ${qs.length ? `<div class="stack">${qs.map(q => `<a class="card row" style="text-decoration:none;color:inherit" href="#orcamento-${q.id}"><div class="grow stack" style="gap:4px;min-width:0"><div class="row between"><b>${esc(q.clientName)}</b>${seen(q)}</div>
@@ -1668,7 +1752,7 @@ function payQuote(id) {
   const byStore = {};
   q.items.forEach(i => { const p = productById(i.pid); if (!p) return; (byStore[p.storeId] = byStore[p.storeId] || []).push({ pid: p.id, name: p.name, qty: i.qty, unit: p.priceMec, icon: p.icon, hue: p.hue, tier: RULES.effectiveTier(p, storeById(p.storeId)) }); });
   Object.entries(byStore).forEach(([sid, lines]) => createOrder({ buyer: mech, store: storeById(sid), lines, address: dest, pay: ui.payMethod, quoteId: q.id }));
-  q.status = 'pago'; q.paidAt = now(); ui.payStep = null; pendingPay = null; save();
+  q.status = 'pago'; q.paidAt = now(); q.pay = ui.payMethod; ui.payStep = null; pendingPay = null; save();
   toast(`${ico('check')} Pagamento aprovado. Obrigado!`); go('pagar-' + id);
 }
 
@@ -1741,7 +1825,7 @@ VIEWS.motoboy = (_, u) => {
     <div class="card stack" style="gap:10px">
       <div class="row between"><div class="stat"><span class="small muted">Hoje · ${perDay[0].n} entrega(s)</span><b class="num" style="color:var(--good)">${brl(perDay[0].v)}</b></div><div class="stat" style="text-align:right"><span class="small muted">Últimos 7 dias</span><b class="num">${brl(week)}</b></div></div>
       <div class="weekbars" role="img" aria-label="Ganhos por dia nos últimos 7 dias">${perDay.slice().reverse().map(x => `<div><span class="bar" style="height:${Math.round(4 + 56 * x.v / maxV)}px"></span><span class="tiny muted">${wd[new Date(x.d).getDay()]}</span></div>`).join('')}</div>
-      <p class="small muted">PIX todo dia às 23h59 na chave <b>${esc(u.pix)}</b>.</p></div>
+      <a class="btn ghost block" href="#carteira">${ico('pix')} Carteira · ${brl(ledger(u).available)} para sacar</a></div>
   </div>`;
 };
 function routeMap(points, lines, aria) {
@@ -1799,7 +1883,10 @@ const CONFIG_FIELDS = [
   ['SPONSOR_LATE_WINDOW_DAYS', 'Atraso pausa o Patrocinado por', 'dias'],
   ['RETURN_DAYS', 'Prazo do cliente para pedir troca', 'dias'],
   ['MAX_INSTALLMENTS', 'Parcelas sem juros no cartão (máximo)', 'x'],
-  ['MIN_INSTALLMENT', 'Valor mínimo de cada parcela', 'R$']
+  ['MIN_INSTALLMENT', 'Valor mínimo de cada parcela', 'R$'],
+  ['RELEASE_PIX_DAYS', 'Venda no PIX libera na carteira (dias após a entrega)', 'dias'],
+  ['RELEASE_CARD_DAYS', 'Venda no cartão libera na carteira (dias após a venda)', 'dias'],
+  ['MIN_WITHDRAW', 'Saque mínimo', 'R$']
 ];
 function loginOwner() {
   let o = ownerUser();
@@ -1880,7 +1967,7 @@ VIEWS.admin = () => {
   const pend = DB.users.filter(u => !u.approved && !u.blocked && ['mecanico', 'lojista', 'motoboy'].includes(u.role));
   const nExtra = Object.values(DB.extra.vb).reduce((a, m) => a + m.length, 0) + Object.values(DB.extra.vm).reduce((a, m) => a + m.length, 0) + DB.extra.cats.length;
   const active = DB.orders.filter(o => !['entregue', 'recusado'].includes(o.status));
-  const tabs = [['resumo', 'Resumo'], ['pedidos', 'Pedidos', active.filter(o => o.status === 'novo').length], ['pessoas', 'Pessoas'], ['aprovacoes', 'Aprovações', pend.length], ['lojas', 'Lojas'], ['produtos', 'Produtos'], ['catalogo', 'Catálogo', nExtra], ['config', 'Configurações'], ['dados', 'Dados']];
+  const tabs = [['resumo', 'Resumo'], ['pedidos', 'Pedidos', active.filter(o => o.status === 'novo').length], ['pessoas', 'Pessoas'], ['aprovacoes', 'Aprovações', pend.length], ['lojas', 'Lojas'], ['produtos', 'Produtos'], ['catalogo', 'Catálogo', nExtra], ['carteiras', 'Carteiras'], ['config', 'Configurações'], ['dados', 'Dados']];
   const q = normTxt(ui.adminQ || '');
   const search = ph => `<label class="searchbox" style="border:1.5px solid var(--line)">${ico('search')}<input id="admin-q" type="search" value="${esc(ui.adminQ || '')}" placeholder="${ph}" data-act-input="adminq"></label>`;
   let body = '';
@@ -1972,6 +2059,16 @@ VIEWS.admin = () => {
       <button class="btn ghost block" data-act="own-save">Salvar nome</button>
       <button class="btn ghost block" data-act="logout">${ico('x')} Sair do painel</button></div>`;
   }
+  if (tab === 'carteiras') {
+    const people = DB.users.filter(u => ['lojista', 'mecanico', 'motoboy'].includes(u.role) && u.approved).map(u => ({ u, L: ledger(u) }));
+    const tot = k => people.reduce((a, x) => a + x.L[k], 0);
+    const wds = DB.withdrawals.slice().sort((a, b) => b.t - a.t).slice(0, 15);
+    body = `<div class="stats"><div class="card stat"><span class="small muted">Disponível nas carteiras</span><b class="num">${brl(tot('available'))}</b></div><div class="card stat"><span class="small muted">A liberar</span><b class="num">${brl(tot('toReceive'))}</b></div><div class="card stat"><span class="small muted">Já sacado</span><b class="num">${brl(tot('withdrawn'))}</b></div><div class="card stat"><span class="small muted">Saques</span><b class="num">${DB.withdrawals.length}</b></div></div>
+      <p class="small muted">Quanto cada loja, oficina e motoboy tem para receber. Em produção esse dinheiro fica na subconta de cada um no parceiro de pagamento, não no caixa do Partz.</p>
+      ${people.map(({ u, L }) => `<div class="card row"><span class="avatar">${esc(initials(displayName(u)))}</span><span class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(displayName(u))}</b><span class="small muted">${ROLE_NAME[u.role]} · a receber ${brl(L.toReceive)} · sacado ${brl(L.withdrawn)}</span></span><b class="num">${brl(L.available)}</b></div>`).join('')}
+      <p class="label" style="margin-top:8px">Últimos saques</p>
+      ${wds.map(w => { const u = userById(w.userId); return `<div class="card flat row between small"><span>${esc(u ? displayName(u) : '?')} · PIX ${esc(w.pix)}<br><span class="muted">${dateShort(w.t)} ${time(w.t)}</span></span><b class="num">${brl(w.amount)}</b></div>`; }).join('') || '<p class="small muted">Nenhum saque ainda.</p>'}`;
+  }
   if (tab === 'dados') {
     body = `<div class="card stack"><p class="label">Cópia de segurança</p>
       <p class="small">Baixe tudo (pessoas, lojas, peças, pedidos, configurações) num arquivo. Serve para guardar ou passar para outro aparelho.</p>
@@ -1999,6 +2096,7 @@ VIEWS.conta = (_, u) => {
       ${['cliente', 'mecanico'].includes(u.role) ? row(`${ico('pin')}<span class="grow">Meus endereços<br><span class="small muted ellipsis">${esc(ui.address.label)}</span></span>`, 'data-act="addr"') : ''}
       ${ui.installEvt ? row(`${ico('plus')}<span class="grow">Instalar o app na tela inicial</span>`, 'data-act="install"') : ''}
       ${isIOS ? `<div class="menurow">${ico('share')}<span class="grow small">No iPhone: toque em Compartilhar e depois em “Adicionar à Tela de Início”.</span></div>` : ''}
+      ${['lojista', 'mecanico', 'motoboy'].includes(u.role) ? row(`${ico('pix')}<span class="grow">Carteira<br><span class="small muted">${brl(ledger(u).available)} para sacar</span></span>`, 'href="#carteira"') : ''}
       ${row(`${ico('chat')}<span class="grow">Ajuda pelo WhatsApp</span>`, `href="${waLink(CONFIG.PARTZ_WHATSAPP, 'Olá! Preciso de ajuda com o Partz.')}" target="_blank" rel="noopener"`)}
       ${row(`${ico('info')}<span class="grow">Rever as dicas das telas</span>`, 'data-act="tips-reset"')}
       ${u.role === 'admin' ? row(`${ico('shield')}<span class="grow">Painel do dono</span>`, 'href="#admin"') : ''}
@@ -2436,6 +2534,21 @@ const ACTIONS = {
     const name = $('#own-name').value.trim(), price = parseMoney($('#own-price').value);
     if (!name || !(price > 0)) return toast('Digite o nome e o valor da peça da oficina.');
     ui.quote.own = (ui.quote.own || []).concat({ name, price, qty: 1 }); render();
+  },
+  'withdraw-open': () => withdrawModal(),
+  'wd-fill': el => { $('#wd-amt').value = String((+el.dataset.v).toFixed(2)).replace('.', ','); },
+  'withdraw-ok': () => {
+    const u = me(), L = ledger(u), v = parseMoney($('#wd-amt').value), err = $('#wd-err');
+    if (!(v > 0)) { err.textContent = 'Digite o valor.'; return; }
+    if (v < CONFIG.MIN_WITHDRAW && v < L.available) { err.textContent = `O saque mínimo é ${brl(CONFIG.MIN_WITHDRAW)}.`; return; }
+    if (v > L.available + 0.001) { err.textContent = `Você tem ${brl(L.available)} disponível.`; return; }
+    DB.withdrawals.push({ id: uid('w'), userId: u.id, amount: v, pix: u.pix, t: now() }); save(); modal(''); render();
+    toast(`${ico('check')} Saque de ${brl(v)} enviado para ${esc(u.pix)} (simulado)`, '', 4500);
+  },
+  'pix-edit': () => pixModal(false),
+  'pix-save': el => {
+    const v = $('#pix-in').value.trim(); if (v.length < 5) { $('#pix-err').textContent = 'Digite uma chave PIX válida.'; return; }
+    me().pix = v; save(); if (el.dataset.then) return withdrawModal(); modal(''); render(); toast(`${ico('check')} Chave PIX salva`);
   },
   'own-rm': el => { ui.quote.own.splice(+el.dataset.k, 1); render(); },
   'tpl-use': el => { const t = DB.templates.find(x => x.id === el.dataset.id); Object.assign(ui.quote, { service: t.service, labor: String(t.labor).replace('.', ','), items: t.items.map(i => ({ ...i })), own: (t.own || []).map(i => ({ ...i })) }); render(); toast(`${ico('check')} Modelo “${esc(t.name)}” carregado`); },
