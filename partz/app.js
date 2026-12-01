@@ -29,23 +29,46 @@ const TIERS = {
 };
 const TIER_ORDER = ['turbo', 'rapido', 'normal'];
 const CATS = ['Freios', 'Motor', 'Filtros', 'Suspensão', 'Elétrica', 'Iluminação', 'Estética', 'Acessórios'];
-const CARS = {
-  Chevrolet: ['Onix', 'Prisma', 'Tracker', 'S10', 'Celta'],
-  Volkswagen: ['Gol', 'Polo', 'T-Cross', 'Saveiro', 'Fox'],
-  Fiat: ['Argo', 'Mobi', 'Strada', 'Toro', 'Uno'],
-  Hyundai: ['HB20', 'Creta'],
-  Toyota: ['Corolla', 'Hilux', 'Yaris'],
-  Honda: ['Civic', 'Fit', 'HR-V', 'City'],
-  Renault: ['Kwid', 'Sandero', 'Duster'],
-  Ford: ['Ka', 'Ranger', 'EcoSport']
-};
-/* Consulta de placa de demonstração. Em produção: API de consulta veicular. */
-const PLATES = {
-  BRA2E19: { brand: 'Chevrolet', model: 'Onix', year: 2019 },
-  RIO4A21: { brand: 'Hyundai', model: 'HB20', year: 2021 },
-  GOL1B16: { brand: 'Volkswagen', model: 'Gol', year: 2016 },
-  FIA9C22: { brand: 'Fiat', model: 'Strada', year: 2022 },
-  CRL3D20: { brand: 'Toyota', model: 'Corolla', year: 2020 }
+/* Tipos de veículo e catálogo base. Marcas e modelos que faltarem os usuários adicionam pelo app. */
+const VTYPES = ['Carro', 'Moto', 'Van', 'Caminhão'];
+const VICON = { Carro: 'car', Moto: 'bike', Van: 'van', Caminhão: 'truck' };
+const VEHICLES = {
+  Carro: {
+    Chevrolet: ['Onix', 'Prisma', 'Tracker', 'S10', 'Celta'],
+    Volkswagen: ['Gol', 'Polo', 'T-Cross', 'Saveiro', 'Fox'],
+    Fiat: ['Argo', 'Mobi', 'Strada', 'Toro', 'Uno'],
+    Hyundai: ['HB20', 'Creta'],
+    Toyota: ['Corolla', 'Hilux', 'Yaris'],
+    Honda: ['Civic', 'Fit', 'HR-V', 'City'],
+    Renault: ['Kwid', 'Sandero', 'Duster'],
+    Ford: ['Ka', 'Ranger', 'EcoSport']
+  },
+  Moto: {
+    Honda: ['CG 160', 'Biz 125', 'Pop 110i', 'CB 300F', 'XRE 300', 'PCX 160', 'NXR 160 Bros'],
+    Yamaha: ['Factor 150', 'Fazer 250', 'NMax 160', 'Lander 250', 'Crosser 150', 'MT-03'],
+    Suzuki: ['Burgman 125', 'V-Strom 650'],
+    Kawasaki: ['Ninja 400', 'Z400'],
+    BMW: ['G 310 R', 'F 850 GS'],
+    Shineray: ['Jet 50', 'XY 150']
+  },
+  Van: {
+    Fiat: ['Ducato', 'Fiorino', 'Doblò'],
+    'Mercedes-Benz': ['Sprinter', 'Vito'],
+    Renault: ['Master', 'Kangoo'],
+    Peugeot: ['Boxer', 'Partner', 'Expert'],
+    'Citroën': ['Jumper', 'Jumpy'],
+    Ford: ['Transit'],
+    Hyundai: ['HR'],
+    Kia: ['Bongo']
+  },
+  'Caminhão': {
+    'Mercedes-Benz': ['Accelo', 'Atego', 'Axor'],
+    Volkswagen: ['Delivery', 'Constellation'],
+    Ford: ['Cargo'],
+    Iveco: ['Daily', 'Tector'],
+    Volvo: ['VM', 'FH'],
+    Scania: ['P 320', 'R 450']
+  }
 };
 const STATUS = {
   novo: 'Pedido novo', preparando: 'Loja separando a peça', aguardando_motoboy: 'Procurando motoboy',
@@ -89,8 +112,9 @@ const RULES = {
   },
   compatible(p, car) {
     if (!car) return true;
-    if (p.universal) return true;
-    return (p.compat || []).some(c => c.brand === car.brand && c.model === car.model && (!car.year || (car.year >= c.from && car.year <= c.to)));
+    if (p.universal) return !p.forTypes || !p.forTypes.length || p.forTypes.includes(car.type || 'Carro');
+    const t = car.type || 'Carro';
+    return (p.compat || []).some(c => (c.type || 'Carro') === t && c.brand === car.brand && c.model === car.model && (!car.year || (car.year >= c.from && car.year <= c.to)));
   }
 };
 
@@ -185,6 +209,9 @@ const I = {
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   store: '<path d="M4 9l1.5-5h13L20 9"/><path d="M4 9h16v1.5a3 3 0 0 1-5.3 2 3 3 0 0 1-5.4 0A3 3 0 0 1 4 10.5z"/><path d="M5 13v8h14v-8M10 21v-4h4v4"/>',
   wrench: '<path d="M14.7 6.3a4 4 0 0 0 5 5L11 20a2.1 2.1 0 0 1-3-3l8.7-8.7a4 4 0 0 0-2-2z"/><path d="M14.7 6.3L17 4"/>',
+  car: '<path d="M5 11l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11"/><path d="M3 16v-3a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3h-2"/><path d="M5 16H3"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/><path d="M9.3 16.5h5.4"/>',
+  van: '<path d="M2 16V7a1 1 0 0 1 1-1h12.5l5.5 5.5V16h-2"/><path d="M15 6v5.5h6M2 11.5h13"/><circle cx="6.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/><path d="M8.3 16.5h6.4M2 16h2.7"/>',
+  truck: '<path d="M2 15.5V6h11v9.5M13 9h4.5l3.5 3.5v3h-1.5"/><circle cx="6" cy="16.5" r="1.8"/><circle cx="17" cy="16.5" r="1.8"/><path d="M7.8 16.5h7.4M2 15.5h2.2"/>',
   bike: '<circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/><path d="M5.5 17l4-7h5.5l3.5 7M9.5 10L8 7H5.5M15 10l1.5-4H19"/>',
   shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
   cart: '<path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 8H6.2"/><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/>',
@@ -228,9 +255,11 @@ function seed() {
     st('s4', 'Rei do Filtro Vila Mariana', '44.555.666/0001-60', 'Rua Domingos de Morais, 2100 · Vila Mariana', '11911110004', -23.5880, -46.6380, 4.1, 77, { sponsorUntil: t + 5 * DAY }),
     st('s5', 'Brilho Auto Estética', '55.666.777/0001-95', 'Av. Ibirapuera, 2300 · Moema', '11911110005', -23.6010, -46.6650, 4.7, 241),
     st('s6', 'Auto Elétrica Consolação', '66.777.888/0001-20', 'Rua da Consolação, 2550 · Consolação', '11911110006', -23.5530, -46.6600, 4.5, 133, { deliveryMode: 'propria' }),
+    st('s8', 'Moto Peças Bela Vista', '88.999.000/0001-50', 'Rua Santo Antônio, 820 · Bela Vista', '11911110008', -23.5555, -46.6480, 4.7, 164),
     st('s7', 'Turbo Peças Liberdade', '77.888.999/0001-54', 'Rua Galvão Bueno, 300 · Liberdade', '11911110007', -23.5580, -46.6350, 0, 0, { approved: false, createdAt: t - 2 * 3600000 })
   ];
-  const C = (brand, model, from, to) => ({ brand, model, from, to });
+  const C = (brand, model, from, to, type = 'Carro') => ({ type, brand, model, from, to });
+  const M = (brand, model, from, to) => C(brand, model, from, to, 'Moto'), V = (brand, model, from, to) => C(brand, model, from, to, 'Van'), K = (brand, model, from, to) => C(brand, model, from, to, 'Caminhão');
   const pr = (id, storeId, name, cat, icon, hue, compat, priceMec, priceCli, tier, extra = {}) => ({
     id, storeId, name, cat, icon, hue, compat: compat === 'U' ? [] : compat, universal: compat === 'U', priceMec, priceCli,
     inStock: true, tier, sponsored: false, photo: '', createdAt: t - 20 * DAY, ...extra
@@ -244,28 +273,38 @@ function seed() {
     pr('p6', 's3', 'Kit embreagem LUK', 'Motor', '⚙️', 220, [C('Volkswagen', 'Gol', 2008, 2023), C('Volkswagen', 'Saveiro', 2009, 2023)], 420, 560, 'normal'),
     pr('p7', 's1', 'Amortecedor dianteiro Cofap (par)', 'Suspensão', '🔩', 260, [C('Hyundai', 'HB20', 2013, 2025)], 380, 499, 'rapido'),
     pr('p8', 's2', 'Disco de freio dianteiro Fremax (par)', 'Freios', '💿', 190, [C('Volkswagen', 'Gol', 2008, 2023), C('Volkswagen', 'Polo', 2018, 2025)], 150, 210, 'rapido'),
-    pr('p9', 's6', 'Bateria Moura 60Ah', 'Elétrica', '🔋', 130, 'U', 450, 589, 'turbo'),
-    pr('p10', 's6', 'Lâmpada LED H4 6000K (par)', 'Iluminação', '💡', 50, 'U', 89, 139, 'turbo'),
+    pr('p9', 's6', 'Bateria Moura 60Ah', 'Elétrica', '🔋', 130, 'U', 450, 589, 'turbo', { forTypes: ['Carro', 'Van'] }),
+    pr('p10', 's6', 'Lâmpada LED H4 6000K (par)', 'Iluminação', '💡', 50, 'U', 89, 139, 'turbo', { forTypes: ['Carro', 'Moto', 'Van'] }),
     pr('p11', 's5', 'Cera de carnaúba 300 g', 'Estética', '✨', 35, 'U', 38, 59, 'rapido'),
-    pr('p12', 's5', 'Aromatizante Carro Novo', 'Acessórios', '🌲', 110, 'U', 9, 19, 'turbo'),
-    pr('p13', 's5', 'Kit limpeza de banco (espuma + escova)', 'Estética', '🧽', 280, 'U', 45, 79, 'rapido'),
+    pr('p12', 's5', 'Aromatizante Carro Novo', 'Acessórios', '🌲', 110, 'U', 9, 19, 'turbo', { forTypes: ['Carro', 'Van', 'Caminhão'] }),
+    pr('p13', 's5', 'Kit limpeza de banco (espuma + escova)', 'Estética', '🧽', 280, 'U', 45, 79, 'rapido', { forTypes: ['Carro', 'Van', 'Caminhão'] }),
     pr('p14', 's3', 'Velas de ignição NGK (jogo com 4)', 'Motor', '⚡', 20, [C('Chevrolet', 'Onix', 2013, 2025), C('Hyundai', 'HB20', 2013, 2025), C('Fiat', 'Argo', 2017, 2025)], 76, 112, 'turbo'),
-    pr('p15', 's1', 'Óleo 5W30 sintético 1 L', 'Motor', '🛢️', 45, 'U', 32, 46, 'turbo'),
+    pr('p15', 's1', 'Óleo 5W30 sintético 1 L', 'Motor', '🛢️', 45, 'U', 32, 46, 'turbo', { forTypes: ['Carro', 'Van'] }),
     pr('p16', 's4', 'Correia dentada Gates', 'Motor', '➰', 300, [C('Fiat', 'Strada', 2017, 2025), C('Fiat', 'Argo', 2017, 2025)], 85, 129, 'normal', { inStock: false }),
     pr('p17', 's2', 'Pastilha de freio dianteira Cobreq', 'Freios', '🛞', 15, [C('Toyota', 'Corolla', 2015, 2025)], 130, 179, 'rapido'),
     pr('p18', 's3', 'Filtro de ar do motor Tecfil', 'Filtros', '🌀', 170, [C('Toyota', 'Corolla', 2015, 2025), C('Fiat', 'Strada', 2020, 2025)], 45, 69, 'turbo'),
     pr('p19', 's1', 'Pastilha de freio dianteira Cobreq', 'Freios', '🛞', 8, [C('Fiat', 'Strada', 2020, 2025), C('Fiat', 'Argo', 2017, 2025)], 92, 132, 'turbo'),
-    pr('p20', 's6', 'Palheta limpador Bosch Aerofit (par)', 'Acessórios', '🌧️', 210, 'U', 42, 69, 'turbo'),
+    pr('p20', 's6', 'Palheta limpador Bosch Aerofit (par)', 'Acessórios', '🌧️', 210, 'U', 42, 69, 'turbo', { forTypes: ['Carro', 'Van', 'Caminhão'] }),
     pr('p21', 's3', 'Pastilha de freio dianteira Cobreq', 'Freios', '🛞', 8, [C('Chevrolet', 'Onix', 2013, 2025)], 101, 134, 'rapido'),
+    pr('p23', 's8', 'Kit relação DID (coroa, pinhão e corrente)', 'Motor', '⛓️', 25, [M('Honda', 'CG 160', 2016, 2025), M('Honda', 'NXR 160 Bros', 2016, 2025)], 145, 199, 'turbo', { sponsored: true }),
+    pr('p24', 's8', 'Pastilha de freio dianteira moto Cobreq', 'Freios', '🛞', 350, [M('Honda', 'CG 160', 2016, 2025), M('Yamaha', 'Fazer 250', 2018, 2025), M('Yamaha', 'Factor 150', 2016, 2025)], 28, 45, 'turbo'),
+    pr('p25', 's8', 'Óleo 4T 10W30 semissintético 1 L', 'Motor', '🛢️', 40, [M('Honda', 'CG 160', 2010, 2025), M('Honda', 'Biz 125', 2010, 2025), M('Honda', 'Pop 110i', 2015, 2025), M('Yamaha', 'Factor 150', 2010, 2025), M('Yamaha', 'Fazer 250', 2010, 2025)], 24, 36, 'turbo'),
+    pr('p26', 's1', 'Vela de ignição NGK moto', 'Motor', '⚡', 20, [M('Honda', 'CG 160', 2016, 2025), M('Honda', 'Biz 125', 2010, 2025), M('Yamaha', 'Factor 150', 2016, 2025)], 18, 29, 'rapido'),
+    pr('p27', 's6', 'Bateria Moura 5Ah moto', 'Elétrica', '🔋', 140, [M('Honda', 'CG 160', 2016, 2025), M('Honda', 'Biz 125', 2010, 2025), M('Yamaha', 'Fazer 250', 2010, 2025)], 160, 229, 'turbo'),
+    pr('p28', 's2', 'Pastilha de freio dianteira Sprinter', 'Freios', '🛞', 12, [V('Mercedes-Benz', 'Sprinter', 2012, 2025)], 210, 289, 'rapido'),
+    pr('p29', 's3', 'Filtro de óleo Tecfil (Ducato, Boxer, Jumper)', 'Filtros', '🛢️', 45, [V('Fiat', 'Ducato', 2010, 2025), V('Peugeot', 'Boxer', 2010, 2025), V('Citroën', 'Jumper', 2010, 2025)], 32, 49, 'turbo'),
+    pr('p30', 's1', 'Amortecedor traseiro Fiorino', 'Suspensão', '🔩', 260, [V('Fiat', 'Fiorino', 2014, 2025)], 190, 259, 'rapido'),
+    pr('p31', 's4', 'Amortecedor dianteiro VW Delivery', 'Suspensão', '🔩', 230, [K('Volkswagen', 'Delivery', 2012, 2025)], 390, 520, 'normal'),
     pr('p22', 's2', 'Filtro de óleo Tecfil PSL55', 'Filtros', '🛢️', 40, [C('Chevrolet', 'Onix', 2013, 2025), C('Chevrolet', 'Prisma', 2013, 2020)], 17, 27, 'rapido')
   ];
   const users = [
     { id: 'u_admin', role: 'admin', name: 'Dono do Partz', whatsapp: '(21) 95924-0452', approved: true, createdAt: t - 90 * DAY },
-    { id: 'u_cli', role: 'cliente', name: 'Ana Souza', cpf: '529.982.247-25', whatsapp: '(11) 98888-1001', plate: 'BRA2E19', approved: true, createdAt: t - 30 * DAY },
+    { id: 'u_cli', role: 'cliente', name: 'Ana Souza', cpf: '529.982.247-25', whatsapp: '(11) 98888-1001', approved: true, createdAt: t - 30 * DAY, cars: [{ type: 'Carro', brand: 'Chevrolet', model: 'Onix', year: 2019 }, { type: 'Moto', brand: 'Honda', model: 'CG 160', year: 2021 }] },
     { id: 'u_mec', role: 'mecanico', name: 'Carlos Mendes', doc: '11.444.777/0001-61', workshop: 'Oficina do Carlão', address: 'Rua Frei Caneca, 900 · Consolação', lat: -23.5570, lng: -46.6520, whatsapp: '(11) 97777-2002', approved: true, createdAt: t - 40 * DAY },
     { id: 'u_mec2', role: 'mecanico', name: 'Juliano Freitas', doc: '390.533.447-05', workshop: 'JF Motors', address: 'Rua Vergueiro, 1500', whatsapp: '(11) 97777-3003', facade: '', approved: false, createdAt: t - 5 * 3600000 },
     { id: 'u_loj1', role: 'lojista', name: 'Marcos (Auto Peças Paulista)', storeId: 's1', approved: true, createdAt: t - 60 * DAY },
     { id: 'u_loj3', role: 'lojista', name: 'Paula (Mega Parts)', storeId: 's3', approved: true, createdAt: t - 60 * DAY },
+    { id: 'u_loj8', role: 'lojista', name: 'Beto (Moto Peças)', storeId: 's8', approved: true, createdAt: t - 50 * DAY },
     { id: 'u_loj7', role: 'lojista', name: 'Turbo Peças Liberdade', storeId: 's7', approved: false, createdAt: t - 2 * 3600000 },
     { id: 'u_moto', role: 'motoboy', name: 'Rafa Lima', cpf: '153.509.460-56', whatsapp: '(11) 96666-4004', pix: 'rafa.lima@email.com', bikePlate: 'MTB4E12', lat: -23.5600, lng: -46.6520, online: true, approved: true, createdAt: t - 20 * DAY },
     { id: 'u_moto2', role: 'motoboy', name: 'Diego Alves', cpf: '286.255.878-87', whatsapp: '(11) 96666-5005', pix: '11966665005', bikePlate: 'DGA2C33', approved: false, createdAt: t - 3600000 }
@@ -286,7 +325,7 @@ function seed() {
       total: round2(subtotal + RULES.deliveryFee(mode, dist))
     };
   };
-  const [cli, mec, moto] = [users[1], users[2], users[7]];
+  const [cli, mec, moto] = ['u_cli', 'u_mec', 'u_moto'].map(id => users.find(u => u.id === id));
   const it = (pid, qty, mecPrice) => { const p = products.find(x => x.id === pid); return { pid, name: p.name, qty, unit: mecPrice ? p.priceMec : p.priceCli, icon: p.icon, hue: p.hue }; };
   const orders = [
     mk(1038, cli, 's1', [it('p4', 1), it('p15', 4)], 'partz', 'entregue', 60 * 26, { deliveredAt: t - 60 * 26 * 60000 + 24 * 60000, courierId: 'u_moto', rated: 5 }),
@@ -298,17 +337,18 @@ function seed() {
   orders[3].history.push({ s: 'preparando', t: t - 7 * 60000 }, { s: 'aguardando_motoboy', t: t - 2 * 60000 });
   const videos = [
     { id: 'v1', authorId: 'u_loj_s5', storeId: 's5', authorName: 'Brilho Auto Estética', productId: 'p13', hook: 'Banco <em>encardido</em>? 60 segundos.', caption: 'Espuma ativa + escova macia. Sem molhar a espuma do banco. Funciona em tecido e couro.', likes: 1840, hue: 280, icon: '🧽', createdAt: t - 2 * DAY },
+    { id: 'v6', authorId: 'u_loj8', storeId: 's8', authorName: 'Moto Peças Bela Vista', productId: 'p23', hook: 'Corrente <em>batendo</em>? Troca o kit.', caption: 'Kit relação completo para CG 160 e Bros. Coroa, pinhão e corrente juntos duram mais.', likes: 1290, hue: 15, icon: '🏍️', createdAt: t - 0.5 * DAY },
     { id: 'v2', authorId: 'u_loj_s6', storeId: 's6', authorName: 'Auto Elétrica Consolação', productId: 'p10', hook: 'Farol <em>amarelado</em> nunca mais', caption: 'LED H4 6000K, encaixe direto, sem mexer na fiação. Antes e depois na rua escura.', likes: 3210, hue: 210, icon: '💡', createdAt: t - DAY },
     { id: 'v3', authorId: 'u_mec', mechanicId: 'u_mec', authorName: 'Oficina do Carlão', productId: 'p11', hook: 'Brilho de <em>espelho</em> com cera', caption: 'Dica do Carlão: aplica na sombra, círculos pequenos, tira com microfibra seca.', likes: 920, hue: 30, icon: '✨', createdAt: t - 3 * DAY },
     { id: 'v4', authorId: 'u_loj_s5', storeId: 's5', authorName: 'Brilho Auto Estética', productId: 'p12', hook: 'Cheirinho de <em>carro novo</em>', caption: 'O mais pedido da loja. Dura 45 dias. Chega em 30 minutos.', likes: 4475, hue: 120, icon: '🌲', createdAt: t - 4 * DAY },
     { id: 'v5', authorId: 'u_loj_s6', storeId: 's6', authorName: 'Auto Elétrica Consolação', productId: 'p9', hook: 'Carro <em>não pega</em>? A gente leva.', caption: 'Bateria Moura 60Ah com troca na hora. Leva a velha pra descarte correto.', likes: 610, hue: 0, icon: '🔋', createdAt: t - 5 * DAY }
   ];
   const quotes = [
-    { id: 'q1', mechanicId: 'u_mec', clientName: 'Roberto Lima', clientPhone: '(11) 95555-6006', plate: 'RIO4A21', car: PLATES.RIO4A21, service: 'Troca dos amortecedores dianteiros e alinhamento',
+    { id: 'q1', mechanicId: 'u_mec', clientName: 'Roberto Lima', clientPhone: '(11) 95555-6006', car: { type: 'Carro', brand: 'Hyundai', model: 'HB20', year: 2021 }, service: 'Troca dos amortecedores dianteiros e alinhamento',
       items: [{ pid: 'p7', qty: 1 }], labor: 220, delivery: [{ storeId: 's1', fee: RULES.deliveryFee('partz', km(stores[0], users[2])) }], status: 'pago', createdAt: t - 2 * DAY, paidAt: t - 2 * DAY + 3600000 }
   ];
   quotes[0].partsCost = 380; quotes[0].total = round2(380 + 220 + quotes[0].delivery[0].fee);
-  const requests = [{ id: 'r1', buyerId: 'u_cli', buyerName: 'Ana Souza', car: { plate: 'BRA2E19', ...PLATES.BRA2E19 }, text: 'Quebrou a capa do retrovisor do lado do motorista. Qual é a peça certa?', photo: '', address: addrCli, replies: [], status: 'aberta', createdAt: t - 6 * 60000 }];
+  const requests = [{ id: 'r1', buyerId: 'u_cli', buyerName: 'Ana Souza', car: { type: 'Carro', brand: 'Chevrolet', model: 'Onix', year: 2019 }, text: 'Quebrou a capa do retrovisor do lado do motorista. Qual é a peça certa?', photo: '', address: addrCli, replies: [], status: 'aberta', createdAt: t - 6 * 60000 }];
   const reviews = [
     { storeId: 's1', orderId: 'o1038', n: 5, text: 'Peça certa e chegou em 20 minutos.', name: 'Ana', t: t - 25 * 3600000 },
     { storeId: 's1', n: 4, text: 'Tudo certo, só a embalagem veio amassada.', name: 'Rodrigo', t: t - 3 * DAY },
@@ -321,17 +361,18 @@ function seed() {
 const normTxt = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const sortPt = a => a.slice().sort((x, y) => x.localeCompare(y, 'pt-BR'));
 const cleanName = s => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s === s.toLowerCase() ? s.replace(/(^|[\s-])\S/g, m => m.toUpperCase()) : s; };
-const carBrands = () => sortPt([...new Set([...Object.keys(CARS), ...DB.extra.brands])]);
-const carModels = b => b ? sortPt([...new Set([...(CARS[b] || []), ...(DB.extra.models[b] || [])])]) : [];
+const vBrands = (t = 'Carro') => sortPt([...new Set([...Object.keys(VEHICLES[t] || {}), ...(DB.extra.vb[t] || [])])]);
+const vModels = (t = 'Carro', b) => b ? sortPt([...new Set([...((VEHICLES[t] || {})[b] || []), ...(DB.extra.vm[t + '|' + b] || [])])]) : [];
 const allCats = () => [...CATS, ...DB.extra.cats.filter(c => !CATS.includes(c))];
-const lookupPlate = p => (p && (PLATES[p] || (DB.plates || {})[p])) || null;
 
 /* ============================ ESTADO ============================ */
 const KEY = 'partz:db:v2';
 let DB = loadDB();
 Object.assign(CONFIG, DB.config);
 function loadDB() { let d = null; const raw = safe.get(KEY); if (raw) { try { d = JSON.parse(raw); } catch (e) {} } return migrate(d || seed()); }
-function migrate(d) { d.extra = d.extra || {}; d.extra.brands = d.extra.brands || []; d.extra.models = d.extra.models || {}; d.extra.cats = d.extra.cats || []; d.plates = d.plates || {}; d.requests = d.requests || []; d.reviews = d.reviews || []; d.templates = d.templates || []; d.owner = d.owner || {}; d.config = d.config || {};
+function migrate(d) { d.extra = d.extra || {}; d.extra.vb = d.extra.vb || {}; d.extra.vm = d.extra.vm || {};
+  if (d.extra.brands) { d.extra.vb.Carro = [...new Set([...(d.extra.vb.Carro || []), ...d.extra.brands])]; Object.entries(d.extra.models || {}).forEach(([b, ms]) => { d.extra.vm['Carro|' + b] = [...new Set([...(d.extra.vm['Carro|' + b] || []), ...ms])]; }); delete d.extra.brands; delete d.extra.models; }
+  (d.users || []).forEach(u => { if (u.plate && !u.cars) u.cars = []; delete u.plate; (u.cars || []).forEach(c => { c.type = c.type || 'Carro'; delete c.plate; }); }); d.extra.cats = d.extra.cats || []; delete d.plates; d.requests = d.requests || []; d.reviews = d.reviews || []; d.templates = d.templates || []; d.owner = d.owner || {}; d.config = d.config || {};
   d.orders.forEach(o => { if (!o.deliveryCode) o.deliveryCode = newCode(); }); return d; }
 let bc = null; try { bc = new BroadcastChannel('partz'); } catch (e) {}
 function save() { DB.rev = (DB.rev || 0) + 1; safe.set(KEY, JSON.stringify(DB)); try { bc && bc.postMessage({ t: 'db' }); } catch (e) {} checkAlerts(true); }
@@ -355,7 +396,8 @@ const ui = {
 };
 function loadCart() { try { return JSON.parse(safe.get('partz:cart') || '[]'); } catch (e) { return []; } }
 function saveCart() { safe.set('partz:cart', JSON.stringify(ui.cart)); }
-(function initCar() { const u = me(); if (u && u.plate && lookupPlate(u.plate)) ui.car = { plate: u.plate, ...lookupPlate(u.plate) }; })();
+const firstVehicle = u => { const g = garage(u); return g.length ? { ...g[0] } : null; };
+(function initCar() { const u = me(); if (u) ui.car = firstVehicle(u); })();
 
 /* ============================ ALERTAS (som de PEDIDO NOVO) ============================ */
 let actx = null;
@@ -418,6 +460,7 @@ const stars = s => s.ratingCount ? `<span class="stars">★ ${fmtRating(RULES.ra
 const photo = (p, cls = '') => p.photo ? `<img class="ph ${cls}" src="${esc(p.photo)}" alt="">` : `<div class="ph ph-art ${cls}" style="--h:${p.hue || 40}" aria-hidden="true"><span>${p.icon || '🔧'}</span></div>`;
 const plateTag = (p, sm = true) => p ? `<span class="plate ${sm ? 'sm' : ''}"><b>${esc(fmtPlate(p))}</b></span>` : '';
 const carName = c => c ? `${c.brand} ${c.model}${c.year ? ' ' + c.year : ''}` : '';
+const vehIcon = c => ico(VICON[(c && c.type) || 'Carro'] || 'car');
 const backBtn = (to, label = 'Voltar') => `<button class="back" data-go="${to}">${ico('back')} ${label}</button>`;
 const initials = n => String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 const demoFlag = '<span class="demo-flag">Modo demonstração</span>';
@@ -433,14 +476,14 @@ function productOptions() {
   return list.map(p => ({ v: p.id, l: p.name, sub: storeById(p.storeId).name }));
 }
 const COMBO = {
-  brand:   { title: 'Marca do carro', add: 'nova marca', opts: () => carBrands().map(v => ({ v, l: v })) },
-  model:   { title: 'Modelo', add: 'novo modelo', needsParent: 'Escolha a marca primeiro.', opts: p => carModels(p).map(v => ({ v, l: v })) },
+  brand:   { title: 'Marca', add: 'nova marca', opts: (p, t) => vBrands(t).map(v => ({ v, l: v })) },
+  model:   { title: 'Modelo', add: 'novo modelo', needsParent: 'Escolha a marca primeiro.', opts: (p, t) => vModels(t, p).map(v => ({ v, l: v })) },
   cat:     { title: 'Categoria', add: 'nova categoria', opts: () => allCats().map(v => ({ v, l: v })) },
   product: { title: 'Produto', opts: productOptions, link: () => (me() || {}).role === 'lojista' ? ['loja-produto-novo', 'Cadastrar nova peça'] : null }
 };
-function combo({ id, name = '', value = '', label = '', kind, parent = '', placeholder = 'Escolher', bind = '' }) {
+function combo({ id, name = '', value = '', label = '', kind, parent = '', vtype = '', placeholder = 'Escolher', bind = '' }) {
   return `<span class="combo"><input type="hidden" id="${id}" ${name ? `name="${name}"` : ''} value="${esc(value)}" ${bind ? `data-bind="${bind}" data-rerender` : ''}>` +
-    `<button type="button" class="input combo-btn" data-act="combo-open" data-for="${id}" data-kind="${kind}" ${parent ? `data-parent="${parent}"` : ''} data-ph="${esc(placeholder)}" aria-haspopup="dialog">` +
+    `<button type="button" class="input combo-btn" data-act="combo-open" data-for="${id}" data-kind="${kind}" ${parent ? `data-parent="${parent}"` : ''} ${vtype ? `data-vtype="${vtype}"` : ''} data-ph="${esc(placeholder)}" aria-haspopup="dialog">` +
     `<span class="${value ? '' : 'ph-txt'}">${esc(label || value || placeholder)}</span>${ico('chev')}</button></span>`;
 }
 function setComboValue(id, v, l) {
@@ -453,13 +496,13 @@ function setComboValue(id, v, l) {
 }
 function comboFill(q) {
   const c = ui.combo, k = COMBO[c.kind], nq = normTxt(q), list = $('#combo-list'); if (!list) return;
-  const opts = k.opts(c.parent), cur = (document.getElementById(c.forId) || {}).value;
+  const opts = k.opts(c.parent, c.vtype), cur = (document.getElementById(c.forId) || {}).value;
   const shown = nq ? opts.filter(o => normTxt(o.l + ' ' + (o.sub || '')).includes(nq)) : opts;
   const exact = opts.some(o => normTxt(o.l) === nq);
   let h = shown.map(o => `<button type="button" class="opt ${o.v === cur ? 'on' : ''}" role="option" aria-selected="${o.v === cur}" data-act="combo-pick" data-v="${esc(o.v)}" data-l="${esc(o.l)}"><span class="grow">${esc(o.l)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span>${o.v === cur ? ico('check') : ''}</button>`).join('');
   if (!shown.length) h += `<p class="small muted" style="padding:10px 4px">Nada encontrado${q.trim() ? ` para “${esc(q.trim())}”` : ''}.</p>`;
   if (k.add) {
-    if (nq && !exact) h += `<button type="button" class="opt add" data-act="combo-add" data-v="${esc(cleanName(q))}">${ico('plus')}<span class="grow">Adicionar “${esc(cleanName(q))}” como ${k.add}${c.parent ? ` da ${esc(c.parent)}` : ''}</span></button>`;
+    if (nq && !exact) h += `<button type="button" class="opt add" data-act="combo-add" data-v="${esc(cleanName(q))}">${ico('plus')}<span class="grow">Adicionar “${esc(cleanName(q))}” como ${k.add}${c.parent ? ` da ${esc(c.parent)}` : c.vtype && c.kind === 'brand' ? ` de ${esc(c.vtype.toLowerCase())}` : ''}</span></button>`;
     else if (!nq) h += `<p class="small muted" style="padding:10px 4px">Não achou? Digite o nome na busca para adicionar.</p>`;
   }
   const link = k.link && k.link(); if (link) h += `<a class="opt add" href="#${link[0]}">${ico('plus')}<span class="grow">${link[1]}</span></a>`;
@@ -469,11 +512,27 @@ function comboAdd(name) {
   const c = ui.combo; name = cleanName(name); if (!name) return;
   if (c.kind === 'brand' && /^[a-z]{2,3}$/i.test(name)) name = name.toUpperCase();
   const exists = arr => arr.find(x => normTxt(x) === normTxt(name));
-  if (c.kind === 'brand') { const e = exists(carBrands()); if (e) name = e; else DB.extra.brands.push(name); }
-  if (c.kind === 'model') { const e = exists(carModels(c.parent)); if (e) name = e; else (DB.extra.models[c.parent] = DB.extra.models[c.parent] || []).push(name); }
+  const t = c.vtype || 'Carro';
+  if (c.kind === 'brand') { const e = exists(vBrands(t)); if (e) name = e; else (DB.extra.vb[t] = DB.extra.vb[t] || []).push(name); }
+  if (c.kind === 'model') { const e = exists(vModels(t, c.parent)); if (e) name = e; else (DB.extra.vm[t + '|' + c.parent] = DB.extra.vm[t + '|' + c.parent] || []).push(name); }
   if (c.kind === 'cat') { const e = exists(allCats()); if (e) name = e; else DB.extra.cats.push(name); }
   save(); modal(''); setComboValue(c.forId, name, name); toast(`${ico('check')} “${esc(name)}” adicionado`);
 }
+
+/* Tipo de veículo (carro, moto, van, caminhão) + marca + modelo + ano. */
+function vehiclePicker(pfx, v = {}, bind = false) {
+  const t = v.type || 'Carro', b = k => bind ? k : '';
+  return `<div class="stack" style="gap:8px"><input type="hidden" id="${pfx}-type" name="vtype" value="${t}" ${bind ? 'data-bind="vtype" data-rerender' : ''}>
+    <div class="vtypes" role="radiogroup" aria-label="Tipo de veículo">${VTYPES.map(x => `<button type="button" class="vt ${x === t ? 'on' : ''}" role="radio" aria-checked="${x === t}" data-act="vtype" data-pfx="${pfx}" data-v="${x}">${ico(VICON[x])}<span>${x}</span></button>`).join('')}</div>
+    <div class="grid-car">${combo({ id: pfx + '-brand', name: 'brand', kind: 'brand', vtype: pfx + '-type', value: v.brand || '', placeholder: 'Marca', bind: b('brand') })}${combo({ id: pfx + '-model', name: 'model', kind: 'model', parent: pfx + '-brand', vtype: pfx + '-type', value: v.model || '', placeholder: 'Modelo', bind: b('model') })}<input class="input" id="${pfx}-year" name="year" inputmode="numeric" maxlength="4" placeholder="Ano" aria-label="Ano" value="${v.year || ''}"></div></div>`;
+}
+function readVehicle(pfx) {
+  const g = id => (document.getElementById(pfx + '-' + id) || {}).value || '', y = +g('year');
+  const v = { type: g('type') || 'Carro', brand: g('brand'), model: g('model'), year: y >= 1950 && y <= 2030 ? y : null };
+  return v.brand && v.model ? v : null;
+}
+function resetVehicle(pfx) { setComboValue(pfx + '-brand', '', ''); const y = document.getElementById(pfx + '-year'); if (y) y.value = ''; }
+const vehChip = (c, i, act) => `<span class="vchip">${vehIcon(c)}<span>${esc(carName(c))}</span>${act ? `<button type="button" data-act="${act}" data-i="${i}" aria-label="Tirar ${esc(carName(c))}">×</button>` : ''}</span>`;
 
 /* ============================ BUSCA ============================ */
 /* Para quem não sabe o nome da peça: sintoma → peças que costumam resolver. */
@@ -486,6 +545,7 @@ const SYMPTOMS = [
   { id: 'falha', t: 'Motor falhando', hint: 'Falha e consumo alto podem ser velas ou filtro de ar sujo.', words: ['vela', 'filtro de ar'] },
   { id: 'embreagem', t: 'Embreagem patinando', hint: 'Pedal alto ou carro sem força na subida: normalmente é o kit de embreagem.', words: ['embreagem'] },
   { id: 'chuva', t: 'Limpador riscando', hint: 'Palheta ressecada. Troque o par.', words: ['palheta'] },
+  { id: 'corrente', t: 'Corrente da moto batendo', hint: 'Corrente frouxa ou gasta. Troque o kit relação completo: coroa, pinhão e corrente.', words: ['kit relação', 'relação'] },
   { id: 'cheiro', t: 'Carro com cheiro ruim', hint: 'Limpeza dos bancos e um aromatizante resolvem.', words: ['aromatizante', 'limpeza'] }
 ];
 const SORTS = { perto: 'Mais perto', barato: 'Mais barato', rapido: 'Chega antes' };
@@ -641,7 +701,7 @@ VIEWS['boas-vindas'] = () => ({
     </div>
     <div class="stack">
       <p class="label" style="color:#AEB4BF">Como você vai usar o Partz?</p>
-      <a class="role" href="#cadastro-cliente"><span class="ic">${ico('user')}</span><span class="stack" style="gap:2px"><h3>SOU CLIENTE</h3><p>Compro a peça pelo meu carro. Libera na hora.</p></span><span class="go">${ico('chev')}</span></a>
+      <a class="role" href="#cadastro-cliente"><span class="ic">${ico('user')}</span><span class="stack" style="gap:2px"><h3>SOU CLIENTE</h3><p>Compro peça para meu carro, moto ou van. Libera na hora.</p></span><span class="go">${ico('chev')}</span></a>
       <a class="role" href="#cadastro-mecanico"><span class="ic">${ico('wrench')}</span><span class="stack" style="gap:2px"><h3>SOU MECÂNICO / OFICINA</h3><p>Preço Parceiro e orçamento com link de pagamento. Aprovação pelo WhatsApp.</p></span><span class="go">${ico('chev')}</span></a>
       <a class="role" href="#cadastro-lojista"><span class="ic">${ico('store')}</span><span class="stack" style="gap:2px"><h3>SOU LOJISTA</h3><p>Vendo autopeças e recebo pedidos com entrega. Aprovação pelo WhatsApp.</p></span><span class="go">${ico('chev')}</span></a>
     </div>
@@ -657,13 +717,15 @@ VIEWS['boas-vindas'] = () => ({
 const field = (name, label, attrs = '', hint = '') => `<label class="field"><span>${label}</span><input class="input" id="f-${name}" name="${name}" ${attrs}>${hint ? `<small>${hint}</small>` : ''}</label>`;
 VIEWS.cadastro = type => {
   const forms = {
-    cliente: { t: 'Sou cliente', sub: 'Liberado na hora. Com a placa a gente já mostra só o que serve no seu carro.', body: `
+    cliente: { t: 'Sou cliente', sub: 'Liberado na hora. Cadastre todos os seus veículos: carro, moto, van ou caminhão. A gente mostra só as peças que servem.', body: `
       ${field('name', 'Nome', 'required autocomplete="name"')}
       ${field('cpf', 'CPF', 'required inputmode="numeric" data-mask="cpf" placeholder="000.000.000-00"')}
       ${field('whatsapp', 'WhatsApp', 'required inputmode="tel" data-mask="phone" placeholder="(11) 90000-0000" autocomplete="tel"')}
-      <div class="field"><span>Placa do carro</span><label class="plate-input"><input id="f-plate" name="plate" required maxlength="8" placeholder="BRA2E19" autocomplete="off" data-mask="plate" aria-label="Placa do carro"></label><small>Teste com BRA2E19, RIO4A21, GOL1B16, FIA9C22 ou CRL3D20.</small></div>
-      <div class="field"><span>Carro</span><div class="grid-car">${combo({ id: 'f-brand', name: 'brand', kind: 'brand', placeholder: 'Marca' })}${combo({ id: 'f-model', name: 'model', kind: 'model', parent: 'f-brand', placeholder: 'Modelo' })}<input class="input" id="f-year" name="year" inputmode="numeric" maxlength="4" placeholder="Ano" aria-label="Ano"></div>
-        <small id="car-hint">Preenchemos sozinho pela placa. Não achou o carro? Pesquise e toque em Adicionar.</small></div>` },
+      <div class="field"><span>Seus veículos</span>
+        <div class="vlist" id="veh-list">${(ui.signupCars || []).map((c, i) => vehChip(c, i, 'veh-rm')).join('')}</div>
+        ${vehiclePicker('f')}
+        <button type="button" class="btn ghost sm" style="align-self:flex-start" data-act="veh-add" data-pfx="f">${ico('plus')} Adicionar este e cadastrar outro</button>
+        <small>Tem mais de um? Adicione todos. Não achou a marca ou o modelo? Pesquise e toque em Adicionar.</small></div>` },
     mecanico: { t: 'Sou mecânico / oficina', sub: 'Depois da aprovação no WhatsApp você vê o Preço Parceiro e monta orçamentos com link de pagamento.', body: `
       ${field('name', 'Seu nome', 'required autocomplete="name"')}
       ${field('doc', 'CPF ou CNPJ', 'required inputmode="numeric" data-mask="doc"', 'Com CNPJ a foto da fachada é opcional.')}
@@ -701,14 +763,12 @@ async function submitSignup(form) {
     if (!d.name.trim()) return err('Digite seu nome.');
     if (!validCPF(d.cpf)) return err('CPF inválido. Confira os números.');
     if (onlyDigits(d.whatsapp).length < 10) return err('Digite o WhatsApp com DDD.');
-    const plate = normPlate(d.plate); if (!validPlate(plate)) return err('Placa inválida. Use o formato ABC1D23 ou ABC1234.');
-    const y = +d.year;
-    const car = d.brand && d.model ? { brand: d.brand, model: d.model, year: y >= 1950 && y <= 2030 ? y : null } : lookupPlate(plate);
-    if (!car) return err('Não achamos essa placa. Escolha a marca e o modelo do carro (ou adicione).');
-    const u = { id: uid('u'), role: 'cliente', name: d.name.trim(), cpf: maskCPF(d.cpf), whatsapp: d.whatsapp, plate, approved: true, createdAt: t };
-    if (!PLATES[plate]) DB.plates[plate] = car;
-    DB.users.push(u); save(); setMe(u.id);
-    ui.car = { plate, ...car };
+    const cars = (ui.signupCars || []).slice(), cur = readVehicle('f');
+    if (cur && !cars.some(c => carName(c) === carName(cur) && c.type === cur.type)) cars.push(cur);
+    if (!cars.length) return err('Cadastre pelo menos um veículo: escolha o tipo, a marca e o modelo.');
+    const u = { id: uid('u'), role: 'cliente', name: d.name.trim(), cpf: maskCPF(d.cpf), whatsapp: d.whatsapp, cars, approved: true, createdAt: t };
+    DB.users.push(u); save(); setMe(u.id); ui.signupCars = [];
+    ui.car = { ...cars[0] };
     toast(`${ico('check')} Cadastro liberado. Bem-vindo ao Partz!`);
     return goAfterLogin(u);
   }
@@ -769,17 +829,10 @@ VIEWS.inicio = (_, u) => {
   const sym = SYMPTOMS.find(s => s.id === ui.symptom);
   return { keepScroll: false, html: `
   <section class="searchhead stack" style="gap:14px">
-    <h1>Qual peça <em>pro seu carro?</em></h1>
-    ${car ? `<div class="carline">${car.plate ? plateTag(car.plate) : ''}<span class="grow"><b>${esc(carName(car))}</b><br><span class="small" style="color:#AEB4BF">Mostrando só o que serve</span></span><button class="btn sm dark" style="background:rgba(255,255,255,.12)" data-act="${u && ['cliente', 'mecanico'].includes(u.role) ? 'garage' : 'car-clear'}">Trocar</button></div>`
-    : `<form class="stack" style="gap:10px" data-form="plate"><label class="plate-input"><input id="plate-search" name="plate" maxlength="8" placeholder="ABC1D23" autocomplete="off" data-mask="plate" aria-label="Digite a placa"></label>
-       <button class="btn primary block" type="submit">Buscar pela placa</button>
-       <details ${ui.pendingPlate ? 'open' : ''}><summary class="small" style="color:#AEB4BF;cursor:pointer">Prefiro escolher o carro</summary>
-        <div class="grid3" style="margin-top:10px">
-          ${combo({ id: 'pick-brand', kind: 'brand', placeholder: 'Marca' })}
-          ${combo({ id: 'pick-model', kind: 'model', parent: 'pick-brand', placeholder: 'Modelo' })}
-          <input class="input" id="pick-year" inputmode="numeric" maxlength="4" placeholder="Ano">
-          <button type="button" class="btn primary" data-act="pick-car">OK</button>
-        </div></details></form>`}
+    <h1>Qual peça <em>pro seu veículo?</em></h1>
+    ${car ? `<div class="carline"><span class="vbadge">${vehIcon(car)}</span><span class="grow"><b>${esc(carName(car))}</b><br><span class="small" style="color:#AEB4BF">Mostrando só o que serve</span></span><button class="btn sm dark" style="background:rgba(255,255,255,.12)" data-act="${u && ['cliente', 'mecanico'].includes(u.role) ? 'garage' : 'car-clear'}">Trocar</button></div>`
+    : u && garage(u).length ? `<div class="stack" style="gap:8px"><span class="small" style="color:#AEB4BF">Escolha o veículo</span><div class="chips dark">${garage(u).map((c, i) => `<button class="chip vpick" data-act="garage-pick" data-i="${i}">${vehIcon(c)} ${esc(carName(c))}</button>`).join('')}<a class="chip vpick" href="#garagem">${ico('plus')} Outro</a></div></div>`
+    : `<div class="stack pickbox" style="gap:10px">${vehiclePicker('pick')}<button type="button" class="btn primary block" data-act="pick-car">Ver peças para este veículo</button></div>`}
     <label class="searchbox">${ico('search')}<input id="q" type="search" placeholder="Pastilha, filtro, bateria, lâmpada…" value="${esc(ui.q)}" data-act-input="q" aria-label="Buscar peça"></label>
   </section>
   <div class="view stack">
@@ -830,7 +883,7 @@ VIEWS.produto = (id, u) => {
         <span class="radio" aria-hidden="true"></span>
         <span class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(o.s.name)}</b><span class="small muted">${stars(o.s)} · ${fmtKm(o.dist)}${o.inStock ? '' : o.open ? ' · sem estoque' : ' · fechada'}</span></span>
         <span class="stack" style="gap:4px;align-items:flex-end"><b class="num">${brl(o.price)}</b>${tierBadge(o.tier)}</span></a>`).join('')}</div></div>` : ''}
-    <div class="card flat stack" style="gap:6px"><p class="label">Compatibilidade</p>${p.universal ? '<p>Serve em qualquer carro.</p>' : p.compat.map(c => `<p>${esc(c.brand)} ${esc(c.model)} <span class="muted num">${c.from}–${c.to}</span></p>`).join('')}</div>
+    <div class="card flat stack" style="gap:6px"><p class="label">Compatibilidade</p>${p.universal ? `<p>Serve em qualquer ${p.forTypes && p.forTypes.length ? p.forTypes.map(t => t.toLowerCase()).join(', ') : 'veículo'}.</p>` : p.compat.map(c => `<p class="row" style="gap:6px">${vehIcon(c)}${esc(c.brand)} ${esc(c.model)} <span class="muted num">${c.from}–${c.to}</span></p>`).join('')}</div>
     <div class="card flat stack" style="gap:6px">
       <p class="label">Vendido e entregue por</p>
       <div class="row between"><b>${esc(s.name)}</b>${stars(s)}</div>
@@ -1102,7 +1155,7 @@ function lojaCotacoes(s) {
       <div class="row between"><b>${esc(r.buyerName)}</b><span class="small muted num">${time(r.createdAt)} · ${fmtKm(km(s, r.address))}</span></div>
       ${r.photo ? `<img src="${esc(r.photo)}" alt="Foto da peça" style="border-radius:10px;max-height:220px;object-fit:cover">` : ''}
       <p>${esc(r.text || 'Sem descrição')}</p>
-      ${r.car ? `<p class="small">${r.car.plate ? plateTag(r.car.plate) + ' ' : ''}<b>${esc(carName(r.car))}</b></p>` : ''}
+      ${r.car ? `<p class="small row" style="gap:6px">${vehIcon(r.car)}<b>${esc(r.car.type || 'Carro')} · ${esc(carName(r.car))}</b></p>` : ''}
       <p class="small muted">${r.replies.length} loja(s) já responderam.</p>
       ${mine ? `<div class="banner good">${ico('check')}<div class="small">Você respondeu: <b>${esc(mine.name)}</b> por <b>${brl(mine.price)}</b>.</div></div>`
       : `<form class="stack" style="gap:8px" data-form="reply" data-id="${r.id}">
@@ -1198,8 +1251,9 @@ function lojaConfig(s, orders) {
 
 /* ---------- Cadastro de produto ---------- */
 const compatRow = (c = {}) => { const r = uid('c'); return `<div class="compat-row">
-  ${combo({ id: r + 'b', name: 'c_brand', value: c.brand || '', kind: 'brand', placeholder: 'Marca' })}
-  ${combo({ id: r + 'm', name: 'c_model', value: c.model || '', kind: 'model', parent: r + 'b', placeholder: 'Modelo' })}
+  <select class="input ctype" name="c_type" id="${r}t" aria-label="Tipo de veículo">${VTYPES.map(x => `<option ${(c.type || 'Carro') === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+  ${combo({ id: r + 'b', name: 'c_brand', value: c.brand || '', kind: 'brand', vtype: r + 't', placeholder: 'Marca' })}
+  ${combo({ id: r + 'm', name: 'c_model', value: c.model || '', kind: 'model', parent: r + 'b', vtype: r + 't', placeholder: 'Modelo' })}
   <input class="input y" name="c_from" inputmode="numeric" maxlength="4" placeholder="De" value="${c.from || ''}" aria-label="Ano inicial">
   <input class="input y" name="c_to" inputmode="numeric" maxlength="4" placeholder="Até" value="${c.to || ''}" aria-label="Ano final">
   <button type="button" data-act="compat-del" aria-label="Remover">×</button></div>`; };
@@ -1218,11 +1272,10 @@ VIEWS['loja-produto'] = id => {
       <div class="field"><span>Foto</span><div class="row"><div style="width:84px;flex:none" id="photo-prev">${photo(v)}</div><label class="btn ghost sm grow">${ico('camera')} ${p && p.photo ? 'Trocar foto' : 'Tirar ou escolher foto'}<input type="file" accept="image/*" id="f-photo" hidden data-act-change="photo"></label></div></div>
       <div class="field"><span>Categoria</span>${combo({ id: 'f-cat', name: 'cat', value: v.cat, kind: 'cat', placeholder: 'Categoria' })}</div>
       <div class="field"><span>Compatibilidade</span>
-        <label class="check"><input type="checkbox" name="universal" id="f-universal" ${v.universal ? 'checked' : ''}><span>Serve em qualquer carro (acessório, estética, lâmpada…)</span></label>
+        <label class="check"><input type="checkbox" name="universal" id="f-universal" ${v.universal ? 'checked' : ''}><span>Serve em qualquer modelo (acessório, óleo, lâmpada…)</span></label>
+        <div class="ftypes" id="f-ftypes"><span class="small muted">Para:</span>${VTYPES.map(t => `<label class="check small"><input type="checkbox" name="ft" value="${t}" ${!v.forTypes || !v.forTypes.length || v.forTypes.includes(t) ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>
         <div class="stack" style="gap:6px" id="compat-list">${(v.compat.length ? v.compat : [{}]).map(compatRow).join('')}</div>
-        <div class="row"><button type="button" class="btn ghost sm" data-act="compat-add">${ico('plus')} Carro</button>
-          <span class="plate-input" style="flex:1;border-width:2px;border-radius:8px"><input id="compat-plate" maxlength="8" placeholder="PLACA" data-mask="plate" style="font-size:1.05rem;padding:6px" aria-label="Adicionar pela placa"></span>
-          <button type="button" class="btn sm" data-act="compat-plate">Pela placa</button></div></div>
+        <button type="button" class="btn ghost sm" style="align-self:flex-start" data-act="compat-add">${ico('plus')} Outro veículo</button></div>
       <div class="grid2">
         <label class="field"><span>Preço para mecânico</span><input class="input num" name="priceMec" id="f-priceMec" inputmode="decimal" required value="${v.priceMec !== '' ? String(v.priceMec).replace('.', ',') : ''}" placeholder="150,00"><small>Só mecânico verificado vê.</small></label>
         <label class="field"><span>Preço para cliente</span><input class="input num" name="priceCli" id="f-priceCli" inputmode="decimal" required value="${v.priceCli !== '' ? String(v.priceCli).replace('.', ',') : ''}" placeholder="190,00"><small>Todo mundo vê.</small></label>
@@ -1245,10 +1298,12 @@ function submitProduct(form) {
   if (!(priceMec > 0) || !(priceCli > 0)) return err('Preencha os dois preços.');
   if (priceMec > priceCli) return err('O preço para mecânico precisa ser menor ou igual ao preço para cliente.');
   const universal = form.universal.checked;
-  const compat = $$('.compat-row', form).map(r => ({ brand: r.querySelector('[name=c_brand]').value, model: r.querySelector('[name=c_model]').value, from: +r.querySelector('[name=c_from]').value || 1990, to: +r.querySelector('[name=c_to]').value || new Date().getFullYear() + 1 })).filter(c => c.brand && c.model);
-  if (!universal && !compat.length) return err('Adicione pelo menos um carro compatível, ou marque “serve em qualquer carro”.');
+  const forTypes = $$('input[name=ft]:checked', form).map(x => x.value);
+  if (universal && !forTypes.length) return err('Marque para quais veículos a peça serve: carro, moto, van ou caminhão.');
+  const compat = $$('.compat-row', form).map(r => ({ type: r.querySelector('[name=c_type]').value || 'Carro', brand: r.querySelector('[name=c_brand]').value, model: r.querySelector('[name=c_model]').value, from: +r.querySelector('[name=c_from]').value || 1990, to: +r.querySelector('[name=c_to]').value || new Date().getFullYear() + 1 })).filter(c => c.brand && c.model);
+  if (!universal && !compat.length) return err('Adicione pelo menos um veículo compatível, ou marque “serve em qualquer veículo”.');
   if (!form.cat.value) return err('Escolha a categoria.');
-  const data = { name, cat: form.cat.value, universal, compat: universal ? [] : compat, priceMec, priceCli, inStock: form.inStock.value === '1', tier: form.tier.value || 'rapido', sponsored: form.sponsored.value === '1', photo: productPhoto || '' };
+  const data = { name, cat: form.cat.value, universal, forTypes: universal && forTypes.length < VTYPES.length ? forTypes : null, compat: universal ? [] : compat, priceMec, priceCli, inStock: form.inStock.value === '1', tier: form.tier.value || 'rapido', sponsored: form.sponsored.value === '1', photo: productPhoto || '' };
   const id = form.dataset.id;
   if (id) Object.assign(productById(id), data);
   else DB.products.push({ id: uid('p'), storeId: s.id, icon: { Freios: '🛞', Motor: '⚙️', Filtros: '🛢️', Suspensão: '🔩', Elétrica: '🔋', Iluminação: '💡', Estética: '✨', Acessórios: '🧩' }[data.cat] || '🧩', hue: Math.floor(Math.random() * 360), createdAt: now(), ...data });
@@ -1283,7 +1338,7 @@ function quoteCalc(q, mech) {
   const labor = round2(+q.labor || 0);
   return { items, partsCost, ownTotal, delivery, deliveryTotal, labor, total: round2(partsCost + ownTotal + labor + deliveryTotal) };
 }
-const blankQuote = () => ({ clientName: '', clientPhone: '', plate: '', brand: '', model: '', service: '', labor: '', items: [], own: [], search: '', saveTpl: false, editId: '' });
+const blankQuote = () => ({ clientName: '', clientPhone: '', vtype: 'Carro', brand: '', model: '', service: '', labor: '', items: [], own: [], search: '', saveTpl: false, editId: '' });
 VIEWS['orcamento-novo'] = (_, u) => {
   if (!u.approved) return VIEWS.aguardando('', u);
   const q = ui.quote || (ui.quote = blankQuote());
@@ -1299,7 +1354,7 @@ VIEWS['orcamento-novo'] = (_, u) => {
       <p class="label">Cliente</p>
       <label class="field"><span>Nome do cliente</span><input class="input" id="q-clientName" data-bind="clientName" value="${esc(q.clientName)}"></label>
       <label class="field"><span>WhatsApp do cliente</span><input class="input" id="q-clientPhone" data-bind="clientPhone" data-mask="phone" inputmode="tel" value="${esc(q.clientPhone)}"></label>
-      <div class="field"><span>Placa (opcional)</span><label class="plate-input"><input id="q-plate" data-bind="plate" data-mask="plate" maxlength="8" value="${esc(q.plate)}" data-rerender aria-label="Placa do carro do cliente"></label>${lookupPlate(normPlate(q.plate)) ? `<small>${esc(carName(car))}: mostrando peças compatíveis.</small>` : `<div class="grid-car" style="grid-template-columns:1fr 1fr">${combo({ id: 'q-brand', kind: 'brand', value: q.brand || '', placeholder: 'Marca', bind: 'brand' })}${combo({ id: 'q-model', kind: 'model', parent: 'q-brand', value: q.model || '', placeholder: 'Modelo', bind: 'model' })}</div><small>${normPlate(q.plate).length === 7 ? 'Placa não encontrada. ' : ''}Escolha ou adicione o carro para filtrar as peças.</small>`}</div>
+      <div class="field"><span>Veículo do cliente</span>${vehiclePicker('q', { type: q.vtype, brand: q.brand, model: q.model }, true)}<small>${car ? esc(carName(car)) + ': mostrando peças compatíveis.' : 'Escolha para ver só as peças que servem.'}</small></div>
       <label class="field"><span>Serviço</span><input class="input" id="q-service" data-bind="service" value="${esc(q.service)}" placeholder="Ex.: troca das pastilhas dianteiras"></label>
     </div>
     <div class="card stack">
@@ -1323,7 +1378,7 @@ VIEWS['orcamento-novo'] = (_, u) => {
     <button class="btn primary block xl" data-act="quote-create">${q.editId ? 'Salvar alterações' : 'Gerar link de pagamento'}</button>
   </div>` };
 };
-function quoteCar(q) { return lookupPlate(normPlate(q.plate)) || (q.brand && q.model ? { brand: q.brand, model: q.model, year: null } : null); }
+function quoteCar(q) { return q.brand && q.model ? { type: q.vtype || 'Carro', brand: q.brand, model: q.model, year: null } : null; }
 function quoteSummary(calc, mechView) {
   const own = calc.ownTotal || 0;
   return mechView
@@ -1336,9 +1391,7 @@ function createQuote() {
   if (!q.items.length && !(q.own || []).length) return err('Adicione pelo menos uma peça.');
   const labor = parseMoney(q.labor || '0'); if (!(labor >= 0)) return err('Digite o valor da mão de obra.');
   const calc = quoteCalc({ ...q, labor }, u);
-  const plate = normPlate(q.plate);
-  if (validPlate(plate) && !lookupPlate(plate) && q.brand && q.model) DB.plates[plate] = { brand: q.brand, model: q.model, year: null };
-  const data = { clientName: q.clientName.trim(), clientPhone: q.clientPhone, plate, car: quoteCar(q), service: q.service.trim(), items: q.items.map(i => ({ ...i })), own: (q.own || []).map(i => ({ ...i })), labor, partsCost: calc.partsCost, delivery: calc.delivery, total: calc.total };
+  const data = { clientName: q.clientName.trim(), clientPhone: q.clientPhone, car: quoteCar(q), service: q.service.trim(), items: q.items.map(i => ({ ...i })), own: (q.own || []).map(i => ({ ...i })), labor, partsCost: calc.partsCost, delivery: calc.delivery, total: calc.total };
   let rec = q.editId && DB.quotes.find(x => x.id === q.editId && x.status !== 'pago');
   if (rec) Object.assign(rec, data, { updatedAt: now() });
   else { rec = { id: uid('q'), mechanicId: u.id, status: 'aberto', createdAt: now(), ...data }; DB.quotes.push(rec); }
@@ -1376,7 +1429,6 @@ VIEWS.pagar = id => {
   const calc = { partsCost: q.partsCost, ownTotal: (q.own || []).reduce((a, i) => a + i.price, 0), labor: q.labor, deliveryTotal: q.delivery.reduce((a, d) => a + d.fee, 0), total: q.total };
   return { noNav: true, after: markSeen, html: `<div class="view stack lg">
     <div class="pagehead"><p class="label">Orçamento</p><h1>${esc(mech.workshop)}</h1><p class="muted">Para ${esc(q.clientName)}${q.car ? ' · ' + esc(carName(q.car)) : ''}</p></div>
-    ${q.plate ? plateTag(q.plate, false) : ''}
     <div class="card stack" style="gap:6px"><p class="label">Serviço</p><p>${esc(q.service || 'Serviço mecânico')}</p>
       <p class="label" style="margin-top:6px">Peças incluídas</p>${q.items.map(i => `<p>${i.qty}× ${esc((productById(i.pid) || {}).name || '')}</p>`).join('')}${(q.own || []).map(i => `<p>${esc(i.name)}</p>`).join('')}</div>
     <div class="card stack" style="gap:0">${quoteSummary(calc, false)}</div>
@@ -1410,7 +1462,7 @@ VIEWS['cotacao-nova'] = (_, u) => {
       <div class="field"><span>Foto da peça ou do problema</span>
         <label class="photodrop" id="req-photo">${ico('camera')}<span>Tirar ou escolher foto</span><input type="file" accept="image/*" capture="environment" hidden data-act-change="req-photo"></label></div>
       <label class="field"><span>O que aconteceu?</span><textarea class="input" id="req-text" name="text" maxlength="300" placeholder="Ex.: quebrou a capa do retrovisor do lado do motorista"></textarea></label>
-      <div class="field"><span>Carro</span>${car ? `<p class="row">${car.plate ? plateTag(car.plate) : ''}<b>${esc(carName(car))}</b></p>` : `<p class="small muted">Sem carro escolhido. <a class="link" href="#garagem">Escolher o carro</a> ajuda a loja a acertar a peça.</p>`}</div>
+      <div class="field"><span>Veículo</span>${car ? `<p class="row">${vehIcon(car)}<b>${esc(carName(car))}</b></p>` : `<p class="small muted">Sem veículo escolhido. <a class="link" href="#garagem">Escolher o veículo</a> ajuda a loja a acertar a peça.</p>`}</div>
       <p class="err-msg" id="form-err" role="alert"></p>
       <button class="btn primary block xl" type="submit">Pedir preço às lojas</button>
     </form></div>`;
@@ -1432,7 +1484,7 @@ VIEWS.cotacao = (id, u) => {
 };
 
 function quoteDraftFrom(q, edit) {
-  return { ...blankQuote(), clientName: edit ? q.clientName : '', clientPhone: edit ? q.clientPhone : '', plate: edit ? q.plate : '', brand: q.car ? q.car.brand : '', model: q.car ? q.car.model : '',
+  return { ...blankQuote(), clientName: edit ? q.clientName : '', clientPhone: edit ? q.clientPhone : '', vtype: q.car ? (q.car.type || 'Carro') : 'Carro', brand: q.car ? q.car.brand : '', model: q.car ? q.car.model : '',
     service: q.service, labor: String(q.labor).replace('.', ','), items: q.items.map(i => ({ ...i })), own: (q.own || []).map(i => ({ ...i })), editId: edit ? q.id : '' };
 }
 let retPhoto = '';
@@ -1602,7 +1654,7 @@ function adminProductModal(id) {
 VIEWS.admin = () => {
   const tab = ui.adminTab;
   const pend = DB.users.filter(u => !u.approved && !u.blocked && ['mecanico', 'lojista', 'motoboy'].includes(u.role));
-  const nExtra = DB.extra.brands.length + Object.values(DB.extra.models).reduce((a, m) => a + m.length, 0) + DB.extra.cats.length;
+  const nExtra = Object.values(DB.extra.vb).reduce((a, m) => a + m.length, 0) + Object.values(DB.extra.vm).reduce((a, m) => a + m.length, 0) + DB.extra.cats.length;
   const active = DB.orders.filter(o => !['entregue', 'recusado'].includes(o.status));
   const tabs = [['resumo', 'Resumo'], ['pedidos', 'Pedidos', active.filter(o => o.status === 'novo').length], ['pessoas', 'Pessoas'], ['aprovacoes', 'Aprovações', pend.length], ['lojas', 'Lojas'], ['produtos', 'Produtos'], ['catalogo', 'Catálogo', nExtra], ['config', 'Configurações'], ['dados', 'Dados']];
   const q = normTxt(ui.adminQ || '');
@@ -1674,13 +1726,12 @@ VIEWS.admin = () => {
   }
   if (tab === 'catalogo') {
     const del = (kind, v, p = '') => `<button class="btn sm danger" data-act="extra-del" data-kind="${kind}" data-v="${esc(v)}" data-p="${esc(p)}" aria-label="Remover ${esc(v)}">×</button>`;
-    const models = Object.entries(DB.extra.models).flatMap(([b, ms]) => ms.map(m => [b, m]));
-    const plates = Object.entries(DB.plates);
-    body = `<p class="small muted">Marcas, modelos e categorias que lojistas, mecânicos e clientes adicionaram. Remova o que estiver errado ou duplicado.</p>
-      <div class="card stack" style="gap:6px"><p class="label">Marcas adicionadas</p>${DB.extra.brands.map(b => `<div class="row between"><span>${esc(b)}</span>${del('brand', b)}</div>`).join('') || '<p class="small muted">Nenhuma.</p>'}</div>
-      <div class="card stack" style="gap:6px"><p class="label">Modelos adicionados</p>${models.map(([b, m]) => `<div class="row between"><span>${esc(b)} <b>${esc(m)}</b></span>${del('model', m, b)}</div>`).join('') || '<p class="small muted">Nenhum.</p>'}</div>
-      <div class="card stack" style="gap:6px"><p class="label">Categorias adicionadas</p>${DB.extra.cats.map(c => `<div class="row between"><span>${esc(c)}</span>${del('cat', c)}</div>`).join('') || '<p class="small muted">Nenhuma.</p>'}</div>
-      <div class="card stack" style="gap:6px"><p class="label">Placas informadas pelos usuários</p>${plates.map(([p, c]) => `<div class="row between">${plateTag(p)}<span class="small">${esc(carName(c))}</span></div>`).join('') || '<p class="small muted">Nenhuma.</p>'}</div>`;
+    const brands = Object.entries(DB.extra.vb).flatMap(([t, bs]) => bs.map(b => [t, b]));
+    const models = Object.entries(DB.extra.vm).flatMap(([k, ms]) => ms.map(m => [k, m]));
+    body = `<p class="small muted">Marcas e modelos de carro, moto, van e caminhão, e categorias que lojistas, mecânicos e clientes adicionaram. Remova o que estiver errado ou duplicado.</p>
+      <div class="card stack" style="gap:6px"><p class="label">Marcas adicionadas</p>${brands.map(([t, b]) => `<div class="row between"><span><span class="muted small">${esc(t)}</span> ${esc(b)}</span>${del('brand', b, t)}</div>`).join('') || '<p class="small muted">Nenhuma.</p>'}</div>
+      <div class="card stack" style="gap:6px"><p class="label">Modelos adicionados</p>${models.map(([k, m]) => `<div class="row between"><span><span class="muted small">${esc(k.split('|')[0])}</span> ${esc(k.split('|')[1])} <b>${esc(m)}</b></span>${del('model', m, k)}</div>`).join('') || '<p class="small muted">Nenhum.</p>'}</div>
+      <div class="card stack" style="gap:6px"><p class="label">Categorias adicionadas</p>${DB.extra.cats.map(c => `<div class="row between"><span>${esc(c)}</span>${del('cat', c)}</div>`).join('') || '<p class="small muted">Nenhuma.</p>'}</div>`;
   }
   if (tab === 'config') {
     const o = ownerUser();
@@ -1733,26 +1784,24 @@ VIEWS.conta = (_, u) => {
     <p class="small muted" style="text-align:center">Partz · protótipo ${demoFlag}<br>Dados salvos só neste aparelho.</p>
   </div>`;
 };
-/* ---------- Garagem: vários carros ---------- */
+/* ---------- Garagem: vários veículos ---------- */
 function garage(u) {
   if (!u) return [];
-  if (!u.cars) { u.cars = []; const c = u.plate && lookupPlate(u.plate); if (c) u.cars.push({ plate: u.plate, ...c }); }
+  if (!u.cars) u.cars = [];
   return u.cars;
 }
 VIEWS.garagem = (_, u) => {
   const cars = garage(u);
   return `<div class="view stack lg">
     ${backBtn('inicio')}
-    <div class="pagehead"><h1>Minha garagem</h1><p class="muted">Toque no carro para ver só as peças que servem nele.</p></div>
-    <div class="stack">${cars.map((c, i) => { const on = ui.car && ui.car.model === c.model && (ui.car.plate || '') === (c.plate || ''); return `<div class="card row ${on ? 'picked' : ''}">
-      <button class="grow row" style="background:none;border:0;padding:0;text-align:left;cursor:pointer;color:inherit" data-act="garage-pick" data-i="${i}">${c.plate ? plateTag(c.plate) : `<span class="avatar">${ico('home')}</span>`}<span class="grow"><b>${esc(carName(c))}</b>${on ? '<br><span class="small" style="color:var(--good)">Selecionado</span>' : ''}</span></button>
-      <button class="btn sm danger" data-act="garage-del" data-i="${i}" aria-label="Tirar ${esc(carName(c))} da garagem">×</button></div>`; }).join('') || '<div class="empty"><p>Nenhum carro ainda.</p></div>'}</div>
-    <button class="btn ghost block" data-act="garage-none">Ver peças de todos os carros</button>
+    <div class="pagehead"><h1>Minha garagem</h1><p class="muted">Carro, moto, van ou caminhão. Toque no veículo para ver só as peças que servem nele.</p></div>
+    <div class="stack">${cars.map((c, i) => { const on = ui.car && ui.car.model === c.model && ui.car.brand === c.brand && (ui.car.type || 'Carro') === (c.type || 'Carro'); return `<div class="card row ${on ? 'picked' : ''}">
+      <button class="grow row" style="background:none;border:0;padding:0;text-align:left;cursor:pointer;color:inherit" data-act="garage-pick" data-i="${i}"><span class="avatar">${vehIcon(c)}</span><span class="grow"><b>${esc(carName(c))}</b><br><span class="small muted">${esc(c.type || 'Carro')}</span>${on ? '<br><span class="small" style="color:var(--good)">Selecionado</span>' : ''}</span></button>
+      <button class="btn sm danger" data-act="garage-del" data-i="${i}" aria-label="Tirar ${esc(carName(c))} da garagem">×</button></div>`; }).join('') || '<div class="empty"><p>Nenhum veículo ainda.</p></div>'}</div>
+    <button class="btn ghost block" data-act="garage-none">Ver peças de todos os veículos</button>
     <form class="card stack" data-form="garage" novalidate>
-      <p class="label">Adicionar carro</p>
-      <div class="field"><span>Placa</span><label class="plate-input"><input id="g-plate" name="plate" maxlength="8" data-mask="plate" placeholder="ABC1D23" aria-label="Placa"></label></div>
-      <div class="grid-car">${combo({ id: 'g-brand', name: 'brand', kind: 'brand', placeholder: 'Marca' })}${combo({ id: 'g-model', name: 'model', kind: 'model', parent: 'g-brand', placeholder: 'Modelo' })}<input class="input" id="g-year" name="year" inputmode="numeric" maxlength="4" placeholder="Ano" aria-label="Ano"></div>
-      <small class="muted" id="g-hint">Com a placa a gente preenche sozinho.</small>
+      <p class="label">Adicionar veículo</p>
+      ${vehiclePicker('g')}
       <p class="err-msg" id="form-err" role="alert"></p>
       <button class="btn primary block" type="submit">Adicionar à garagem</button>
     </form>
@@ -1942,7 +1991,7 @@ function buyerAlerts(u, local) {
 }
 
 const TIPS = {
-  inicio: 'Digite a placa: a gente mostra só as peças que servem no carro. Não sabe o nome da peça? Toque num sintoma ou mande uma foto.',
+  inicio: 'Escolha seu veículo (carro, moto, van ou caminhão): a gente mostra só as peças que servem nele. Não sabe o nome da peça? Toque num sintoma ou mande uma foto.',
   loja: `Quando chega pedido, a tela toda fica amarela e toca até você aceitar. Sem resposta em ${CONFIG.ACCEPT_MIN} minutos, o pedido é cancelado.`,
   motoboy: 'Fique online para ver entregas perto. Na entrega, peça ao cliente o código de 4 números.',
   oficina: 'Monte o orçamento com Preço Parceiro + sua mão de obra e mande o link no WhatsApp. O cliente vê só o total.',
@@ -1959,8 +2008,8 @@ function netBanner() {
 window.addEventListener('online', netBanner); window.addEventListener('offline', netBanner);
 
 /* ---------- Planilha de produtos ---------- */
-const CSV_HEAD = 'nome;categoria;preco_mecanico;preco_cliente;marca;modelo;ano_de;ano_ate;tempo;estoque';
-const CSV_EX = 'Pastilha de freio dianteira;Freios;98,00;139,00;Chevrolet;Onix;2013;2024;turbo;sim\nAromatizante Vanilla;Acessórios;9,00;19,00;;;;;turbo;sim';
+const CSV_HEAD = 'nome;categoria;preco_mecanico;preco_cliente;tipo;marca;modelo;ano_de;ano_ate;tempo;estoque';
+const CSV_EX = 'Pastilha de freio dianteira;Freios;98,00;139,00;Carro;Chevrolet;Onix;2013;2024;turbo;sim\nKit relação CG 160;Motor;145,00;199,00;Moto;Honda;CG 160;2016;2025;turbo;sim\nAromatizante Vanilla;Acessórios;9,00;19,00;;;;;;turbo;sim';
 function parseCSV(text) {
   const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const ok = [], bad = [];
@@ -1969,14 +2018,15 @@ function parseCSV(text) {
   const start = normTxt(lines[0]).startsWith('nome') ? 1 : 0;
   lines.slice(start).forEach((line, i) => {
     const n = i + start + 1;
-    const [name, cat, pm, pc, brand, model, from, to, tier, stock] = line.split(sep).map(c => (c || '').trim().replace(/^"|"$/g, ''));
+    const [name, cat, pm, pc, vt, brand, model, from, to, tier, stock] = line.split(sep).map(c => (c || '').trim().replace(/^"|"$/g, ''));
+    const type = VTYPES.find(x => normTxt(x) === normTxt(vt)) || 'Carro';
     const priceMec = parseMoney(pm), priceCli = parseMoney(pc);
     if (!name) return bad.push(`Linha ${n}: falta o nome`);
     if (!(priceMec > 0) || !(priceCli > 0)) return bad.push(`Linha ${n} (${name}): preço inválido`);
     if (priceMec > priceCli) return bad.push(`Linha ${n} (${name}): preço de mecânico maior que o de cliente`);
     const tn = normTxt(tier);
     ok.push({ name, cat: cleanName(cat) || 'Acessórios', priceMec, priceCli,
-      universal: !(brand && model), compat: brand && model ? [{ brand: cleanName(brand), model: cleanName(model), from: +from || 1990, to: +to || new Date().getFullYear() + 1 }] : [],
+      universal: !(brand && model), forTypes: !(brand && model) && vt ? [type] : null, compat: brand && model ? [{ type, brand: cleanName(brand), model: cleanName(model), from: +from || 1990, to: +to || new Date().getFullYear() + 1 }] : [],
       tier: tn.startsWith('tur') ? 'turbo' : tn.startsWith('nor') ? 'normal' : 'rapido', inStock: !/^n/.test(normTxt(stock)) });
   });
   return { ok, bad };
@@ -1996,7 +2046,7 @@ const ACTIONS = {
     const id = el.dataset.id; modal('');
     setAs(id); ui.alerted = new Set(); ui.seen = null; ui.alarmMuted = false;
     if (id === 'visitante') { ui.guest = true; ui.car = null; }
-    else { const u = userById(id); ui.car = u && u.plate && lookupPlate(u.plate) ? { plate: u.plate, ...lookupPlate(u.plate) } : null; }
+    else ui.car = firstVehicle(userById(id));
     toast(`${ico('user')} Vendo como ${id === 'visitante' ? 'visitante' : esc(displayName(userById(id)))}`);
     go(el.dataset.to || (id === 'visitante' ? 'inicio' : homeFor(userById(id))));
   },
@@ -2069,7 +2119,7 @@ const ACTIONS = {
   'tips-reset': () => { safe.del('partz:tips'); toast(`${ico('check')} As dicas vão aparecer de novo em cada tela.`); },
   /* ----- garagem e endereço ----- */
   garage: () => go('garagem'),
-  'garage-pick': el => { ui.car = { ...garage(me())[+el.dataset.i] }; go('inicio'); },
+  'garage-pick': el => { ui.car = { ...garage(me())[+el.dataset.i] }; currentRoute === 'inicio' ? render() : go('inicio'); },
   'garage-del': el => { garage(me()).splice(+el.dataset.i, 1); save(); render(); },
   'garage-none': () => { ui.car = null; go('inicio'); },
   addr: () => addrModal(),
@@ -2152,7 +2202,7 @@ const ACTIONS = {
     const icons = { Freios: '🛞', Motor: '⚙️', Filtros: '🛢️', Suspensão: '🔩', Elétrica: '🔋', Iluminação: '💡', Estética: '✨', Acessórios: '🧩' };
     ok.forEach(d => {
       if (!allCats().some(c => normTxt(c) === normTxt(d.cat))) DB.extra.cats.push(d.cat);
-      d.compat.forEach(c => { if (!carBrands().includes(c.brand)) DB.extra.brands.push(c.brand); if (!carModels(c.brand).includes(c.model)) (DB.extra.models[c.brand] = DB.extra.models[c.brand] || []).push(c.model); });
+      d.compat.forEach(c => { if (!vBrands(c.type).includes(c.brand)) (DB.extra.vb[c.type] = DB.extra.vb[c.type] || []).push(c.brand); if (!vModels(c.type, c.brand).includes(c.model)) (DB.extra.vm[c.type + '|' + c.brand] = DB.extra.vm[c.type + '|' + c.brand] || []).push(c.model); });
       DB.products.push({ id: uid('p'), storeId: s.id, icon: icons[d.cat] || '🧩', hue: Math.floor(Math.random() * 360), photo: '', sponsored: false, createdAt: now(), ...d });
     });
     save(); modal(''); ui.lojaTab = 'produtos'; render(); toast(`${ico('check')} ${ok.length} peça(s) importadas`);
@@ -2170,8 +2220,9 @@ const ACTIONS = {
   'combo-open': el => {
     const k = COMBO[el.dataset.kind], parent = el.dataset.parent ? (document.getElementById(el.dataset.parent) || {}).value : '';
     if (k.needsParent && !parent) return toast(k.needsParent);
-    ui.combo = { forId: el.dataset.for, kind: el.dataset.kind, parent };
-    modal(`<div class="row between"><h3>${k.title}${parent ? ` · ${esc(parent)}` : ''}</h3><button class="iconbtn" style="background:var(--surface-2);color:var(--ink)" data-act="modal-close" aria-label="Fechar">${ico('x')}</button></div>
+    const vtype = el.dataset.vtype ? ((document.getElementById(el.dataset.vtype) || {}).value || 'Carro') : 'Carro';
+    ui.combo = { forId: el.dataset.for, kind: el.dataset.kind, parent, vtype };
+    modal(`<div class="row between"><h3>${k.title}${['brand', 'model'].includes(el.dataset.kind) ? ` · ${esc(vtype)}` : ''}${parent ? ` · ${esc(parent)}` : ''}</h3><button class="iconbtn" style="background:var(--surface-2);color:var(--ink)" data-act="modal-close" aria-label="Fechar">${ico('x')}</button></div>
       <label class="searchbox" style="border:1.5px solid var(--line)">${ico('search')}<input id="combo-q" type="search" placeholder="${k.add ? 'Pesquisar ou digitar um novo' : 'Pesquisar'}" data-act-input="combo" autocomplete="off" enterkeyhint="done"></label>
       <div id="combo-list" class="combo-list" role="listbox"></div>`);
     comboFill(''); setTimeout(() => { const q = $('#combo-q'); q && q.focus(); }, 60);
@@ -2180,8 +2231,8 @@ const ACTIONS = {
   'combo-add': el => comboAdd(el.dataset.v),
   'extra-del': el => {
     const { kind, v, p } = el.dataset;
-    if (kind === 'brand') { DB.extra.brands = DB.extra.brands.filter(x => x !== v); delete DB.extra.models[v]; }
-    if (kind === 'model') DB.extra.models[p] = (DB.extra.models[p] || []).filter(x => x !== v);
+    if (kind === 'brand') { DB.extra.vb[p] = (DB.extra.vb[p] || []).filter(x => x !== v); delete DB.extra.vm[p + '|' + v]; }
+    if (kind === 'model') DB.extra.vm[p] = (DB.extra.vm[p] || []).filter(x => x !== v);
     if (kind === 'cat') DB.extra.cats = DB.extra.cats.filter(x => x !== v);
     save(); render();
   },
@@ -2189,20 +2240,31 @@ const ACTIONS = {
   login: el => {
     const target = userById(el.dataset.id);
     if (target && target.blocked) return toast('Esta conta está bloqueada. Fale com o Partz.');
-    setMe(el.dataset.id); ui.alerted = new Set(); ui.seen = null; ui.login = null; ui.prefillPhone = ''; const u = me(); ui.car = u.plate && lookupPlate(u.plate) ? { plate: u.plate, ...lookupPlate(u.plate) } : ui.car; goAfterLogin(u); setTimeout(checkAlerts, 50); },
+    setMe(el.dataset.id); ui.alerted = new Set(); ui.seen = null; ui.login = null; ui.prefillPhone = ''; const u = me(); ui.car = firstVehicle(u) || ui.car; goAfterLogin(u); setTimeout(checkAlerts, 50); },
   logout: () => { setMe(null); ui.guest = false; safe.del('partz:guest'); go('boas-vindas'); },
   guest: () => { ui.guest = true; ui.needLogin = false; safe.set('partz:guest', '1'); modal(''); go('inicio'); },
   'need-login': el => { ui.afterLogin = el.dataset.to || ''; ui.needLogin = true; go('entrar'); },
   cat: el => { ui.cat = el.dataset.cat; $$('.chip').forEach(c => c.classList.toggle('on', c === el)); refreshResults(); },
   'car-clear': () => { ui.car = null; render(); },
   'pick-car': () => {
-    const b = $('#pick-brand').value, m = $('#pick-model').value, y = +$('#pick-year').value;
-    if (!b || !m) return toast('Escolha marca e modelo.');
-    const car = { brand: b, model: m, year: y >= 1980 && y <= 2030 ? y : null };
-    const plate = ui.pendingPlate || ''; ui.pendingPlate = '';
-    if (plate) { DB.plates[plate] = car; save(); }
-    ui.car = { ...car, plate }; render();
+    const car = readVehicle('pick');
+    if (!car) return toast('Escolha o tipo, a marca e o modelo.');
+    ui.car = car; render();
   },
+  vtype: el => {
+    const pfx = el.dataset.pfx, h = document.getElementById(pfx + '-type'); if (!h || h.value === el.dataset.v) return;
+    h.value = el.dataset.v; h.dispatchEvent(new Event('input', { bubbles: true }));
+    el.parentElement.querySelectorAll('.vt').forEach(b => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    setComboValue(pfx + '-brand', '', '');
+  },
+  'veh-add': el => {
+    const pfx = el.dataset.pfx, car = readVehicle(pfx);
+    if (!car) return toast('Escolha o tipo, a marca e o modelo.');
+    ui.signupCars = (ui.signupCars || []).concat(car); resetVehicle(pfx);
+    $('#veh-list').innerHTML = ui.signupCars.map((c, i) => vehChip(c, i, 'veh-rm')).join('');
+    toast(`${ico('check')} ${esc(carName(car))} adicionado. Cadastre outro ou finalize.`);
+  },
+  'veh-rm': el => { ui.signupCars.splice(+el.dataset.i, 1); $('#veh-list').innerHTML = ui.signupCars.map((c, i) => vehChip(c, i, 'veh-rm')).join(''); },
   geo: () => {
     if (!navigator.geolocation) return toast('Este aparelho não informa a localização.');
     navigator.geolocation.getCurrentPosition(p => { ui.address = { label: 'Minha localização atual', lat: p.coords.latitude, lng: p.coords.longitude }; safe.set('partz:addr', JSON.stringify(ui.address)); modal(''); render(); },
@@ -2256,12 +2318,6 @@ const ACTIONS = {
   },
   'compat-add': () => $('#compat-list').insertAdjacentHTML('beforeend', compatRow()),
   'compat-del': el => { const rows = $$('.compat-row'); if (rows.length > 1) el.closest('.compat-row').remove(); else el.closest('.compat-row').outerHTML = compatRow(); },
-  'compat-plate': () => {
-    const pl = normPlate($('#compat-plate').value), car = lookupPlate(pl);
-    if (!car) return toast('Placa não encontrada na consulta. Escolha marca e modelo.');
-    $('#compat-list').insertAdjacentHTML('beforeend', compatRow({ brand: car.brand, model: car.model, from: car.year, to: car.year }));
-    $('#compat-plate').value = ''; $('#f-universal').checked = false;
-  },
   'product-del': el => modal(`<h3>Excluir esta peça?</h3><p>Ela sai da busca na hora.</p><div class="grid2"><button class="btn ghost" data-act="modal-close">Voltar</button><button class="btn danger" data-act="product-del-ok" data-id="${el.dataset.id}">Excluir</button></div>`),
   'product-del-ok': el => { DB.products = DB.products.filter(p => p.id !== el.dataset.id); save(); modal(''); ui.lojaTab = 'produtos'; go('loja'); },
   'quote-new': () => { ui.quote = null; },
@@ -2339,13 +2395,9 @@ document.addEventListener('submit', async e => {
         <a class="btn primary block" href="#cadastro-cliente">Sou cliente</a><a class="btn ghost block" href="#cadastro-mecanico">Sou mecânico / oficina</a><a class="btn ghost block" href="#cadastro-lojista">Sou lojista</a><a class="btn ghost block" href="#cadastro-motoboy">Sou motoboy</a>`);
     }
     if (f.dataset.form === 'garage') {
-      const pl = normPlate(f.plate.value), y = +f.year.value, err = m => { $('#form-err').textContent = m; };
-      if (pl && !validPlate(pl)) return err('Placa inválida. Ex.: BRA2E19');
-      const car = f.brand.value && f.model.value ? { brand: f.brand.value, model: f.model.value, year: y >= 1950 && y <= 2030 ? y : null } : lookupPlate(pl);
-      if (!car) return err(pl ? 'Não achamos essa placa. Escolha marca e modelo (ou adicione).' : 'Digite a placa ou escolha marca e modelo.');
-      if (pl && !PLATES[pl]) DB.plates[pl] = car;
-      const u = me(); garage(u).push({ plate: pl, brand: car.brand, model: car.model, year: car.year });
-      save(); ui.car = { plate: pl, ...car }; toast(`${ico('check')} ${esc(carName(car))} na garagem`); go('inicio');
+      const car = readVehicle('g');
+      if (!car) { $('#form-err').textContent = 'Escolha o tipo, a marca e o modelo.'; return; }
+      garage(me()).push(car); save(); ui.car = { ...car }; toast(`${ico('check')} ${esc(carName(car))} na garagem`); go('inicio');
     }
     if (f.dataset.form === 'request') {
       const text = f.text.value.trim(); if (!text && !reqPhoto) { $('#form-err').textContent = 'Mande uma foto ou conte o que aconteceu.'; return; }
@@ -2367,12 +2419,6 @@ document.addEventListener('submit', async e => {
       r.replies.push({ storeId: s.id, pid: p.id, name: p.name, price: p.priceCli, tier: p.tier, t: now() });
       save(); render(); toast(`${ico('check')} Resposta enviada ao cliente`);
     }
-    if (f.dataset.form === 'plate') {
-      const pl = normPlate(f.plate.value);
-      if (!validPlate(pl)) toast('Placa inválida. Ex.: BRA2E19');
-      else if (!lookupPlate(pl)) { ui.pendingPlate = pl; render(); toast('Não achamos essa placa. Escolha ou adicione o carro.'); }
-      else { ui.car = { plate: pl, ...lookupPlate(pl) }; render(); }
-    }
   } catch (x) { console.error(x); toast('Não deu certo: ' + esc(x.message)); }
   finally { btn && btn.isConnected && (btn.disabled = false); }
 });
@@ -2389,11 +2435,6 @@ document.addEventListener('input', e => {
   if (m === 'phone') el.value = maskPhone(el.value);
   if (m === 'plate') el.value = normPlate(el.value);
   if (el.dataset.actInput === 'combo') comboFill(el.value);
-  if ((el.id === 'f-plate' || el.id === 'g-plate') && el.value.length === 7) {
-    const k = el.id[0], car = lookupPlate(el.value), hint = $(k === 'f' ? '#car-hint' : '#g-hint');
-    if (car) { setComboValue(k + '-brand', car.brand, car.brand); setComboValue(k + '-model', car.model, car.model); $('#' + k + '-year').value = car.year || ''; hint.textContent = `Achamos: ${carName(car)}.`; }
-    else if (hint) hint.textContent = 'Não achamos essa placa. Escolha a marca e o modelo, ou adicione.';
-  }
   if (el.dataset.actInput === 'csv') csvPreview();
   if (el.dataset.actInput === 'adminq') { ui.adminQ = el.value; clearTimeout(inputTimer); inputTimer = setTimeout(() => { const pos = el.selectionStart; render(); const n = $('#admin-q'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } }, 250); }
   if (el.dataset.actInput === 'prodfilter') { ui.prodFilter = el.value; clearTimeout(inputTimer); inputTimer = setTimeout(() => { const pos = el.selectionStart; render(); const n = $('#prod-filter'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } }, 250); }
@@ -2409,6 +2450,7 @@ document.addEventListener('change', async e => {
   const el = e.target, act = el.dataset.actChange;
   if (act === 'pay') { ui.payMethod = el.value; }
   if (act === 'fulfil') { ui.fulfil = el.value; render(); }
+  if (el.name === 'c_type') setComboValue(el.id.slice(0, -1) + 'b', '', '');
   if (el.id === 'q-savetpl' && ui.quote) ui.quote.saveTpl = el.checked;
   if (act === 'req-photo' && el.files[0]) { reqPhoto = await fileToDataURL(el.files[0], 900); const l = $('#req-photo'); l.style.backgroundImage = `url(${reqPhoto})`; l.classList.add('has'); l.querySelector('span').textContent = 'Trocar foto'; }
   if (act === 'ret-photo' && el.files[0]) { retPhoto = await fileToDataURL(el.files[0], 900); $('#ret-photo-msg').textContent = 'Foto anexada.'; }

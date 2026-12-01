@@ -404,6 +404,27 @@ textarea.input{min-height:80px;resize:vertical}
 .cfgrow{display:grid;grid-template-columns:1fr 140px;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
 .cfgrow .input{min-height:40px;padding:6px 10px;text-align:right}
 @media (max-width:400px){.cfgrow{grid-template-columns:1fr}}
+/* veículos */
+.field:has(#f-universal:not(:checked)) .ftypes{display:none}
+.ftypes{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.ftypes .check input{width:18px;height:18px}
+.vtypes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.vt{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--muted);font-weight:600;font-size:.8rem;cursor:pointer;min-height:58px;justify-content:center}
+.vt .ico{width:24px;height:24px}
+.vt.on{border-color:var(--ink);color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.pickbox{background:var(--surface);border-radius:14px;padding:12px}
+.vbadge{width:44px;height:44px;border-radius:12px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;flex:none}
+.vbadge .ico{width:26px;height:26px}
+.chips.dark{margin:0;padding:0}
+.chip.vpick{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);color:var(--on-dark);border-color:rgba(255,255,255,.18);text-decoration:none}
+.chip.vpick .ico{width:18px;height:18px}
+.vlist{display:flex;flex-wrap:wrap;gap:6px}
+.vlist:empty{display:none}
+.vchip{display:inline-flex;align-items:center;gap:6px;background:var(--good-soft);color:var(--ink);border-radius:99px;padding:6px 6px 6px 10px;font-weight:600;font-size:.88rem}
+.vchip .ico{width:18px;height:18px;color:var(--good)}
+.vchip button{border:0;background:var(--surface);color:var(--bad);width:24px;height:24px;border-radius:50%;cursor:pointer;font-weight:700}
+.compat-row{grid-template-columns:92px 1fr 1fr 64px 64px 36px!important}
+@media (max-width:420px){.compat-row{grid-template-columns:1fr 1fr 40px!important}.compat-row .ctype{grid-column:1/-1}.compat-row>button{grid-column:3;grid-row:2!important}.compat-row .y{grid-row:3!important}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>

@@ -24,11 +24,11 @@ Para entrar pelo WhatsApp no teste, use (11) 98888-1001 (cliente), (11) 97777-20
 
 | Parte do projeto | Onde está |
 |---|---|
-| 1. Cadastro em 3 tipos (+ motoboy). Cliente libera na hora; mecânico, lojista e motoboy aguardam aprovação com botão pronto para o WhatsApp. Valida CPF, CNPJ e placa Mercosul. | `VIEWS.cadastro`, `submitSignup` |
-| Toda escolha de lista (marca, modelo, categoria, produto) tem busca e, quando não acha, botão **Adicionar**. O que é adicionado vale para todo mundo e aparece no Admin › Catálogo para revisão. Placas que a consulta não conhece ficam salvas com o carro informado. | `combo`, `COMBO`, `comboAdd` |
-| 2. Produto com 2 preços, foto, compatibilidade (marca/modelo/ano ou pela placa), estoque, tempo TURBO/RÁPIDO/NORMAL e Patrocinado | `VIEWS['loja-produto']` |
+| 1. Cadastro em 3 tipos (+ motoboy). Cliente libera na hora; mecânico, lojista e motoboy aguardam aprovação com botão pronto para o WhatsApp. Valida CPF e CNPJ. O cliente cadastra **todos os seus veículos** (carro, moto, van ou caminhão), sem placa. | `VIEWS.cadastro`, `submitSignup` |
+| Toda escolha de lista (tipo de veículo, marca, modelo, categoria, produto) tem busca e, quando não acha, botão **Adicionar**. O que é adicionado vale para todo mundo e aparece no Admin › Catálogo para revisão. Marcas e modelos adicionados ficam separados por tipo de veículo. | `combo`, `COMBO`, `comboAdd` |
+| 2. Produto com 2 preços, foto, compatibilidade por tipo de veículo + marca/modelo/ano (ou "serve em qualquer modelo" de carro, moto, van ou caminhão), estoque, tempo TURBO/RÁPIDO/NORMAL e Patrocinado | `VIEWS['loja-produto']` |
 | Regra: cliente nunca vê o preço de mecânico | `RULES.priceFor` (só mecânico **aprovado** recebe `priceMec`) |
-| 3. Busca pela placa ou pelo carro, lojas mais perto primeiro, estrelas, selo de entrega, tag Patrocinado. Carrinho > PIX/cartão > alerta com som na loja | `offersFor`, `RULES.sortOffers`, `checkAlerts` |
+| 3. Busca pelo veículo escolhido (da garagem do cliente ou escolhendo tipo, marca e modelo), lojas mais perto primeiro, estrelas, selo de entrega, tag Patrocinado. Carrinho > PIX/cartão > alerta com som na loja | `offersFor`, `RULES.sortOffers`, `checkAlerts` |
 | 4. Entrega própria (6%) ou pelo Partz (6% + taxa paga pelo cliente). Painel do motoboy: raio de 5 km, aceitar, mapa, retirada, entrega, ganhos do dia para PIX | `lojaConfig`, `VIEWS.motoboy`, `VIEWS.corrida` |
 | Regra do TURBO: 3 atrasos em entregas de 30 min = perde o selo | `RULES.applyDelivery` |
 | 5. Orçamento do mecânico: peça (preço parceiro) + mão de obra, link de pagamento para o cliente, que vê só o total | `VIEWS['orcamento-novo']`, `VIEWS.pagar` |
@@ -48,7 +48,7 @@ Na tela **Entrar**, digite o WhatsApp do dono (`CONFIG.OWNER_PHONE` em `app.js`)
 | Aprovações | Aprovar ou recusar oficinas, lojas e motoboys, com atalho para o WhatsApp |
 | Lojas | Abrir/fechar, modo de entrega, dar dias de Patrocinado, registrar atraso, zerar TURBO, ver como loja |
 | Produtos | Mudar preço, estoque, prazo, Patrocinado ou esconder qualquer peça; tirar vídeos do ar |
-| Catálogo | Revisar marcas, modelos, categorias e placas adicionadas pelos usuários |
+| Catálogo | Revisar marcas, modelos, e categorias adicionados pelos usuários |
 | Configurações | Taxa da plataforma, preço do Patrocinado, taxa de entrega, raios, prazos, regra do TURBO, WhatsApp do Partz, ligar/desligar a demonstração; sair do painel |
 | Dados | Baixar cópia de tudo, restaurar de um arquivo, recomeçar (mantém o dono e as configurações) |
 
@@ -59,7 +59,7 @@ Atenção: nesta versão sem servidor, quem digitar o número do dono entra no p
 | Para quem | O que tem |
 |---|---|
 | Todos | **Ver peças sem cadastro** (o cadastro só é pedido ao pagar, mandar foto ou ver pedidos, e depois volta para onde a pessoa estava); entrar com o WhatsApp (código de 4 números, sem senha); dicas na primeira vez em cada tela; aviso de sem internet; avaliação com comentário |
-| Cliente | Busca por sintoma ("barulho ao frear") e cotação por foto, que as lojas respondem; cada peça aparece uma vez com "N lojas · a partir de"; selo "Serve no seu carro"; ordenar por mais perto, mais barato ou chega antes; garagem com vários carros; endereço com complemento e referência; retirar na loja; código de entrega; mapa do motoboy; falar com loja e motoboy; comprar de novo; pedir troca em até 7 dias; aviso a cada mudança no pedido |
+| Cliente | Garagem com carro, moto, van e caminhão; busca por sintoma ("barulho ao frear") e cotação por foto, que as lojas respondem; cada peça aparece uma vez com "N lojas · a partir de"; selo "Serve no seu carro"; ordenar por mais perto, mais barato ou chega antes; garagem com vários carros; endereço com complemento e referência; retirar na loja; código de entrega; mapa do motoboy; falar com loja e motoboy; comprar de novo; pedir troca em até 7 dias; aviso a cada mudança no pedido |
 | Mecânico | Peças da própria oficina no orçamento; modelos de orçamento; editar e duplicar; saber se o cliente abriu o link; botão para lembrar o cliente |
 | Lojista | Alerta de pedido em tela cheia que toca até aceitar (cancelado sozinho em 3 min); aba Cotações; trocas e devoluções; estoque sim/não direto na lista; importar planilha; duplicar peça; horário de funcionamento; etiqueta do pacote |
 | Motoboy | Botões grandes; Waze e Google Maps; código de entrega; ganhos da semana |
@@ -73,7 +73,7 @@ Esta versão guarda tudo **no próprio navegador**. Para ir para a rua precisa d
 1. **Backend e banco** (Firebase/Supabase): contas com login por SMS/WhatsApp, dados compartilhados entre aparelhos.
    As regras de `RULES` devem rodar **no servidor**. Hoje o preço de mecânico é escondido na tela, mas para ser seguro de verdade o servidor só pode enviar `priceMec` para mecânico aprovado.
 2. **Pagamento real** com split (Mercado Pago, Pagar.me, Asaas): PIX e cartão, repasse para loja, mecânico (mão de obra) e motoboy (PIX no fim do dia).
-3. **Consulta de placa** por API veicular (hoje há 5 placas de exemplo: BRA2E19, RIO4A21, GOL1B16, FIA9C22, CRL3D20).
+3. **Consulta de placa** (opcional, paga): ficou fora por custo. Hoje o cliente escolhe tipo, marca, modelo e ano.
 4. **Push** para o pedido novo tocar com o app fechado (Web Push / FCM).
 5. **Mapa e rotas** reais (Google Maps ou Mapbox) e localização do motoboy em tempo real.
 6. **Hospedagem dos vídeos** (Storage + CDN). Hoje ficam salvos só no aparelho de quem postou.
