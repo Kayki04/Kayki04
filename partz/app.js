@@ -9,7 +9,8 @@ const CONFIG = {
   SHOW_DEMO: true,                   // lista de perfis de demonstração (desligar no lançamento)
   OWNER_PHONE: '21959240452',        // quem entra com este WhatsApp vai direto para o painel do dono
   PARTZ_WHATSAPP: '5511900000000',   // número do Partz que recebe os pedidos de aprovação
-  FEE_RATE: 0.06,                    // taxa da plataforma sobre a venda
+  FEE_OWN: 0.095,                    // taxa do Partz quando a loja entrega (ou o cliente retira)
+  FEE_PARTZ: 0.135,                  // taxa do Partz quando a entrega é pelo motoboy do Partz
   SPONSOR_DAILY: 5,                  // R$ por dia de Patrocinado
   TURBO_MAX_LATE: 3,                 // atrasos em entregas TURBO até perder o selo
   SPONSOR_MIN_RATING: 4.3,           // abaixo disso o Patrocinado fica suspenso
@@ -85,7 +86,8 @@ const RULES = {
   /* Cliente final NUNCA vê o preço de mecânico: só mecânico aprovado recebe priceMec. */
   canSeePartnerPrice: u => !!(u && u.role === 'mecanico' && u.approved),
   priceFor: (p, u) => RULES.canSeePartnerPrice(u) ? p.priceMec : p.priceCli,
-  platformFee: subtotal => round2(subtotal * CONFIG.FEE_RATE),
+  feeRate: mode => mode === 'partz' ? CONFIG.FEE_PARTZ : CONFIG.FEE_OWN,
+  platformFee: (subtotal, mode) => round2(subtotal * RULES.feeRate(mode)),
   deliveryFee: (mode, distKm) => mode === 'partz' ? round2(CONFIG.DELIVERY_BASE + CONFIG.DELIVERY_PER_KM * distKm) : 0,
   effectiveTier: (p, s) => (p.tier === 'turbo' && s && s.turboLost) ? 'rapido' : p.tier,
   slowestTier: tiers => tiers.reduce((a, t) => TIER_ORDER.indexOf(t) > TIER_ORDER.indexOf(a) ? t : a, 'turbo'),
@@ -129,6 +131,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const round2 = v => Math.round(v * 100) / 100;
+const pct = v => (v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + '%';
 const brl = v => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const fmtRating = r => r.toFixed(1).replace('.', ',');
 const fmtKm = d => d < 1 ? Math.round(d * 1000) + ' m' : d.toFixed(1).replace('.', ',') + ' km';
@@ -369,7 +372,7 @@ function seed() {
     return {
       id: 'o' + seq, code: '#' + seq, buyerId: buyer.id, buyerName: buyer.role === 'mecanico' ? buyer.workshop : buyer.name, buyerRole: buyer.role,
       buyerPhone: buyer.whatsapp, storeId, items, subtotal, deliveryMode: mode, deliveryFee: RULES.deliveryFee(mode, dist), dist,
-      fee: RULES.platformFee(subtotal), pay: 'pix', status, createdAt: created, promisedMin: TIERS[tier].min, tier, address,
+      fee: RULES.platformFee(subtotal, mode), pay: 'pix', status, createdAt: created, promisedMin: TIERS[tier].min, tier, address,
       courierId: null, history: [{ s: 'novo', t: created }], late: false, rated: 0, deliveryCode: newCode(), ...extra,
       total: round2(subtotal + RULES.deliveryFee(mode, dist))
     };
@@ -420,6 +423,7 @@ const allCats = () => [...CATS, ...DB.extra.cats.filter(c => !CATS.includes(c))]
 /* ============================ ESTADO ============================ */
 const KEY = 'partz:db:v2';
 let DB = loadDB();
+delete DB.config.FEE_RATE;
 Object.assign(CONFIG, DB.config);
 function loadDB() { let d = null; const raw = safe.get(KEY); if (raw) { try { d = JSON.parse(raw); } catch (e) {} } return migrate(d || seed()); }
 function migrate(d) { d.extra = d.extra || {}; d.extra.vb = d.extra.vb || {}; d.extra.vm = d.extra.vm || {};
@@ -1281,7 +1285,7 @@ function createOrder({ buyer, store, lines, address, pay, quoteId = null, pickup
   const o = {
     id: 'o' + seq, code: '#' + seq, buyerId: buyer.id, buyerName: buyer.role === 'mecanico' ? buyer.workshop : buyer.name, buyerRole: buyer.role, buyerPhone: buyer.whatsapp || '',
     storeId: store.id, items: lines.map(l => ({ pid: l.pid, name: l.name, qty: l.qty, unit: l.unit, icon: l.icon, hue: l.hue })),
-    subtotal, deliveryMode: mode, deliveryFee, dist, fee: RULES.platformFee(subtotal), pay, status: 'novo', createdAt: t,
+    subtotal, deliveryMode: mode, deliveryFee, dist, fee: RULES.platformFee(subtotal, mode), pay, status: 'novo', createdAt: t,
     promisedMin: TIERS[tier].min, tier, address: { ...address }, courierId: null, history: [{ s: 'novo', t }], late: false, rated: 0, quoteId,
     deliveryCode: newCode(), installments: pay === 'cartao' ? Math.min(ui.inst || 1, installments(subtotal + deliveryFee)) : 1, total: round2(subtotal + deliveryFee)
   };
@@ -1509,7 +1513,7 @@ function lojaDestaque(s) {
     <div class="card flat stack" style="gap:6px"><p class="label">Regras do destaque</p>
       <p class="small">• Avaliação da loja abaixo de ${fmtRating(CONFIG.SPONSOR_MIN_RATING)} pausa o destaque.</p>
       <p class="small">• Qualquer entrega atrasada nos últimos ${CONFIG.SPONSOR_LATE_WINDOW_DAYS} dias pausa o destaque.</p>
-      <p class="small">• Cobrado à parte da taxa de ${CONFIG.FEE_RATE * 100}% sobre as vendas.</p></div>
+      <p class="small">• Cobrado à parte da taxa sobre as vendas (${pct(CONFIG.FEE_OWN)} com entrega própria, ${pct(CONFIG.FEE_PARTZ)} com entrega pelo Partz).</p></div>
   </div>`;
 }
 function lojaVideos(s) {
@@ -1538,8 +1542,8 @@ function lojaConfig(s, orders) {
       <p class="small muted">Fora do horário a loja fecha sozinha na busca. O botão Aberta/Fechada no topo serve para fechar antes, num imprevisto.</p></div>
     <div class="card stack"><p class="label">Como você entrega?</p>
       <div class="seg" role="radiogroup" style="grid-auto-flow:row">
-        <label><input type="radio" name="dmode" value="propria" ${s.deliveryMode === 'propria' ? 'checked' : ''} data-act-change="dmode"><span><b>Entrega própria</b><span class="small muted">Seu motoboy · taxa Partz ${CONFIG.FEE_RATE * 100}%</span></span></label>
-        <label><input type="radio" name="dmode" value="partz" ${s.deliveryMode === 'partz' ? 'checked' : ''} data-act-change="dmode"><span><b>Entrega pelo Partz</b><span class="small muted">Motoboy parceiro · ${CONFIG.FEE_RATE * 100}% + entrega paga pelo cliente</span></span></label>
+        <label><input type="radio" name="dmode" value="propria" ${s.deliveryMode === 'propria' ? 'checked' : ''} data-act-change="dmode"><span><b>Entrega própria</b><span class="small muted">Seu motoboy ou retirada no balcão · taxa Partz ${pct(CONFIG.FEE_OWN)}</span></span></label>
+        <label><input type="radio" name="dmode" value="partz" ${s.deliveryMode === 'partz' ? 'checked' : ''} data-act-change="dmode"><span><b>Entrega pelo Partz</b><span class="small muted">Motoboy parceiro · taxa Partz ${pct(CONFIG.FEE_PARTZ)} + entrega paga pelo cliente</span></span></label>
       </div>
       <p class="small muted">Vale para os próximos pedidos. Na entrega pelo Partz o cliente paga ${brl(CONFIG.DELIVERY_BASE)} + ${brl(CONFIG.DELIVERY_PER_KM)} por km. O cliente também pode escolher retirar na loja.</p></div>
     <div class="card stack"><p class="label">Selo TURBO (30 min)</p>
@@ -1547,7 +1551,7 @@ function lojaConfig(s, orders) {
       : `<p><span class="pill good">Ativo</span> ${s.turboLate || 0} de ${CONFIG.TURBO_MAX_LATE} atrasos.</p><p class="small muted">${turboLeft === 1 ? '<b>Atenção:</b> mais 1 atraso e a loja perde o TURBO.' : `Se atrasar ${CONFIG.TURBO_MAX_LATE} vezes uma entrega prometida em 30 min, a loja perde o selo automaticamente.`}</p>`}</div>
     ${(() => { const u = me(); return `<a class="wcard" href="#carteira"><span class="wic">${ico('pix')}</span><span class="grow"><span class="small muted">Carteira · disponível para sacar</span><br><b class="num">${brl(ledger(u).available)}</b></span><span class="small" style="color:var(--rapido);font-weight:700">Ver ${ico('chev')}</span></a>`; })()}
     <div class="card stack"><p class="label">Financeiro</p>
-      <div class="stats"><div class="stat"><span class="small muted">Vendas</span><b class="num">${brl(gross)}</b></div><div class="stat"><span class="small muted">Taxa Partz (${CONFIG.FEE_RATE * 100}%)</span><b class="num">${brl(fees)}</b></div>
+      <div class="stats"><div class="stat"><span class="small muted">Vendas</span><b class="num">${brl(gross)}</b></div><div class="stat"><span class="small muted">Taxa Partz</span><b class="num">${brl(fees)}</b></div>
       <div class="stat"><span class="small muted">Você recebe</span><b class="num" style="color:var(--good)">${brl(gross - fees)}</b></div><div class="stat"><span class="small muted">Patrocinado</span><b class="num">${brl(spSpent)}</b></div></div></div>
     <div class="card stack" style="gap:8px"><p class="label">O que os clientes dizem</p>${reviews.length ? reviews.map(r => `<div class="review"><span class="stars">${'★'.repeat(r.n)}${'☆'.repeat(5 - r.n)}</span> <span class="small">${r.text ? '“' + esc(r.text) + '”' : '<span class="muted">sem comentário</span>'}</span><br><span class="tiny muted">${esc(r.name)} · ${dateShort(r.t)}</span></div>`).join('') : '<p class="small muted">Ainda sem avaliações.</p>'}</div>
     <div class="card flat stack" style="gap:4px"><p class="label">Dados da loja</p><p>${esc(s.cnpj)}</p><p>${esc(s.address)}</p><p>${esc(s.whatsapp)}</p></div>
@@ -1871,7 +1875,8 @@ const ROLE_NAME = { cliente: 'Cliente', mecanico: 'Oficina', lojista: 'Loja', mo
 const displayName = u => u.role === 'lojista' ? ((storeById(u.storeId) || {}).name || u.name) : u.role === 'mecanico' ? (u.workshop || u.name) : u.name;
 const phoneOf = u => u.role === 'lojista' ? ((storeById(u.storeId) || {}).whatsapp || '') : (u.whatsapp || '');
 const CONFIG_FIELDS = [
-  ['FEE_RATE', 'Taxa da plataforma sobre a venda', '%', v => round2(v * 100), v => v / 100],
+  ['FEE_OWN', 'Taxa do Partz: loja entrega ou cliente retira', '%', v => round2(v * 100), v => v / 100],
+  ['FEE_PARTZ', 'Taxa do Partz: entrega pelo motoboy do Partz', '%', v => round2(v * 100), v => v / 100],
   ['SPONSOR_DAILY', 'Patrocinado: preço por dia', 'R$'],
   ['DELIVERY_BASE', 'Entrega Partz: valor fixo', 'R$'],
   ['DELIVERY_PER_KM', 'Entrega Partz: por km', 'R$'],

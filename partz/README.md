@@ -29,12 +29,12 @@ Para entrar pelo WhatsApp no teste, use (11) 98888-1001 (cliente), (11) 97777-20
 | 2. Produto com 2 preços, foto, compatibilidade por tipo de veículo + marca/modelo/ano (ou "serve em qualquer modelo" de carro, moto, van ou caminhão), estoque, tempo TURBO/RÁPIDO/NORMAL e Patrocinado | `VIEWS['loja-produto']` |
 | Regra: cliente nunca vê o preço de mecânico | `RULES.priceFor` (só mecânico **aprovado** recebe `priceMec`) |
 | 3. Busca pelo veículo escolhido (da garagem do cliente ou escolhendo tipo, marca e modelo), lojas mais perto primeiro, estrelas, selo de entrega, tag Patrocinado. Carrinho > PIX/cartão > alerta com som na loja | `offersFor`, `RULES.sortOffers`, `checkAlerts` |
-| 4. Entrega própria (6%) ou pelo Partz (6% + taxa paga pelo cliente). Painel do motoboy: raio de 5 km, aceitar, mapa, retirada, entrega, ganhos do dia para PIX | `lojaConfig`, `VIEWS.motoboy`, `VIEWS.corrida` |
+| 4. Entrega própria (taxa de 9,5%) ou pelo Partz (13,5% + taxa de entrega paga pelo cliente). Painel do motoboy: raio de 5 km, aceitar, mapa, retirada, entrega, ganhos do dia para PIX | `lojaConfig`, `VIEWS.motoboy`, `VIEWS.corrida` |
 | Regra do TURBO: 3 atrasos em entregas de 30 min = perde o selo | `RULES.applyDelivery` |
 | 5. Orçamento do mecânico: peça (preço parceiro) + mão de obra, link de pagamento para o cliente, que vê só o total | `VIEWS['orcamento-novo']`, `VIEWS.pagar` |
 | 6. Patrocinado R$ 5/dia, posição 1; pausa se a avaliação cair abaixo de 4,3 ou se houver atraso nos últimos 7 dias | `RULES.sponsorStatus`, `lojaDestaque` |
 | 7. Aba Descobrir estilo vídeo curto com COMPRAR AGORA; lojista e mecânico postam vídeos de até 60 s | `VIEWS.descobrir`, `VIEWS['postar-video']` |
-| 8. Taxas: 6% sobre a venda, entrega Partz paga pelo cliente, Patrocinado à parte; painel financeiro da loja e números do admin | `CONFIG`, `lojaConfig`, `VIEWS.admin` |
+| 8. Taxas: 9,5% sobre a venda com entrega própria ou retirada, 13,5% com entrega pelo Partz (a taxa de entrega é do cliente e vai para o motoboy), Patrocinado à parte; painel financeiro da loja e números do admin | `CONFIG`, `lojaConfig`, `VIEWS.admin` |
 
 ### Vitrine (versão 4)
 
