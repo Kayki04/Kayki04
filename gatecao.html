@@ -5476,6 +5476,108 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     h+='<div class="vdfeed">';mine.forEach(function(po){h+=postCard(po,false)+(po.hidden?'<p class="hint" style="margin:-4px 2px 10px">Oculta do feed</p>':'')});h+='</div>';
     return h;
   }
+  /* ===== Central de conteúdo da loja (admin) — perfil da Gatecão + dicas + destaque de produto ===== */
+  var STORE_VET_ID='gatecao';
+  function storeVetRaw(){return {
+    name:'',clinica:'Gatecão Pet Shop',ptype:'clinic',tipo:'Pet shop com veterinário parceiro',especialidade:'',
+    logo:S('vetLogo','')||'',cover:'',
+    sobre:S('lojaAbout','')||'Sua loja de produtos e serviços para pets: entrega no mesmo dia, clube de vantagens, banho e tosa e veterinários parceiros. Aqui a gente posta dicas e novidades pra cuidar bem do seu melhor amigo.',
+    whats:waNum(),phone:waNum(),insta:S('lojaIg',''),site:'',
+    rua:S('lojaAddr',''),bairro:'',cidade:'',uf:'',
+    atende:hoursPretty()||S('lojaHours',''),servicos:'Rações, petiscos, farmácia pet, higiene, banho e tosa, brinquedos e acessórios',
+    h24:false,approved:true,active:true};}
+  function ensureStorePartner(){try{return X.db.doc('vets/'+STORE_VET_ID).set(vetPublicData(storeVetRaw()))}catch(e){return Promise.resolve()}}
+  var VET_TIPS=[
+    {id:'agua',text:'💧 Água fresca todos os dias\nTroque a água do seu pet pelo menos 1x por dia e lave o potinho — água parada acumula bactéria. No calor, capriche: hidratação evita um monte de problema. 🐾'},
+    {id:'racao',text:'🍽️ Ração certa faz diferença\nUma ração de boa qualidade cuida da saúde por dentro: pelo brilhoso, menos cocô e mais energia. Vai trocar? Misture a nova com a antiga por 7 dias pra não dar dor de barriga. Precisa de ajuda pra escolher? Chama a gente!'},
+    {id:'vermifugo',text:'🪱 Vermífugo em dia\nVerme rouba nutrientes e deixa o pet magrinho e sem ânimo — e alguns passam pra gente. O ideal é vermifugar a cada 3 a 6 meses. Temos as principais marcas aqui no app. 💙'},
+    {id:'pulga',text:'🐛 Pulga e carrapato: previna antes de aparecer\nQuando você vê uma pulga, já tem muitas escondidas no ambiente. Antipulgas em dia evita coceira, alergia e doenças. Dá pra resolver com pipeta, comprimido ou coleira — a gente te ajuda a escolher.'},
+    {id:'dentes',text:'🦷 Dente limpo, pet saudável\nTártaro causa mau hálito, dor e até problema no coração. Escove os dentes do seu pet algumas vezes por semana (com pasta própria pra pet!) e ofereça petiscos dentais. Pequenos hábitos, grande diferença.'},
+    {id:'calor',text:'☀️ Cuidado com o calor\nNunca deixe seu pet no carro ou no sol forte, e evite passeio no horário mais quente. Patinha no asfalto quente queima! Teste com a mão: se arde pra você, arde pra ele. Água fresca sempre à disposição.'},
+    {id:'petisco',text:'🦴 Petisco é amor — com moderação\nPetisco demais vira sobrepeso. A regra: no máximo 10% do que ele come no dia. Use como recompensa no adestramento que rende muito mais. Temos opções naturais e saudáveis.'},
+    {id:'banho',text:'🛁 Banho e tosa na medida\nBanho em excesso resseca a pele; de menos, acumula sujeira e cheiro. A frequência varia com a raça e o pelo. Na dúvida, agende com a gente — a gente cuida do seu pet com carinho. ✨'},
+    {id:'areia',text:'🐱 Caixa de areia feliz = gato feliz\nRegra de ouro: 1 caixa por gato + 1 extra, longe do pote de comida. Limpe todo dia. Gato que faz xixi fora da caixa quase sempre está avisando que algo não está bem — observe!'},
+    {id:'vacina',text:'💉 Vacina é proteção\nVacinas em dia protegem contra doenças graves (e algumas são obrigatórias, como a antirrábica). Mantenha a carteirinha atualizada e marque o reforço anual. Seu veterinário parceiro pode orientar o calendário certo.'},
+    {id:'peso',text:'⚖️ De olho no peso\nPasse a mão nas costelas do seu pet: você deve senti-las sem apertar. Sobrepeso sobrecarrega as juntas e o coração. Ração medida, petisco controlado e brincadeira diária resolvem muita coisa.'},
+    {id:'alerta',text:'🚨 Sinais pra não ignorar\nVômito ou diarreia que não passa, não querer comer, apatia, dificuldade pra respirar, gengiva pálida ou dor: procure um veterinário o quanto antes. No feed você encontra nossos parceiros, inclusive atendimento de urgência.'}
+  ];
+  function tipPosted(id){return (D.vetposts||[]).some(function(po){return po.vetUid===STORE_VET_ID&&po.seed===('tip_'+id)})}
+  function storePost(fields){
+    return ensureStorePartner().then(function(){
+      return X.db.collection('vetposts').doc().set(Object.assign({vetUid:STORE_VET_ID,vetName:'Gatecão Pet Shop',text:'',img:'',imgs:[],video:'',hidden:false,ts:Date.now(),likedBy:[],comments:[]},fields));
+    });
+  }
+  function seedTip(t){return storePost({text:t.text,seed:'tip_'+t.id})}
+  function loadImg(src){return new Promise(function(res){var im=new Image();im.crossOrigin='anonymous';im.onload=function(){res(im)};im.onerror=function(){res(null)};im.src=src})}
+  function cnvRound(x,rx,ry,w,h,r){x.beginPath();x.moveTo(rx+r,ry);x.arcTo(rx+w,ry,rx+w,ry+h,r);x.arcTo(rx+w,ry+h,rx,ry+h,r);x.arcTo(rx,ry+h,rx,ry,r);x.arcTo(rx,ry,rx+w,ry,r);x.closePath()}
+  function cnvWrap(x,text,cx,cy,maxW,lh,maxLines){var words=String(text).split(' '),line='',lines=[],i;for(i=0;i<words.length;i++){var t=line?line+' '+words[i]:words[i];if(x.measureText(t).width>maxW&&line){lines.push(line);line=words[i]}else line=t}if(line)lines.push(line);lines=lines.slice(0,maxLines||3);for(var j=0;j<lines.length;j++)x.fillText(lines[j],cx,cy+j*lh);return lines.length}
+  var FNT='-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif';
+  async function composeProductImage(prod){
+    try{
+      var W=1080,H=1080,c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');
+      x.fillStyle='#FFF7EE';x.fillRect(0,0,W,H);
+      x.fillStyle='#FF7A00';x.fillRect(0,0,W,168);
+      x.fillStyle='#fff';x.textAlign='left';x.textBaseline='middle';
+      x.font='800 60px '+FNT;x.fillText('Gatecão',64,72);
+      x.font='600 30px '+FNT;x.fillText('Indicação da loja  🐾',66,124);
+      var cardX=90,cardY=226,cardW=W-180,cardH=560;
+      x.save();x.shadowColor='rgba(11,42,91,.14)';x.shadowBlur=34;x.shadowOffsetY=12;x.fillStyle='#fff';cnvRound(x,cardX,cardY,cardW,cardH,40);x.fill();x.restore();
+      var im=prod.img?await loadImg('/_blob/'+prod.img):null;
+      if(im){var pad=42,ix=cardX+pad,iy=cardY+pad,iw=cardW-2*pad,ih=cardH-2*pad,r=Math.max(iw/im.width,ih/im.height),sw=iw/r,sh=ih/r,sx=(im.width-sw)/2,sy=(im.height-sh)/2;x.save();cnvRound(x,ix,iy,iw,ih,26);x.clip();x.drawImage(im,sx,sy,sw,sh,ix,iy,iw,ih);x.restore();}
+      else{x.fillStyle='#FFE2C2';cnvRound(x,cardX+40,cardY+40,cardW-80,cardH-80,26);x.fill();x.fillStyle='#FF7A00';x.textAlign='center';x.font='120px '+FNT;x.fillText('🐾',W/2,cardY+cardH/2);x.textAlign='left';}
+      x.fillStyle='#0B2A5B';x.textBaseline='top';x.font='800 50px '+FNT;
+      var nL=cnvWrap(x,pName(prod),64,816,W-128,58,2),py=816+nL*58+16;
+      x.font='800 46px '+FNT;var pt=brl(priced(prod).price),pw=x.measureText(pt).width+56;
+      x.fillStyle='#FF7A00';cnvRound(x,64,py,pw,78,39);x.fill();
+      x.fillStyle='#fff';x.textBaseline='middle';x.fillText(pt,92,py+41);
+      x.fillStyle='#5A6B85';x.textBaseline='alphabetic';x.textAlign='right';x.font='600 29px '+FNT;x.fillText('Peça pelo app Gatecão • entrega no mesmo dia',W-64,H-46);x.textAlign='left';
+      return await new Promise(function(res){try{c.toBlob(function(b){res(b)},'image/jpeg',0.85)}catch(e){res(null)}});
+    }catch(e){return null}
+  }
+  function productPitch(prod){
+    var t=(prod.t||[]).join(' ').toLowerCase();
+    if(/ração|racao/.test(t))return 'Alimentação de qualidade é o primeiro passo pra um pet saudável e cheio de energia.';
+    if(/antipulga|antiparasit|vermíf|vermif|farmácia|farmacia/.test(t))return 'Prevenção é sempre mais barata (e mais tranquila) do que tratar depois.';
+    if(/petisco|osso|snack/.test(t))return 'Pra recompensar, treinar ou só agradar — com moderação, petisco é alegria garantida.';
+    if(/higien|shampoo|tapete|areia/.test(t))return 'Higiene em dia deixa a casa cheirosa e o pet mais saudável e confortável.';
+    if(/brinquedo/.test(t))return 'Brincar gasta energia, evita bagunça por tédio e fortalece o vínculo com você.';
+    return 'Selecionamos com carinho o que há de melhor pro seu pet.';
+  }
+  function seedProduct(prod){
+    toast('Gerando a montagem…');
+    return composeProductImage(prod).then(function(blob){
+      var up=blob?withRetry(function(){return X.assets.upload(blob,{type:'image/jpeg'})}).then(function(r){return r.id}).catch(function(){return ''}):Promise.resolve('');
+      return up.then(function(imgId){
+        if(!imgId&&prod.img)imgId=prod.img;
+        var cap='🐾 Indicação da Gatecão: '+pName(prod)+'\n\n'+productPitch(prod)+'\n\n💙 Peça pelo app e receba em casa — '+brl(priced(prod).price)+'. Qualquer dúvida, fale com a gente!';
+        return storePost({text:cap,imgs:imgId?[imgId]:[],seed:'prod_'+prod.id+'_'+Date.now()});
+      });
+    });
+  }
+  function openVetContent(){
+    if(!X.isAdmin){toast('Só a loja usa esta área');return}
+    var exists=!!vetById(STORE_VET_ID);
+    var h='<div class="row"><h2>Conteúdo da Gatecão</h2><button class="ghost" id="closeSheet">Fechar</button></div>';
+    h+='<p class="hint" style="margin-top:0">Publique dicas e destaques de produtos no feed <b>Meu parceiro vet</b> em nome da loja — sem custo de IA.</p>';
+    h+='<div class="acard"><b>Perfil da loja no feed</b><p class="hint" style="margin:4px 0 8px">'+(exists?'Ativo — as publicações aparecem como <b>Gatecão Pet Shop</b>.':'Ainda não criado. Crie para começar a publicar.')+'</p><button class="btn" id="vcProfile">'+(exists?'Atualizar perfil da loja':'Criar perfil da loja')+'</button></div>';
+    h+='<div class="sec" style="margin-top:14px"><h2 style="font-size:18px">Dicas prontas</h2><span>'+VET_TIPS.length+'</span></div>';
+    h+='<div class="toolbar" style="margin:0 0 8px"><button class="btn alt" id="vcTip3">Publicar 3 próximas</button></div>';
+    VET_TIPS.forEach(function(t){var done=tipPosted(t.id);h+='<div class="acard" style="margin:0 0 8px"><p style="margin:0 0 8px;font-size:13px;white-space:pre-wrap;line-height:1.4">'+esc(t.text)+'</p><button class="mini '+(done?'':'alt')+'" data-vctip="'+esc(t.id)+'"'+(done?' disabled':'')+'>'+(done?'✓ Publicada':'Publicar')+'</button></div>'});
+    h+='<div class="sec" style="margin-top:14px"><h2 style="font-size:18px">Destaque de produto</h2></div>';
+    h+='<p class="hint" style="margin-top:0">Eu uso a foto do produto e monto uma arte automática pra postar.</p>';
+    h+='<div class="toolbar" style="margin:0 0 8px"><button class="btn alt" id="vcProdRand">Produto aleatório</button></div>';
+    h+='<label class="fld" style="margin:0"><input class="in" id="vcq" placeholder="Buscar produto para destacar" autocomplete="off"></label><div id="vcProds" style="margin-top:8px"></div>';
+    $('#overlay').innerHTML=sheetHtml('<div class="co">'+h+'</div>','Conteúdo da Gatecão');bindClose();
+    $('#vcProfile').onclick=function(){var b=this;b.disabled=true;ensureStorePartner().then(function(){toast('Perfil da loja pronto');openVetContent()}).catch(function(){b.disabled=false;toast('Não foi possível salvar')})};
+    $$('[data-vctip]',$('#overlay')).forEach(function(b){b.onclick=function(){var id=b.getAttribute('data-vctip'),t=VET_TIPS.filter(function(x){return x.id===id})[0];if(!t)return;b.disabled=true;b.textContent='Publicando…';seedTip(t).then(function(){b.textContent='✓ Publicada';b.className='mini'}).catch(function(){b.disabled=false;b.textContent='Publicar';wfail({})})}});
+    $('#vcTip3').onclick=async function(){this.disabled=true;var n=0;for(var i=0;i<VET_TIPS.length&&n<3;i++){if(!tipPosted(VET_TIPS[i].id)){try{await seedTip(VET_TIPS[i]);n++}catch(e){}}}toast(n?('Publicadas '+n+' dicas'):'Todas já publicadas');openVetContent()};
+    function vcDrawProds(){var q=(($('#vcq')||{}).value||'').trim(),list=q?prodSearch(q,8):[],box=$('#vcProds');if(!box)return;
+      box.innerHTML=list.length?list.map(function(p){return '<div class="acard" style="margin:0 0 8px;display:flex;gap:10px;align-items:center">'+(p.img?'<img src="/_blob/'+esc(p.img)+'" style="width:46px;height:46px;border-radius:10px;object-fit:cover;flex:none">':'<span style="width:46px;height:46px;border-radius:10px;background:var(--sky);flex:none;display:block"></span>')+'<div style="flex:1;min-width:0"><b style="font-size:13px">'+esc(pName(p))+'</b><br><span class="muted" style="font-size:12px">'+brl(priced(p).price)+'</span></div><button class="mini alt" data-vcprod="'+esc(p.id)+'">Publicar</button></div>'}).join(''):(q?'<p class="hint">Nada encontrado.</p>':'');
+      $$('[data-vcprod]',$('#overlay')).forEach(function(b){b.onclick=function(){var p=byId(D.products,b.getAttribute('data-vcprod'));if(!p)return;b.disabled=true;b.textContent='Gerando…';seedProduct(p).then(function(){closeSheet();toast('Destaque publicado!');go('vetdir')}).catch(function(){b.disabled=false;b.textContent='Publicar';wfail({})})}});
+    }
+    var qi=$('#vcq');if(qi)qi.oninput=vcDrawProds;
+    $('#vcProdRand').onclick=function(){var pool=(D.products||[]).filter(function(p){return p.active!==false&&p.img&&stockOf(p)>0});if(!pool.length){toast('Cadastre produtos com foto primeiro');return}var p=pool[Math.floor(Math.random()*pool.length)];this.disabled=true;this.textContent='Gerando…';seedProduct(p).then(function(){closeSheet();toast('Destaque publicado!');go('vetdir')}).catch(function(){wfail({})})};
+  }
   function vetDirCard(p){
     var badges=(p.h24?'<span class="vbadge h24">24 horas</span>':'')+(p.tipo?'<span class="vbadge">'+esc(p.tipo)+'</span>':'');
     var loc=[p.bairro,p.cidade].filter(Boolean).join(', ');
@@ -5555,6 +5657,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     if(S.view==='prof')return renderVetProfile(S.uid);
     var h='<section class="phero"><h2>Meu parceiro vet</h2><p>Busque um veterinário, uma clínica, um bairro, "24 horas" — ou pergunte uma dúvida sobre o seu pet.</p>'+svg('shield','art')+'</section>';
     if(isVet()&&vetApproved())h+='<button class="btn" style="width:100%;margin:10px 0 2px" data-act="vetPost">'+svg('edit')+' Publicar no meu perfil</button>';
+    if(X.isAdmin)h+='<button class="btn line" style="width:100%;margin:10px 0 2px" data-act="vetContent">'+svg('spark')+' Central de conteúdo da loja</button>';
     h+='<label class="fld" style="margin:4px 0 2px"><input class="in" id="vetQ" value="'+esc(S.q||'')+'" placeholder="Ex.: hospital 24 horas, clínica na Tijuca, meu gato não come…" autocomplete="off"></label>';
     h+='<div id="vetResults">'+vetFeedResults()+'</div>';
     view.innerHTML=h;bindVetDir();
@@ -8592,6 +8695,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     vdPostMenu:function(id){vdPostMenu(id)},
     vetPost:function(){openVetPost()},
     vetProfile:function(){openVetProfile()},
+    vetContent:function(){openVetContent()},
     vetAiAsk:function(){var q=String((state.vet&&state.vet.q)||'').trim();if(q)askVetAI(q)},
     homeVetProf:function(id){go('vetdir');state.vet={view:'prof',uid:id,q:''};renderVetDir();window.scrollTo(0,0)},
     clinVetApprove:function(id){clinSetVet(id,true)},

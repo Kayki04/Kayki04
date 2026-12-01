@@ -34,6 +34,11 @@ jobs:
       - name: Publicar regras das fotos
         continue-on-error: true
         run: npx --yes firebase-tools@14 deploy --only storage --project gatecao-5acbc --non-interactive
+      - name: Liberar CORS do Storage (para montar artes com a foto do produto)
+        continue-on-error: true
+        run: |
+          gcloud auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS" --quiet
+          gsutil cors set firebase/cors.json gs://gatecao-5acbc.firebasestorage.app || echo "não foi possível aplicar CORS (seguindo)"
       - name: Ligar a API de cobrança (necessária para o servidor de avisos)
         continue-on-error: true
         run: |

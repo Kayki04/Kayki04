@@ -1,0 +1,13 @@
+[
+  {
+    "origin": [
+      "https://gatecao.com.br",
+      "https://www.gatecao.com.br",
+      "https://gatecao-5acbc.web.app",
+      "https://gatecao-5acbc.firebaseapp.com"
+    ],
+    "method": ["GET"],
+    "maxAgeSeconds": 3600,
+    "responseHeader": ["Content-Type"]
+  }
+]
