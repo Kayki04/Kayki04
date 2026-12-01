@@ -978,6 +978,8 @@ nav.bar button{font-size:10.5px;padding:7px 0;line-height:1.15;text-align:center
 .lblpick{border:1px solid var(--line);border-radius:12px;max-height:220px;overflow:auto;margin-top:6px}
 .lblpick button{display:flex;justify-content:space-between;gap:10px;width:100%;border:0;background:#fff;border-bottom:1px solid var(--line);padding:9px 12px;text-align:left;font:inherit;color:var(--brand)}
 .lblpick button:last-child{border-bottom:0}
+.ptheme{width:40px;height:40px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}
+.ptheme.on{box-shadow:0 0 0 3px var(--accent)}
 /* Balcão / retaguarda */
 .mbres{border:1px solid var(--line);border-radius:12px;max-height:240px;overflow:auto;margin-top:6px}
 .mbres button{display:flex;justify-content:space-between;gap:10px;width:100%;border:0;background:#fff;border-bottom:1px solid var(--line);padding:10px 12px;text-align:left;font:inherit;color:var(--brand)}
@@ -4465,7 +4467,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   }
 
   /* ================= GESTÃO ================= */
-  var ATABS=[['resumo','Resumo'],['layout','Layout'],['relatorios','Relatórios'],['produtos','Produtos'],['promos','Promoções'],['tabelas','Tabelas de preço'],['etiquetas','Etiquetas'],['pedidos','Pedidos'],['painel','Painel banho'],['clientes','Clientes'],['parceiros','Parceiros'],['vantagens','Vantagens'],['mensagens','Mensagens'],['servicos','Serviços'],['banners','Banners'],['loja','Loja']];
+  var ATABS=[['resumo','Resumo'],['layout','Layout'],['relatorios','Relatórios'],['produtos','Produtos'],['promos','Promoções'],['tabelas','Tabelas de preço'],['etiquetas','Etiquetas'],['posts','Posts'],['pedidos','Pedidos'],['painel','Painel banho'],['clientes','Clientes'],['parceiros','Parceiros'],['vantagens','Vantagens'],['mensagens','Mensagens'],['servicos','Serviços'],['banners','Banners'],['loja','Loja']];
   function wfail(e){toast(e&&e.code==='invalid_argument'?'Sem permissão para salvar':'Não foi possível salvar. Tente de novo.')}
   function allOrders(){
     var out=[];
@@ -4578,7 +4580,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     (function(){var bar=$('.atabs',admEl);if(bar&&!bar._wx){bar._wx=1;bar.addEventListener('wheel',function(e){if(e.ctrlKey)return;var dy=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;if(!dy||bar.scrollWidth<=bar.clientWidth+1)return;bar.scrollLeft+=(e.deltaMode===1?dy*16:dy);e.preventDefault()},{passive:false})}})();
     var m=$('#aMain');
     if(D.nodb){m.innerHTML=noDbBox();return}
-    var fn={relatorios:aRelatorios,resumo:aResumo,layout:aLayout,balcao:aBalcao,produtos:aProdutos,promos:aPromos,tabelas:aTabelas,etiquetas:aEtiquetas,pedidos:aPedidos,painel:aBanhoPainel,clientes:aClientes,parceiros:aParceiros,vantagens:aVantagens,mensagens:aMensagens,servicos:aServicos,banners:aBanners,loja:aLoja}[tab];
+    var fn={relatorios:aRelatorios,resumo:aResumo,layout:aLayout,balcao:aBalcao,produtos:aProdutos,promos:aPromos,tabelas:aTabelas,etiquetas:aEtiquetas,posts:aPosts,pedidos:aPedidos,painel:aBanhoPainel,clientes:aClientes,parceiros:aParceiros,vantagens:aVantagens,mensagens:aMensagens,servicos:aServicos,banners:aBanners,loja:aLoja}[tab];
     fn(m);
     m.onclick=function(e){var b=e.target.closest('[data-act]');if(b&&ACT[b.getAttribute('data-act')])ACT[b.getAttribute('data-act')](b.getAttribute('data-id'),b)};
     m.onchange=function(e){var t=e.target;if(t.getAttribute&&t.getAttribute('data-chg')&&CHG[t.getAttribute('data-chg')])CHG[t.getAttribute('data-chg')](t.getAttribute('data-id'),t)};
@@ -6995,7 +6997,98 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     $('#ltSave').onclick=async function(){grab();if(!t.lines.length)t.lines=[{label:'',tableId:'',adj:0,big:true}];var arr=labelTpls().slice(),ix=-1;arr.forEach(function(x,i){if(x.id===t.id)ix=i});if(ix>=0)arr[ix]=t;else arr.push(t);this.disabled=true;try{await saveLabelTpls(arr);D.settings=Object.assign({},D.settings,{labelTemplates:arr});LBL.tpl=t.id;closeSheet();toast('Modelo salvo');renderAdmin()}catch(e){this.disabled=false;wfail(e)}};
     var del=$('#ltDel');if(del)del.onclick=async function(){if(del.getAttribute('data-s')!=='1'){del.setAttribute('data-s','1');del.textContent='Tocar de novo para excluir';return}var arr=labelTpls().filter(function(x){return x.id!==t.id});this.disabled=true;try{await saveLabelTpls(arr);D.settings=Object.assign({},D.settings,{labelTemplates:arr});closeSheet();toast('Modelo excluído');renderAdmin()}catch(e){this.disabled=false;wfail(e)}};
   }
+  /* ===== Posts para Instagram (estúdio de artes) ===== */
+  var POST_THEMES={
+    laranja:{bg:['#FF7A00','#FFA23A'],card:'#fff',accent:'#0B2A5B',chip:'#0B2A5B',chipInk:'#fff',sub:'rgba(255,255,255,.92)',head:'#fff'},
+    navy:{bg:['#0B2A5B','#1C5BB8'],card:'#fff',accent:'#FF7A00',chip:'#FF7A00',chipInk:'#fff',sub:'rgba(255,255,255,.9)',head:'#fff'},
+    verde:{bg:['#0E8F5E','#37C88A'],card:'#fff',accent:'#0B3B2A',chip:'#0B3B2A',chipInk:'#fff',sub:'rgba(255,255,255,.92)',head:'#fff'},
+    creme:{bg:['#FFF4E8','#FFE2C2'],card:'#fff',accent:'#FF7A00',chip:'#FF7A00',chipInk:'#fff',sub:'#5A6B85',head:'#0B2A5B'}
+  };
+  var POST={type:'produto',format:'feed',theme:'laranja',prodId:'',title:'',body:'',price:'',off:'',q:''};
+  async function drawPost(c,o){
+    if(!c)return;var W=1080,H=o.format==='stories'?1920:1080,th=POST_THEMES[o.theme]||POST_THEMES.laranja,cx=W/2;
+    c.width=W;c.height=H;var x=c.getContext('2d');
+    var g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,th.bg[0]);g.addColorStop(1,th.bg[1]);x.fillStyle=g;x.fillRect(0,0,W,H);
+    x.fillStyle=th.head;x.textAlign='left';x.textBaseline='top';x.font='800 64px '+FNT;x.fillText('Gatecão',72,64);
+    var tag=o.type==='promo'?'OFERTA':o.type==='dica'?'DICA':o.type==='aviso'?'AVISO':'INDICAÇÃO';
+    x.font='700 30px '+FNT;x.fillStyle=(o.theme==='creme')?th.accent:'rgba(255,255,255,.9)';x.fillText(tag+'  🐾',74,142);
+    if(o.type==='produto'||o.type==='promo'){
+      var p=o.prodId?byId(D.products,o.prodId):null;
+      var cardY=o.format==='stories'?360:220,cardH=o.format==='stories'?760:560,cardX=90,cardW=W-180;
+      x.save();x.shadowColor='rgba(0,0,0,.18)';x.shadowBlur=36;x.shadowOffsetY=14;x.fillStyle=th.card;cnvRound(x,cardX,cardY,cardW,cardH,42);x.fill();x.restore();
+      var im=null;if(p&&p.img){var src='/_blob/'+p.img;src+=(src.indexOf('?')>-1?'&':'?')+'_c='+Date.now();im=await loadImg(src);}
+      if(im){var pad=46,ix=cardX+pad,iy=cardY+pad,iw=cardW-2*pad,ih=cardH-2*pad,r=Math.max(iw/im.width,ih/im.height),sw=iw/r,sh=ih/r,sx=(im.width-sw)/2,sy=(im.height-sh)/2;x.save();cnvRound(x,ix,iy,iw,ih,28);x.clip();x.drawImage(im,sx,sy,sw,sh,ix,iy,iw,ih);x.restore();}
+      else{x.fillStyle='#EEF2F7';cnvRound(x,cardX+46,cardY+46,cardW-92,cardH-92,28);x.fill();x.fillStyle=th.accent;x.textAlign='center';x.font='140px '+FNT;x.fillText('🐾',cx,cardY+cardH/2+10);x.textAlign='left';}
+      if(o.type==='promo'&&num(o.off)>0){x.save();x.translate(cardX+cardW-150,cardY-18);x.rotate(.08);x.fillStyle='#E11D48';cnvRound(x,0,0,190,120,22);x.fill();x.fillStyle='#fff';x.textAlign='center';x.textBaseline='top';x.font='800 48px '+FNT;x.fillText('-'+num(o.off)+'%',95,22);x.font='700 24px '+FNT;x.fillText('OFF',95,80);x.restore();x.textAlign='left';}
+      var ty=cardY+cardH+40;x.fillStyle='#fff';x.textBaseline='top';x.font='800 '+(o.format==='stories'?60:52)+'px '+FNT;
+      var nL=cnvWrap(x,String(o.title||(p?pName(p):'Produto')),72,ty,W-144,o.format==='stories'?68:60,2);ty+=nL*(o.format==='stories'?68:60)+12;
+      var price=(o.price!==''&&o.price!=null)?num(o.price):(p?balcaoPrice(p):0);
+      if(price>0){
+        if(num(o.off)>0){var old=r2(price/(1-Math.min(90,num(o.off))/100));x.font='700 36px '+FNT;x.fillStyle='rgba(255,255,255,.85)';x.fillText('de '+brl(old),72,ty);var ow=x.measureText('de '+brl(old)).width;x.save();x.strokeStyle='rgba(255,255,255,.85)';x.lineWidth=3;x.beginPath();x.moveTo(72,ty+22);x.lineTo(72+ow,ty+22);x.stroke();x.restore();ty+=48;}
+        x.font='800 '+(o.format==='stories'?78:68)+'px '+FNT;var pt=brl(price),pw=x.measureText(pt).width+64,ph=o.format==='stories'?106:92;
+        x.fillStyle=th.chip;cnvRound(x,72,ty,pw,ph,ph/2);x.fill();x.fillStyle=th.chipInk;x.textBaseline='middle';x.fillText(pt,104,ty+ph/2+2);x.textBaseline='top';
+      }
+      if(o.body){x.fillStyle='rgba(255,255,255,.95)';x.font='600 36px '+FNT;cnvWrap(x,String(o.body),72,H-150,W-144,46,2);}
+    }else{
+      var ty2=o.format==='stories'?560:290;x.fillStyle='#fff';x.textAlign='center';x.textBaseline='top';
+      x.font='900 '+(o.format==='stories'?84:72)+'px '+FNT;
+      var tl=cnvWrap(x,String(o.title||'Seu título aqui'),cx,ty2,W-150,o.format==='stories'?94:80,3);ty2+=tl*(o.format==='stories'?94:80)+34;
+      x.font='600 '+(o.format==='stories'?48:42)+'px '+FNT;x.fillStyle='rgba(255,255,255,.96)';
+      cnvWrap(x,String(o.body||''),cx,ty2,W-180,o.format==='stories'?60:54,9);x.textAlign='left';
+    }
+    x.fillStyle=th.sub;x.textAlign='center';x.textBaseline='alphabetic';x.font='600 30px '+FNT;x.fillText('gatecao.com.br  •  entrega no mesmo dia',cx,H-52);x.textAlign='left';
+    return c;
+  }
+  function postCaption(){
+    var o=POST,p=o.prodId?byId(D.products,o.prodId):null;
+    if(o.type==='produto'||o.type==='promo'){var nm=o.title||(p?pName(p):''),pr=(o.price!==''&&o.price!=null)?num(o.price):(p?balcaoPrice(p):0);
+      return '🐾 '+(o.type==='promo'?'OFERTA na Gatecão! ':'')+nm+(pr>0?' — '+brl(pr):'')+'\n\n'+(o.body||'Peça pelo app e receba em casa 🛵 Entrega no mesmo dia!')+'\n\n📲 gatecao.com.br\n#petshop #gatecao #pet #cachorro #gato #petlovers';}
+    return (o.title?'🐾 '+o.title+'\n\n':'')+(o.body||'')+'\n\n📲 gatecao.com.br\n#petshop #gatecao #dicaspet #pet #cuidadoscompet';
+  }
+  function downloadPost(){
+    var c=$('#postCanvas');if(!c)return;
+    try{c.toBlob(function(b){if(!b){toast('Não consegui gerar a imagem. Tente outro produto/tipo.');return}var url=URL.createObjectURL(b),a=document.createElement('a');a.href=url;a.download='gatecao-'+POST.type+'-'+POST.format+'.png';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},4000);toast('Imagem baixada! É só postar no Instagram.')},'image/png')}catch(e){toast('A foto do produto está sem permissão de leitura. Tente de novo em 1 min ou escolha Dica/Aviso.')}
+  }
+  function postToFeed(){
+    var c=$('#postCanvas');if(!c)return;toast('Publicando no feed…');
+    try{c.toBlob(async function(b){if(!b){toast('Não consegui gerar a imagem');return}try{var r=await X.assets.upload(b,{type:'image/png'});await storePost({text:postCaption(),imgs:[r.id],seed:'post_'+Date.now()});toast('Publicado no feed do app!')}catch(e){wfail({})}},'image/png')}catch(e){toast('Não consegui gerar a imagem')}
+  }
+  function aPosts(m){
+    var p=POST.prodId?byId(D.products,POST.prodId):null,types=[['produto','Produto'],['promo','Promoção'],['dica','Dica'],['aviso','Aviso']],themes=['laranja','navy','verde','creme'];
+    var h='<div class="acard"><b>Posts para Instagram</b><p class="hint" style="margin:4px 0 0">Monte a arte, baixe a imagem e poste no seu Instagram. Dá pra publicar no feed do app também. Feed (quadrado) ou Stories (vertical).</p></div>';
+    h+='<div class="seg">'+types.map(function(t){return '<button data-ptype="'+t[0]+'" aria-pressed="'+(POST.type===t[0])+'">'+t[1]+'</button>'}).join('')+'</div>';
+    h+='<div class="seg" style="margin-top:8px"><button data-pfmt="feed" aria-pressed="'+(POST.format==='feed')+'">Feed (quadrado)</button><button data-pfmt="stories" aria-pressed="'+(POST.format==='stories')+'">Stories (vertical)</button></div>';
+    h+='<div class="toolbar" style="gap:10px;margin:12px 0 2px">'+themes.map(function(tn){var th=POST_THEMES[tn];return '<button class="ptheme'+(POST.theme===tn?' on':'')+'" data-ptheme="'+tn+'" style="background:linear-gradient(135deg,'+th.bg[0]+','+th.bg[1]+')" aria-label="Tema '+tn+'"></button>'}).join('')+'</div>';
+    if(POST.type==='produto'||POST.type==='promo'){
+      h+='<label class="fld">Produto<input class="in" id="pQ" value="'+esc(POST.q||'')+'" placeholder="Buscar produto" autocomplete="off"></label><div class="lblpick" id="pRes" hidden></div>';
+      if(p)h+='<div class="acard" style="margin:0 0 8px;display:flex;gap:10px;align-items:center">'+(p.img?'<img src="/_blob/'+esc(p.img)+'" style="width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none">':'')+'<div style="flex:1;min-width:0"><b style="font-size:13.5px">'+esc(pName(p))+'</b><br><span class="muted" style="font-size:12px">'+brl(balcaoPrice(p))+'</span></div></div>';
+      h+='<div class="two"><label class="fld">Preço <small class="muted">(opcional)</small><input class="in" id="pPrice" inputmode="decimal" value="'+esc(POST.price)+'" placeholder="'+(p?String(balcaoPrice(p)).replace('.',','):'0,00')+'"></label>'+(POST.type==='promo'?'<label class="fld">Desconto %<input class="in" id="pOff" inputmode="numeric" value="'+esc(POST.off)+'" placeholder="Ex.: 15"></label>':'<label class="fld">Título <small class="muted">(opcional)</small><input class="in" id="pTitle" value="'+esc(POST.title)+'" placeholder="Nome em destaque"></label>')+'</div>';
+      h+='<label class="fld">Chamada <small class="muted">(opcional)</small><input class="in" id="pBody" value="'+esc(POST.body)+'" placeholder="Ex.: Peça pelo app e receba hoje!"></label>';
+    }else{
+      h+='<label class="fld">Título<input class="in" id="pTitle" value="'+esc(POST.title)+'" placeholder="Ex.: Vermífugo em dia!"></label>';
+      h+='<label class="fld">Texto<textarea class="in" id="pBody" rows="3" placeholder="Escreva a dica ou o aviso…">'+esc(POST.body)+'</textarea></label>';
+    }
+    h+='<div style="text-align:center;margin:14px 0 6px"><canvas id="postCanvas" style="width:'+(POST.format==='stories'?'230px':'300px')+';max-width:100%;border-radius:16px;box-shadow:0 8px 24px rgba(11,42,91,.14)"></canvas></div>';
+    h+='<div class="two"><button class="btn alt" data-act="postDl">Baixar imagem</button><button class="btn line" data-act="postCap">Copiar legenda</button></div>';
+    h+='<button class="btn" style="width:100%;margin-top:8px" data-act="postFeed">Publicar no feed do app</button>';
+    m.innerHTML=h;bindPosts(m);
+  }
+  function bindPosts(m){
+    $$('[data-ptype]',m).forEach(function(b){b.onclick=function(){POST.type=b.getAttribute('data-ptype');renderAdmin()}});
+    $$('[data-pfmt]',m).forEach(function(b){b.onclick=function(){POST.format=b.getAttribute('data-pfmt');renderAdmin()}});
+    $$('[data-ptheme]',m).forEach(function(b){b.onclick=function(){POST.theme=b.getAttribute('data-ptheme');renderAdmin()}});
+    var redraw=function(){var c=$('#postCanvas');if(c)drawPost(c,POST)};
+    var map={pTitle:'title',pBody:'body',pPrice:'price',pOff:'off'};
+    Object.keys(map).forEach(function(id){var e=$('#'+id,m);if(e)e.oninput=function(){POST[map[id]]=this.value;clearTimeout(window._postT);window._postT=setTimeout(redraw,250)}});
+    var q=$('#pQ',m),res=$('#pRes',m);
+    if(q&&res){q.oninput=function(){var v=this.value;POST.q=v;if(!v.trim()){res.hidden=true;return}var list=prodSearch(v,10);res.hidden=false;res.innerHTML=list.length?list.map(function(pp){return '<button data-padd="'+esc(pp.id)+'"><span>'+esc(pName(pp))+'</span><span>'+brl(balcaoPrice(pp))+'</span></button>'}).join(''):'<button disabled style="color:var(--muted)">Nada</button>';};
+      res.onclick=function(e){var b=e.target.closest('[data-padd]');if(!b)return;POST.prodId=b.getAttribute('data-padd');POST.q='';POST.price='';renderAdmin()};}
+    redraw();
+  }
   var ACT={
+    postDl:function(){downloadPost()},
+    postCap:function(){var t=postCaption();try{navigator.clipboard.writeText(t).then(function(){toast('Legenda copiada!')},function(){toast('Não consegui copiar — selecione e copie')})}catch(e){toast('Não consegui copiar')}},
+    postFeed:function(){postToFeed()},
     lblNew:function(){openLabelTpl(null)},
     lblEdit:function(id){openLabelTpl(id)},
     lblDel:function(id){delete LBL.items[id];renderAdmin()},
