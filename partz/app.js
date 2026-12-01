@@ -203,6 +203,38 @@ function hoursText(s) {
 }
 const newCode = () => String(1000 + Math.floor(Math.random() * 9000));
 
+/* ============================ ILUSTRAÇÕES DE PRODUTO ============================
+   Desenhos próprios, num estilo só, para quando a loja ainda não mandou foto. */
+const SH = '<ellipse cx="60" cy="106" rx="36" ry="5" fill="#12141A" opacity=".08"/>';
+const ILL = {
+  pad: `${SH}<g transform="translate(10 16)"><path d="M14 30q2-14 22-16h40q20 2 22 16l-4 26q-38 10-76 0z" fill="#B9BFC8"/><path d="M22 32q2-8 16-9h36q14 1 16 9l-3 19q-33 8-66 0z" fill="#4B515B"/></g><path d="M14 34q2-14 22-16h40q20 2 22 16l-4 26q-38 10-76 0z" fill="#9AA1AC"/><path d="M22 36q2-8 16-9h36q14 1 16 9l-3 19q-33 8-66 0z" fill="#30353E"/><path d="M30 41h52" stroke="#3E444E" stroke-width="2"/><rect x="50" y="14" width="12" height="8" rx="2" fill="#C9CED6"/>`,
+  disc: `${SH}<circle cx="60" cy="58" r="44" fill="#7F8794"/><circle cx="60" cy="58" r="40" fill="#B4BBC5"/>${Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return `<circle cx="${(60 + 31 * Math.cos(a)).toFixed(1)}" cy="${(58 + 31 * Math.sin(a)).toFixed(1)}" r="2.2" fill="#7F8794"/>`; }).join('')}<circle cx="60" cy="58" r="21" fill="#6B7380"/><circle cx="60" cy="58" r="8" fill="#2F343D"/>${Array.from({ length: 5 }, (_, i) => { const a = i * 2 * Math.PI / 5 - Math.PI / 2; return `<circle cx="${(60 + 14 * Math.cos(a)).toFixed(1)}" cy="${(58 + 14 * Math.sin(a)).toFixed(1)}" r="2.6" fill="#2F343D"/>`; }).join('')}`,
+  oilfilter: `${SH}<rect x="33" y="28" width="54" height="72" rx="9" fill="#1E4FA6"/><rect x="33" y="28" width="54" height="12" rx="6" fill="#163E85"/><rect x="40" y="52" width="40" height="26" rx="3" fill="#F5F7FA"/><rect x="45" y="58" width="22" height="4" rx="2" fill="#1E4FA6"/><rect x="45" y="66" width="30" height="3" rx="1.5" fill="#B9C2D0"/><rect x="45" y="71" width="18" height="3" rx="1.5" fill="#B9C2D0"/><rect x="38" y="96" width="44" height="6" rx="3" fill="#2F343D"/>`,
+  airfilter: `${SH}<rect x="14" y="34" width="92" height="58" rx="7" fill="#2B2F37"/><rect x="21" y="41" width="78" height="44" rx="3" fill="#F2B544"/>${Array.from({ length: 12 }, (_, i) => `<path d="M${27 + i * 6} 41v44" stroke="#D38E22" stroke-width="2"/>`).join('')}`,
+  oil: `${SH}<path d="M40 34h22v-6h-4v-8h16v8h-4v6h8q12 0 12 12v52q0 6-6 6H38q-6 0-6-6V42q0-8 8-8z" fill="#F0B81C"/><path d="M76 40h6q8 0 8 8v14" stroke="#C99608" stroke-width="5" fill="none"/><rect x="58" y="14" width="18" height="10" rx="2" fill="#12141A"/><rect x="38" y="54" width="46" height="34" rx="3" fill="#12141A"/><rect x="44" y="61" width="26" height="5" rx="2.5" fill="#F0B81C"/><rect x="44" y="71" width="34" height="3" rx="1.5" fill="#5B616E"/><rect x="44" y="77" width="20" height="3" rx="1.5" fill="#5B616E"/>`,
+  battery: `${SH}<rect x="26" y="28" width="12" height="12" rx="2" fill="#C8352E"/><rect x="82" y="28" width="12" height="12" rx="2" fill="#7F8794"/><rect x="16" y="38" width="88" height="62" rx="6" fill="#2A2E36"/><rect x="16" y="38" width="88" height="12" rx="5" fill="#3A3F48"/><rect x="26" y="60" width="68" height="26" rx="3" fill="#E9EBEF"/><path d="M36 73h10M41 68v10M74 73h10" stroke="#2A2E36" stroke-width="3" stroke-linecap="round"/>`,
+  bulb: `${SH}<circle cx="60" cy="42" r="26" fill="#EEF3FA" stroke="#C8D2DF" stroke-width="2"/><path d="M52 50q8-14 16 0M54 40h12" stroke="#B48A1C" stroke-width="2.5" fill="none" stroke-linecap="round"/><rect x="49" y="64" width="22" height="10" fill="#CDD2DA"/><rect x="38" y="74" width="44" height="6" rx="2" fill="#6B7380"/><rect x="44" y="80" width="32" height="12" rx="2" fill="#8E96A2"/><rect x="49" y="92" width="5" height="10" fill="#B4BBC5"/><rect x="58" y="92" width="5" height="10" fill="#B4BBC5"/><rect x="67" y="92" width="5" height="10" fill="#B4BBC5"/>`,
+  plug: `${SH}<g transform="rotate(-28 60 60)"><rect x="56" y="6" width="8" height="10" rx="2" fill="#8E96A2"/><path d="M52 16h16v34H52z" fill="#F4F3EF" stroke="#D7DAE0" stroke-width="2"/><path d="M53 24h14M53 31h14M53 38h14" stroke="#D7DAE0" stroke-width="2"/><path d="M47 50h26l3 7-3 7H47l-3-7z" fill="#A8AFB9"/><rect x="53" y="64" width="14" height="26" fill="#C3C8CF"/>${Array.from({ length: 6 }, (_, i) => `<path d="M53 ${67 + i * 4}l14 2" stroke="#8E96A2" stroke-width="1.6"/>`).join('')}<path d="M58 90v8h6" stroke="#6B7380" stroke-width="3" fill="none"/></g>`,
+  shock: `${SH}<circle cx="60" cy="14" r="7" fill="none" stroke="#5B616E" stroke-width="4"/><rect x="57" y="20" width="6" height="22" fill="#D3D8DF"/><rect x="47" y="42" width="26" height="50" rx="4" fill="#2F343D"/><path d="M40 30l40 7-40 7 40 7-40 7 40 7-40 7 40 7" stroke="#D2443C" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="60" cy="100" r="6" fill="none" stroke="#5B616E" stroke-width="4"/>`,
+  clutch: `${SH}<circle cx="60" cy="58" r="44" fill="#9C7650"/><circle cx="60" cy="58" r="33" fill="#4B515B"/>${Array.from({ length: 6 }, (_, i) => { const a = i * Math.PI / 3; return `<rect x="${(60 + 22 * Math.cos(a) - 5).toFixed(1)}" y="${(58 + 22 * Math.sin(a) - 3).toFixed(1)}" width="10" height="6" rx="2" fill="#C9CED6" transform="rotate(${i * 60} ${(60 + 22 * Math.cos(a)).toFixed(1)} ${(58 + 22 * Math.sin(a)).toFixed(1)})"/>`; }).join('')}<circle cx="60" cy="58" r="11" fill="#9AA1AC"/><circle cx="60" cy="58" r="5" fill="#2F343D"/>`,
+  belt: `${SH}<rect x="14" y="34" width="92" height="52" rx="26" fill="none" stroke="#2A2E36" stroke-width="11"/><rect x="20" y="40" width="80" height="40" rx="20" fill="none" stroke="#4B515B" stroke-width="3" stroke-dasharray="4 4"/>`,
+  wiper: `${SH}<path d="M16 96L104 26" stroke="#2A2E36" stroke-width="7" stroke-linecap="round"/><path d="M22 86L98 26" stroke="#5B616E" stroke-width="4" stroke-linecap="round"/><rect x="52" y="54" width="16" height="9" rx="2" fill="#8E96A2" transform="rotate(-38 60 58)"/>`,
+  wax: `${SH}<path d="M24 54v28q0 10 36 10t36-10V54" fill="#E6EAF0"/><ellipse cx="60" cy="54" rx="36" ry="12" fill="#F0B81C"/><ellipse cx="60" cy="52" rx="30" ry="8" fill="#F6CC52"/><rect x="34" y="68" width="52" height="12" rx="2" fill="#12141A"/><rect x="40" y="72" width="22" height="4" rx="2" fill="#F0B81C"/>`,
+  tree: `${SH}<path d="M60 6v14" stroke="#9AA1AC" stroke-width="2"/><path d="M60 18l16 20h-8l14 18h-9l15 20H32l15-20h-9l14-18h-8z" fill="#2E9E5B"/><path d="M60 18l16 20h-8l14 18h-9l15 20H60z" fill="#258A4E"/><rect x="55" y="76" width="10" height="16" fill="#7A5A3A"/>`,
+  spray: `${SH}<path d="M42 44h24l4 8v46q0 5-5 5H43q-5 0-5-5V52z" fill="#3D78F2"/><rect x="44" y="64" width="20" height="22" rx="2" fill="#F5F7FA"/><path d="M44 30h22l6 6v8H44z" fill="#2A2E36"/><path d="M72 36h10" stroke="#2A2E36" stroke-width="4" stroke-linecap="round"/><rect x="80" y="62" width="10" height="34" rx="3" fill="#8A5F3B"/><rect x="77" y="48" width="16" height="16" rx="3" fill="#F2B544"/>`,
+  chain: `${SH}<circle cx="60" cy="58" r="38" fill="none" stroke="#2A2E36" stroke-width="7" stroke-dasharray="7 4"/>${Array.from({ length: 18 }, (_, i) => { const a = i * Math.PI / 9; return `<rect x="${(60 + 28 * Math.cos(a) - 4).toFixed(1)}" y="${(58 + 28 * Math.sin(a) - 4).toFixed(1)}" width="8" height="8" rx="1.5" fill="#6B7380" transform="rotate(${i * 20} ${(60 + 28 * Math.cos(a)).toFixed(1)} ${(58 + 28 * Math.sin(a)).toFixed(1)})"/>`; }).join('')}<circle cx="60" cy="58" r="27" fill="#6B7380"/><circle cx="60" cy="58" r="19" fill="#B4BBC5"/>${Array.from({ length: 5 }, (_, i) => { const a = i * 2 * Math.PI / 5; return `<circle cx="${(60 + 11 * Math.cos(a)).toFixed(1)}" cy="${(58 + 11 * Math.sin(a)).toFixed(1)}" r="3.4" fill="#6B7380"/>`; }).join('')}<circle cx="60" cy="58" r="4" fill="#2F343D"/>`,
+  tire: `${SH}<circle cx="60" cy="58" r="44" fill="#2A2E36"/><circle cx="60" cy="58" r="44" fill="none" stroke="#3E444E" stroke-width="6" stroke-dasharray="5 5"/><circle cx="60" cy="58" r="24" fill="#B4BBC5"/><circle cx="60" cy="58" r="7" fill="#5B616E"/>`,
+  lever: `${SH}<path d="M24 82q30-6 66-44" stroke="#8E96A2" stroke-width="9" stroke-linecap="round" fill="none"/><circle cx="90" cy="36" r="10" fill="#5B616E"/><circle cx="90" cy="36" r="4" fill="#B4BBC5"/>`,
+  box: `${SH}<path d="M60 24l40 16-40 16-40-16z" fill="#EDD3A2"/><path d="M20 40v42l40 18V56z" fill="#DDBA7E"/><path d="M100 40v42L60 100V56z" fill="#CCA567"/><path d="M40 32l40 16v12" stroke="#B88E4E" stroke-width="5" fill="none"/>`
+};
+function illKey(p) {
+  const n = normTxt(p.name);
+  const rules = [['pastilha', 'pad'], ['disco', 'disc'], ['filtro de oleo', 'oilfilter'], ['filtro de ar', 'airfilter'], ['bateria', 'battery'], ['lampada', 'bulb'], [' led', 'bulb'], ['farol', 'bulb'], ['vela', 'plug'], ['amortecedor', 'shock'], ['embreagem', 'clutch'], ['correia', 'belt'], ['palheta', 'wiper'], ['cera', 'wax'], ['aromatizante', 'tree'], ['limpeza', 'spray'], ['kit relacao', 'chain'], ['corrente', 'chain'], ['pneu', 'tire'], ['manete', 'lever'], ['oleo', 'oil'], ['filtro', 'oilfilter']];
+  const hit = rules.find(([k]) => n.includes(k)); if (hit) return hit[1];
+  return { Freios: 'pad', Motor: 'plug', Filtros: 'oilfilter', Suspensão: 'shock', Elétrica: 'battery', Iluminação: 'bulb', Estética: 'wax', Acessórios: 'tree' }[p.cat] || 'box';
+}
+const illSVG = k => `<svg viewBox="0 0 120 120" aria-hidden="true">${ILL[k] || ILL.box}</svg>`;
+
 /* ============================ ÍCONES ============================ */
 const I = {
   bolt: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 1L3 14h7.5L9 23l11-14h-7.5z"/></svg>',
@@ -475,7 +507,7 @@ function fallbackCopy(text) { modal(`<h3>Copie o texto</h3><textarea class="inpu
 
 const tierBadge = t => `<span class="tier ${TIERS[t].cls}">${t === 'turbo' ? I.bolt : ''}${TIERS[t].label} · ${TIERS[t].eta}</span>`;
 const stars = s => s.ratingCount ? `<span class="stars">★ ${fmtRating(RULES.rating(s))}</span>` : '<span class="pill neutral">Nova</span>';
-const photo = (p, cls = '') => p.photo ? `<img class="ph ${cls}" src="${esc(p.photo)}" alt="">` : `<div class="ph ph-art ${cls}" style="--h:${p.hue || 40}" aria-hidden="true"><span>${p.icon || '🔧'}</span></div>`;
+const photo = (p, cls = '') => p.photo ? `<img class="ph ${cls}" src="${esc(p.photo)}" alt="">` : `<div class="ph ill ${cls}">${illSVG(illKey(p))}</div>`;
 const plateTag = (p, sm = true) => p ? `<span class="plate ${sm ? 'sm' : ''}"><b>${esc(fmtPlate(p))}</b></span>` : '';
 const VALL = { Carro: 'Todos os carros', Moto: 'Todas as motos', Van: 'Todas as vans', 'Caminhão': 'Todos os caminhões' };
 const VPL = { Carro: 'carro', Moto: 'moto', Van: 'van', 'Caminhão': 'caminhão' };
@@ -633,22 +665,24 @@ const instText = v => { const n = installments(v); return n > 1 ? `ou ${n}x de $
 const instShort = v => { const n = installments(v); return n > 1 ? `ou ${n}x de ${brl(v / n)}` : ''; };
 function pushRecent(pid) { ui.recent = [pid, ...(ui.recent || []).filter(x => x !== pid)].slice(0, 12); safe.set('partz:recent', JSON.stringify(ui.recent)); }
 
+const shipLine = t => `<span class="pship ${t}">${t === 'turbo' ? ico('zap', 'fill') : ''}Chega em ${TIERS[t].eta}</span>`;
 /* Card de produto em grade (2 colunas) com botão "+" para adicionar sem sair da tela. */
 function pcard(g) {
   const u = me(), many = g.n > 1, t = g.sponsored ? g.lead : (g.inStock ? g.min : g.lead), p = t.p;
   const sold = g.list.reduce((a, x) => a + soldOf(x.p.id), 0);
   const fits = ui.car && ui.car.model && !p.universal;
   const partner = RULES.canSeePartnerPrice(u);
-  return `<div class="pcard ${g.inStock ? '' : 'out'} ${g.sponsored ? 'sp' : ''}">
+  return `<div class="pcard ${g.inStock ? '' : 'out'}">
     <a class="pcard-link" href="#produto-${p.id}">
-      <div class="pimg">${photo(p)}<span class="pbadge">${tierBadge(g.inStock ? g.fastest : t.tier)}</span>${g.inStock ? '' : `<span class="pout">${t.open ? 'Sem estoque' : 'Fechada'}</span>`}</div>
+      <div class="pimg">${photo(p)}${g.inStock ? '' : `<span class="pout">${t.open ? 'Sem estoque' : 'Fechada'}</span>`}</div>
       <div class="pbody">
-        ${g.sponsored ? '<span class="tag tiny" style="align-self:flex-start">Patrocinado</span>' : ''}
+        ${g.sponsored ? '<span class="psp">Patrocinado</span>' : ''}
         <span class="pname">${esc(p.name)}</span>
         ${fits ? `<span class="fits">${ico('check')} Serve no seu ${esc(ui.car.model)}</span>` : ''}
         <span class="pprice">${many && t === g.min ? '<span class="tiny muted">a partir de</span>' : ''}<b class="num">${brl(t.price)}</b></span>
         ${partner ? '<span class="tiny" style="color:var(--good);font-weight:700">Preço parceiro</span>' : instShort(t.price) ? `<span class="tiny muted">${instShort(t.price)}</span>` : ''}
-        <span class="pmeta">${many ? `${g.n} lojas · a ${fmtKm(g.near)}` : `${stars(t.s)} · ${fmtKm(t.dist)}`}${sold ? ` · ${sold} vendido${sold > 1 ? 's' : ''}` : ''}</span>
+        ${g.inStock ? shipLine(g.fastest) : ''}
+        <span class="pmeta">${many ? `${g.n} lojas · a ${fmtKm(g.near)}` : `${esc(t.s.name)} · ${fmtKm(t.dist)}`}${sold ? ` · ${sold} vendido${sold > 1 ? 's' : ''}` : ''}</span>
       </div></a>
     ${g.inStock && canBuyRole(u) ? `<button class="qadd" data-act="quick-add" data-id="${p.id}" aria-label="Adicionar ${esc(p.name)} ao carrinho">${ico('plus')}</button>` : ''}
   </div>`;
@@ -826,16 +860,12 @@ VIEWS['boas-vindas'] = () => ({
       <button class="btn primary block xl" data-act="guest">Ver peças agora ${ico('chev')}</button>
       <a class="btn ghost block" href="#entrar">Já tenho conta · Entrar</a>
     </div>
-    <ul class="wtrust">
-      <li>${ico('zap')}<span><b>Chega em até 30 min</b><br>ou retire grátis na loja</span></li>
-      <li>${ico('check')}<span><b>Troca em ${CONFIG.RETURN_DAYS} dias</b><br>se a peça não servir</span></li>
-      <li>${ico('shield')}<span><b>Lojas verificadas</b><br>PIX ou cartão</span></li>
-    </ul>
+    <p class="small muted" style="text-align:center">Entrega em até 30 min ou retirada no balcão · troca em ${CONFIG.RETURN_DAYS} dias se a peça não servir</p>
     <div class="stack">
       <p class="label">Criar cadastro</p>
-      <a class="role" href="#cadastro-cliente"><span class="ic">${ico('user')}</span><span class="stack" style="gap:2px"><h3>SOU CLIENTE</h3><p>Compro peça para meu carro, moto ou van. Libera na hora.</p></span><span class="go">${ico('chev')}</span></a>
-      <a class="role" href="#cadastro-mecanico"><span class="ic">${ico('wrench')}</span><span class="stack" style="gap:2px"><h3>SOU MECÂNICO / OFICINA</h3><p>Preço Parceiro e orçamento com link de pagamento.</p></span><span class="go">${ico('chev')}</span></a>
-      <a class="role" href="#cadastro-lojista"><span class="ic">${ico('store')}</span><span class="stack" style="gap:2px"><h3>SOU LOJISTA</h3><p>Venda para quem está perto, com entrega.</p></span><span class="go">${ico('chev')}</span></a>
+      <a class="role" href="#cadastro-cliente"><span class="ic">${ico('user')}</span><span class="stack" style="gap:2px"><h3>Sou cliente</h3><p>Compro peça para meu carro, moto ou van. Libera na hora.</p></span><span class="go">${ico('chev')}</span></a>
+      <a class="role" href="#cadastro-mecanico"><span class="ic">${ico('wrench')}</span><span class="stack" style="gap:2px"><h3>Sou mecânico ou oficina</h3><p>Preço Parceiro e orçamento com link de pagamento.</p></span><span class="go">${ico('chev')}</span></a>
+      <a class="role" href="#cadastro-lojista"><span class="ic">${ico('store')}</span><span class="stack" style="gap:2px"><h3>Sou lojista</h3><p>Venda para quem está perto, com entrega.</p></span><span class="go">${ico('chev')}</span></a>
       <p class="small muted">Faz entregas de moto? <a class="link" href="#cadastro-motoboy">Seja motoboy parceiro</a></p>
       ${CONFIG.SHOW_DEMO ? '<p class="small muted">Quer só testar? <a class="link" href="#demo">Entrar com um perfil de demonstração</a></p>' : ''}
     </div>
@@ -977,15 +1007,16 @@ VIEWS.inicio = (_, u) => {
   </div>`, after: refreshResults };
 };
 const SLIDES = [
-  { cls: 's-yel', t: 'A peça certa em até <em>30 min</em>', s: 'Lojas perto de você, com entrega por motoboy.', cta: 'Ver o que chega rápido', act: 'data-act="promo-fast"', art: 'zap' },
-  { cls: 's-dark', t: 'Não sabe o nome da peça?', s: 'Mande uma foto. As lojas respondem com preço e prazo.', cta: 'Mandar foto', href: '#cotacao-nova', art: 'camera' },
-  { cls: 's-green', t: 'Retire <em>grátis</em> no balcão', s: 'Compre no app e busque na loja mais perto.', cta: 'Ver lojas perto', act: 'data-act="promo-stores"', art: 'store' },
-  { cls: 's-blue', t: 'Peças para <em>moto</em>', s: 'Kit relação, pastilha, óleo, bateria e mais.', cta: 'Ver peças de moto', act: 'data-act="veh-type" data-v="Moto"', art: 'bike' }
+  { cls: 's-yel', t: 'Precisa da peça hoje?', s: 'As lojas do seu bairro entregam em até 30 minutos.', cta: 'Ver entrega rápida', act: 'data-act="promo-fast"', ill: 'battery' },
+  { cls: 's-dark', t: 'Não sabe o nome da peça?', s: 'Tire uma foto e as lojas respondem com o preço.', cta: 'Mandar foto', href: '#cotacao-nova', icon: 'camera' },
+  { cls: 's-green', t: 'Busque no balcão, sem taxa', s: 'Compre pelo app e retire na loja mais perto.', cta: 'Lojas perto', act: 'data-act="promo-stores"', ill: 'box' },
+  { cls: 's-blue', t: 'Tem moto?', s: 'Kit relação, pastilha, óleo e bateria para a sua.', cta: 'Peças de moto', act: 'data-act="veh-type" data-v="Moto"', ill: 'chain' }
 ];
+const CAT_ILL = { Freios: 'disc', Motor: 'plug', Filtros: 'oilfilter', Suspensão: 'shock', Elétrica: 'battery', Iluminação: 'bulb', Estética: 'wax', Acessórios: 'tree' };
 const CAT_ICO = { Freios: 'c_freios', Motor: 'c_motor', Filtros: 'c_filtros', Suspensão: 'c_susp', Elétrica: 'c_eletr', Iluminação: 'c_luz', Estética: 'c_estet', Acessórios: 'c_acess' };
 function slidesHTML() {
   return `<section class="slides" aria-label="Destaques"><div class="slider" id="slider">${SLIDES.map((x, i) => {
-    const inner = `<span class="sl-txt"><b>${x.t}</b><span>${x.s}</span><span class="sl-cta">${x.cta}${ico('chev')}</span></span><span class="sl-art">${ico(x.art)}</span>`;
+    const inner = `<span class="sl-txt"><b>${x.t}</b><span>${x.s}</span><span class="sl-cta">${x.cta}${ico('chev')}</span></span><span class="sl-art ${x.ill ? 'pic' : ''}">${x.ill ? illSVG(x.ill) : ico(x.icon)}</span>`;
     return x.href ? `<a class="slide ${x.cls}" href="${x.href}" aria-label="Destaque ${i + 1} de ${SLIDES.length}">${inner}</a>` : `<button class="slide ${x.cls}" ${x.act} aria-label="Destaque ${i + 1} de ${SLIDES.length}">${inner}</button>`;
   }).join('')}</div><div class="dots" aria-hidden="true">${SLIDES.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div></section>`;
 }
@@ -1012,19 +1043,14 @@ function homeSections() {
   const stores = nearStores().slice(0, 10);
   return `
     ${slidesHTML()}
-    <section class="stack" style="gap:10px"><div class="secthead"><h2>Compre por veículo</h2></div>
+    <section class="stack" style="gap:10px"><div class="secthead"><h2>Peças por tipo de veículo</h2></div>
       <div class="vtrow">${VTYPES.map(t => `<button class="vtile ${car && !car.brand && car.type === t ? 'on' : ''}" data-act="veh-type" data-v="${t}">${ico(VICON[t])}<span>${t}</span></button>`).join('')}</div></section>
     <section class="stack" style="gap:10px"><div class="secthead"><h2>Categorias</h2></div>
-      <div class="cats">${allCats().slice(0, 8).map(c => `<button class="cat" data-act="cat" data-cat="${esc(c)}"><span class="ci">${ico(CAT_ICO[c] || 'tag')}</span>${esc(c)}</button>`).join('')}</div></section>
-    <ul class="trust">
-      <li>${ico('zap')}<span>Chega em até<br><b>30 min</b></span></li>
-      <li>${ico('check')}<span>Troca em<br><b>${CONFIG.RETURN_DAYS} dias</b></span></li>
-      <li>${ico('store')}<span>Retirada<br><b>grátis</b></span></li>
-    </ul>
-    ${rail(`${ico('zap')} Chega em até 30 min`, turbo.map(pcard))}
-    ${rail('Mais vendidos perto de você', best.map(pcard))}
+      <div class="cats">${allCats().slice(0, 8).map(c => `<button class="cat" data-act="cat" data-cat="${esc(c)}"><span class="ci">${CAT_ILL[c] ? illSVG(CAT_ILL[c]) : ico('tag')}</span>${esc(c)}</button>`).join('')}</div></section>
+    ${rail('Entrega em até 30 minutos', turbo.map(pcard))}
+    ${rail('Mais pedidos perto de você', best.map(pcard))}
     <div id="rail-stores">${rail('Lojas perto de você', stores.map(storeCard))}</div>
-    <section class="stack" style="gap:10px"><div class="secthead"><h2>O que está acontecendo?</h2></div>
+    <section class="stack" style="gap:10px"><div class="secthead"><h2>Não sabe qual peça? Diga o problema</h2></div>
       <div class="chips" role="group" aria-label="Sintomas">${SYMPTOMS.map(s => `<button class="chip ${ui.symptom === s.id ? 'on' : ''}" data-act="symptom" data-id="${s.id}">${esc(s.t)}</button>`).join('')}</div></section>
     ${rail('Vistos recentemente', recent.map(p => { const o = offersFor({}).find(x => x.p.id === p.id); return o ? pcard(single(o)) : ''; }).filter(Boolean))}`;
 }
@@ -1055,7 +1081,7 @@ VIEWS.produto = (id, u) => {
   const extra = upsell(s.id, [p.id]);
   return `<div class="view stack lg pdp">
     ${backBtn('inicio')}
-    <div class="pgal">${photo(p, 'big')}<span class="pbadge">${tierBadge(tier)}</span></div>
+    <div class="pgal">${photo(p, 'big')}</div>
     <div class="stack" style="gap:6px">
       <div class="row wrap" style="gap:6px">${p.sponsored && sp.eligible ? '<span class="tag">Patrocinado</span>' : ''}<span class="tag">${esc(p.cat)}</span>${sold ? `<span class="tag">${sold} vendido${sold > 1 ? 's' : ''}</span>` : ''}</div>
       <h1 class="ptitle">${esc(p.name)}</h1>
@@ -1082,11 +1108,7 @@ VIEWS.produto = (id, u) => {
       <p class="small muted">${esc(s.address)} · ${fmtKm(dist)} · ${esc(hoursText(s))}</p>
       ${reviews.map(r => `<div class="review"><span class="stars">${'★'.repeat(r.n)}</span> <span class="small">“${esc(r.text)}”</span><br><span class="tiny muted">${esc(r.name)} · ${dateShort(r.t)}</span></div>`).join('')}
     </a>
-    <ul class="trust">
-      <li>${ico('check')}<span>Troca em<br><b>${CONFIG.RETURN_DAYS} dias</b></span></li>
-      <li>${ico('shield')}<span>Pagamento<br><b>seguro</b></span></li>
-      <li>${ico('pix')}<span>PIX ou<br><b>cartão</b></span></li>
-    </ul>
+    <p class="small muted">Se a peça não servir, você troca ou recebe o dinheiro de volta em até ${CONFIG.RETURN_DAYS} dias. Pagamento por PIX ou cartão.</p>
     ${canBuy ? `<div class="buybar2"><button class="btn ghost" data-act="add-cart" data-id="${p.id}" ${ok ? '' : 'disabled'}>${ico('cart')} Adicionar</button><button class="btn primary" data-act="buy-now" data-id="${p.id}" ${ok ? '' : 'disabled'}>${ok ? 'Comprar agora' : !open ? 'Loja fechada' : 'Sem estoque'}</button></div>` : ''}
   </div>`;
 };
@@ -1132,11 +1154,7 @@ VIEWS.carrinho = (_, u) => {
       <div class="kv total"><span>Total</span><span class="num">${brl(c.total)}</span></div>
       ${instText(c.total) ? `<p class="small" style="color:var(--good);text-align:right;font-weight:600">${instText(c.total)} no cartão</p>` : ''}
     </div>
-    <ul class="trust">
-      <li>${ico('check')}<span>Troca em<br><b>${CONFIG.RETURN_DAYS} dias</b></span></li>
-      <li>${ico('shield')}<span>Pagamento<br><b>seguro</b></span></li>
-      <li>${ico('pix')}<span>PIX aprova<br><b>na hora</b></span></li>
-    </ul>
+    <p class="small muted">Se a peça não servir, você troca ou recebe o dinheiro de volta em até ${CONFIG.RETURN_DAYS} dias. Pagamento por PIX ou cartão.</p>
     <div class="buybar2 single">${u ? `<div class="stack" style="gap:0"><span class="tiny muted">Total</span><b class="num" style="font-size:1.2rem">${brl(c.total)}</b></div><button class="btn primary grow" data-act="checkout" ${open ? '' : 'disabled'}>Ir para o pagamento</button>`
       : `<button class="btn primary grow" data-act="need-login" data-to="pagamento">Entrar e pagar ${brl(c.total)}</button>`}</div>
     ${u ? '' : '<p class="small muted" style="text-align:center">Sem senha: só um código no WhatsApp. Seu carrinho fica guardado.</p>'}
@@ -2076,7 +2094,7 @@ VIEWS.descobrir = (_, u) => {
     const p = productById(v.productId); const s = p && storeById(p.storeId);
     const liked = DB.likes[v.id + ':' + (u ? u.id : 'anon')];
     return `<section class="clip" data-clip="${v.id}">
-      ${v.hasFile ? `<video data-vid="${v.id}" muted loop playsinline preload="metadata"></video>` : `<div class="poster" style="--h:${v.hue}"><div class="shine"></div><span class="big" aria-hidden="true">${v.icon}</span><p class="hook">${v.hook}</p></div>`}
+      ${v.hasFile ? `<video data-vid="${v.id}" muted loop playsinline preload="metadata"></video>` : `<div class="poster" style="--h:${v.hue}"><div class="shine"></div><span class="big" aria-hidden="true">${productById(v.productId) ? illSVG(illKey(productById(v.productId))) : ''}</span><p class="hook">${v.hook}</p></div>`}
       <div class="shade"></div>
       <div class="actions">
         <button data-act="like" data-id="${v.id}" class="${liked ? 'liked' : ''}" aria-label="Curtir"><span class="circ">${ico('heart', liked ? 'fill' : '')}</span>${v.likes + (liked ? 1 : 0)}</button>
