@@ -5487,7 +5487,39 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     rua:S('lojaAddr',''),bairro:'',cidade:'',uf:'',
     atende:hoursPretty()||S('lojaHours',''),servicos:'Rações, petiscos, farmácia pet, higiene, banho e tosa, brinquedos e acessórios',
     h24:false,approved:true,active:true};}
-  function ensureStorePartner(){try{return X.db.doc('vets/'+STORE_VET_ID).set(vetPublicData(storeVetRaw()))}catch(e){return Promise.resolve()}}
+  var _storeAssets=null;
+  async function composeStoreBadge(){
+    try{var Sz=400,c=document.createElement('canvas');c.width=Sz;c.height=Sz;var x=c.getContext('2d');
+      var g=x.createLinearGradient(0,0,Sz,Sz);g.addColorStop(0,'#FF8A1E');g.addColorStop(1,'#FF6A00');x.fillStyle=g;x.fillRect(0,0,Sz,Sz);
+      var k=Sz/48;x.fillStyle='#fff';
+      function el(cx,cy,rx,ry){x.beginPath();x.ellipse(cx*k,cy*k,rx*k,ry*k,0,0,Math.PI*2);x.fill()}
+      el(13,20,3.5,4.6);el(20,12.5,3.5,4.6);el(28,12.5,3.5,4.6);el(35,20,3.5,4.6);el(24,32,9.5,7.6);
+      return await new Promise(function(res){try{c.toBlob(function(b){res(b)},'image/png')}catch(e){res(null)}});
+    }catch(e){return null}
+  }
+  async function composeStoreCover(){
+    try{var im=await loadImg('/icons/icon-512.png');if(!im)return null;
+      var W=1200,H=420,c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');
+      x.fillStyle='#FFF4E8';x.fillRect(0,0,W,H);
+      var r=Math.min((W*0.74)/im.width,(H*0.62)/im.height),dw=im.width*r,dh=im.height*r;
+      x.drawImage(im,(W-dw)/2,(H-dh)/2,dw,dh);
+      return await new Promise(function(res){try{c.toBlob(function(b){res(b)},'image/jpeg',0.9)}catch(e){res(null)}});
+    }catch(e){return null}
+  }
+  async function storeLogoAssets(){
+    if(_storeAssets&&_storeAssets.logo)return _storeAssets;
+    var cur=vetById(STORE_VET_ID)||{},logo=cur.logo||'',cover=cur.cover||'';
+    try{
+      if(!logo){var lb=await composeStoreBadge();if(lb)logo=(await X.assets.upload(lb,{type:'image/png'})).id}
+      if(!cover){var cb=await composeStoreCover();if(cb)cover=(await X.assets.upload(cb,{type:'image/jpeg'})).id}
+    }catch(e){}
+    _storeAssets={logo:logo,cover:cover};return _storeAssets;
+  }
+  async function ensureStorePartner(){
+    var a=await storeLogoAssets(),raw=storeVetRaw();
+    if(a.logo)raw.logo=a.logo;if(a.cover)raw.cover=a.cover;
+    try{await X.db.doc('vets/'+STORE_VET_ID).set(vetPublicData(raw))}catch(e){}
+  }
   var VET_TIPS=[
     {id:'agua',text:'💧 Água fresca todos os dias\nTroque a água do seu pet pelo menos 1x por dia e lave o potinho — água parada acumula bactéria. No calor, capriche: hidratação evita um monte de problema. 🐾'},
     {id:'racao',text:'🍽️ Ração certa faz diferença\nUma ração de boa qualidade cuida da saúde por dentro: pelo brilhoso, menos cocô e mais energia. Vai trocar? Misture a nova com a antiga por 7 dias pra não dar dor de barriga. Precisa de ajuda pra escolher? Chama a gente!'},
@@ -5560,7 +5592,9 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     var exists=!!vetById(STORE_VET_ID);
     var h='<div class="row"><h2>Conteúdo da Gatecão</h2><button class="ghost" id="closeSheet">Fechar</button></div>';
     h+='<p class="hint" style="margin-top:0">Publique dicas e destaques de produtos no feed <b>Meu parceiro vet</b> em nome da loja — sem custo de IA.</p>';
-    h+='<div class="acard"><b>Perfil da loja no feed</b><p class="hint" style="margin:4px 0 8px">'+(exists?'Ativo — as publicações aparecem como <b>Gatecão Pet Shop</b>.':'Ainda não criado. Crie para começar a publicar.')+'</p><button class="btn" id="vcProfile">'+(exists?'Atualizar perfil da loja':'Criar perfil da loja')+'</button></div>';
+    var sv=vetById(STORE_VET_ID)||{};
+    h+='<div class="acard"><div style="display:flex;gap:12px;align-items:center">'+vetAvatar(sv,'')+'<div style="flex:1;min-width:0"><b>Perfil da loja no feed</b><p class="hint" style="margin:3px 0 0">'+(exists?'Ativo — publica como <b>Gatecão Pet Shop</b>. A logo entra na capa e o selo na foto.':'Ainda não criado. Crie para começar a publicar.')+'</p></div></div>'+
+      '<div class="toolbar" style="margin:10px 0 0"><button class="btn" id="vcProfile">'+(exists?'Atualizar perfil / logo':'Criar perfil da loja')+'</button><label class="btn alt" style="cursor:pointer">Enviar logo própria<input type="file" id="vcLogo" accept="image/*" hidden></label></div></div>';
     h+='<div class="sec" style="margin-top:14px"><h2 style="font-size:18px">Dicas prontas</h2><span>'+VET_TIPS.length+'</span></div>';
     h+='<div class="toolbar" style="margin:0 0 8px"><button class="btn alt" id="vcTip3">Publicar 3 próximas</button></div>';
     VET_TIPS.forEach(function(t){var done=tipPosted(t.id);h+='<div class="acard" style="margin:0 0 8px"><p style="margin:0 0 8px;font-size:13px;white-space:pre-wrap;line-height:1.4">'+esc(t.text)+'</p><button class="mini '+(done?'':'alt')+'" data-vctip="'+esc(t.id)+'"'+(done?' disabled':'')+'>'+(done?'✓ Publicada':'Publicar')+'</button></div>'});
@@ -5570,6 +5604,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     h+='<label class="fld" style="margin:0"><input class="in" id="vcq" placeholder="Buscar produto para destacar" autocomplete="off"></label><div id="vcProds" style="margin-top:8px"></div>';
     $('#overlay').innerHTML=sheetHtml('<div class="co">'+h+'</div>','Conteúdo da Gatecão');bindClose();
     $('#vcProfile').onclick=function(){var b=this;b.disabled=true;ensureStorePartner().then(function(){toast('Perfil da loja pronto');openVetContent()}).catch(function(){b.disabled=false;toast('Não foi possível salvar')})};
+    var lf=$('#vcLogo');if(lf)lf.onchange=async function(){var f=lf.files&&lf.files[0];if(!f)return;toast('Enviando logo…');try{var bl=await resizeImage(f,512),r=await withRetry(function(){return X.assets.upload(bl,{type:'image/jpeg'})});var cur=vetById(STORE_VET_ID)||storeVetRaw();var raw=Object.assign({},storeVetRaw(),{logo:r.id,cover:cur.cover||''});if(_storeAssets)_storeAssets.logo=r.id;await X.db.doc('vets/'+STORE_VET_ID).set(vetPublicData(raw));toast('Logo atualizada');openVetContent()}catch(e){wfail({})}};
     $$('[data-vctip]',$('#overlay')).forEach(function(b){b.onclick=function(){var id=b.getAttribute('data-vctip'),t=VET_TIPS.filter(function(x){return x.id===id})[0];if(!t)return;b.disabled=true;b.textContent='Publicando…';seedTip(t).then(function(){b.textContent='✓ Publicada';b.className='mini'}).catch(function(){b.disabled=false;b.textContent='Publicar';wfail({})})}});
     $('#vcTip3').onclick=async function(){this.disabled=true;var n=0;for(var i=0;i<VET_TIPS.length&&n<3;i++){if(!tipPosted(VET_TIPS[i].id)){try{await seedTip(VET_TIPS[i]);n++}catch(e){}}}toast(n?('Publicadas '+n+' dicas'):'Todas já publicadas');openVetContent()};
     function vcDrawProds(){var q=(($('#vcq')||{}).value||'').trim(),list=q?prodSearch(q,8):[],box=$('#vcProds');if(!box)return;
