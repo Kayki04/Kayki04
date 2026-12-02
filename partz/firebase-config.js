@@ -4,7 +4,14 @@
  * Onde pegar: Firebase → engrenagem → Configurações do projeto → Seus apps → app da Web (</>).
  * Estes dados NÃO são segredo: todo site com Firebase mostra isso. Quem protege o banco são as
  * regras (server/firestore.rules).                                                              */
-window.PARTZ_FIREBASE = window.PARTZ_FIREBASE || null;
+window.PARTZ_FIREBASE = window.PARTZ_FIREBASE || {
+  apiKey: 'AIzaSyC1gc3cVv68VVJaStd_fktLqqjTQvz1LIM',
+  authDomain: 'ipartz-b04f6.firebaseapp.com',
+  projectId: 'ipartz-b04f6',
+  storageBucket: 'ipartz-b04f6.firebasestorage.app',
+  messagingSenderId: '189907119985',
+  appId: '1:189907119985:web:5029481a627f65c60c90d0'
+};
 /* Exemplo:
 window.PARTZ_FIREBASE = window.PARTZ_FIREBASE || {
   apiKey: 'AIza...',
