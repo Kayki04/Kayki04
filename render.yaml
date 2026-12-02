@@ -1,0 +1,29 @@
+# Render Blueprint: servidor de pagamentos do Partz (pasta partz/server).
+# No Render: New > Blueprint > escolha este repositório. Os valores marcados "sync: false"
+# o Render pede na hora (cole lá, nunca no chat).
+services:
+  - type: web
+    name: partz-server
+    runtime: node
+    plan: free
+    region: virginia
+    rootDir: partz/server
+    buildCommand: npm install --omit=dev
+    startCommand: node render.js
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: ASAAS_ENV
+        value: sandbox
+      - key: ASAAS_API_KEY
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: ASAAS_WEBHOOK_TOKEN
+        generateValue: true
+      - key: PARTZ_SECRET_KEY
+        generateValue: true

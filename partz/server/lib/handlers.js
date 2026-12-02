@@ -89,14 +89,18 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
     need(s && s.approved && !s.blocked, 409, 'Loja indisponível.');
     return (await walletOf(s.ownerUid)).walletId;
   }
+  async function pixOf(paymentId) {
+    const q = await asaas.pixQrCode(paymentId);
+    return { payload: q.payload, encodedImage: q.encodedImage, expirationDate: q.expirationDate };
+  }
   async function charge({ ref, method, total, split, customer, description, extra }) {
     const p = await asaas.createPayment({
       customer, billingType: method === 'cartao' ? 'CREDIT_CARD' : 'PIX', value: total, dueDate: today(now),
       description, externalReference: ref, split
     });
-    const out = { paymentId: p.id, status: p.status, invoiceUrl: p.invoiceUrl };
-    if (method !== 'cartao') { const q = await asaas.pixQrCode(p.id); out.pix = { payload: q.payload, encodedImage: q.encodedImage, expirationDate: q.expirationDate }; }
-    await db.set('charges', ref, { paymentId: p.id, method, total, split, status: p.status, createdAt: now(), ...extra });
+    const out = { paymentId: p.id, status: p.status, invoiceUrl: p.invoiceUrl, total };
+    if (method !== 'cartao') out.pix = await pixOf(p.id);
+    await db.set('charges', ref, { paymentId: p.id, method, total, split, status: p.status, invoiceUrl: p.invoiceUrl || null, createdAt: now(), ...extra });
     return out;
   }
 
@@ -108,7 +112,12 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
     need(o.buyerUid === user.uid, 403, 'Este pedido não é seu.');
     need(o.status === 'aguardando_pagamento', 409, 'Este pedido não está esperando pagamento.');
     const old = await db.get('charges', orderId);
-    if (old && old.paymentId && old.method === method) return { paymentId: old.paymentId, reused: true };
+    if (old && old.paymentId && old.method === method) {
+      // Mesmo pedido aberto de novo (ex.: recarregou a página): devolve a mesma cobrança, sem criar outra.
+      const again = { paymentId: old.paymentId, reused: true, total: old.total, invoiceUrl: old.invoiceUrl || undefined };
+      if (method === 'pix') again.pix = await pixOf(old.paymentId);
+      return again;
+    }
     const s = orderSplit({ subtotal: o.subtotal, deliveryFee: o.deliveryFee, deliveryMode: o.deliveryMode, pay: method }, await storeWallet(o.storeId), cfg);
     return charge({ ref: orderId, method, total: s.total, split: s.split, customer: await customerFor(user), description: `Partz pedido ${o.code || orderId}`, extra: { kind: 'order', partzFee: s.partzFee, courierOwed: s.courierOwed, gatewayFee: s.gatewayFee, warnings: s.warnings } });
   }

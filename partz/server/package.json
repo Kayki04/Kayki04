@@ -2,11 +2,14 @@
   "name": "partz-server",
   "version": "1.0.0",
   "private": true,
-  "description": "Servidor de pagamentos do Partz (Firebase Functions + Asaas).",
+  "description": "Servidor de pagamentos do Partz (Asaas). Roda no Render (render.js) ou no Firebase Functions (index.js).",
   "main": "index.js",
-  "engines": { "node": "22" },
+  "engines": {
+    "node": "22"
+  },
   "scripts": {
-    "test": "node --test test/server.test.js",
+    "start": "node render.js",
+    "test": "node --test test/server.test.js test/render.test.js",
     "smoke:sandbox": "node scripts/sandbox-smoke.js"
   },
   "dependencies": {

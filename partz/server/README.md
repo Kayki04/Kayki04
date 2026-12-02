@@ -23,7 +23,24 @@ Ele começa no **modo de teste da Asaas (sandbox)**: nenhum dinheiro de verdade 
 3. **A taxa da Asaas sai antes da divisão.** Por padrão o Partz paga essa taxa (sai da parte do Partz). Para a loja pagar, mude `gatewayFeePayer` para `loja` em `config/partz` no Firestore.
 4. **Pedidos pequenos:** se a divisão passar do valor que sobra depois da taxa da Asaas, o servidor reduz a parte do Partz automaticamente para a cobrança não ser recusada.
 
-## Como colocar no ar (passo a passo)
+## Colocar no ar pelo Render (sem cartão)
+
+O Firebase fica no plano grátis (Spark) só com **banco de dados e login**. O servidor roda no **Render grátis**.
+
+1. **Firestore (grátis):** no Firebase, menu **Databases & Storage → Firestore → Create database**, local **southamerica-east1 (São Paulo)**, modo **produção**.
+2. **Conta de serviço do Firebase:** **⚙️ Settings → Project settings → Service accounts → Generate new private key**. Baixa um arquivo `.json`. **Ele é uma senha: não mande por chat nem WhatsApp.**
+3. **Chave da Asaas de teste:** em sandbox.asaas.com, **Integrações → Chave de API**.
+4. **Render:** entre em render.com com o GitHub → **New → Blueprint** → escolha o repositório `Kayki04`. Ele lê o `render.yaml` e pede 3 valores:
+   - `ASAAS_API_KEY`: a chave do sandbox;
+   - `FIREBASE_SERVICE_ACCOUNT`: abra o `.json` e cole o conteúdo inteiro;
+   - `ALLOWED_ORIGINS`: o endereço do site, por exemplo `https://ipartz.web.app`.
+   As senhas `ASAAS_WEBHOOK_TOKEN` e `PARTZ_SECRET_KEY` o Render gera sozinho.
+5. **Teste:** abra `https://partz-server.onrender.com/health` (o endereço exato aparece no Render). Deve mostrar `"ok":true` e `"asaas":"sandbox"`.
+6. **Webhook na Asaas:** em **Integrações → Webhooks**, URL `https://SEU-ENDERECO.onrender.com/asaas/webhook`, token = o valor de `ASAAS_WEBHOOK_TOKEN` (no Render, em **Environment**, botão de olho), eventos de **Cobranças**.
+
+No plano grátis o servidor "dorme" depois de 15 minutos sem uso; a primeira chamada depois disso demora uns 30 a 60 segundos. Para clientes reais, use o plano pago do Render ou volte ao Firebase Blaze (passo a passo abaixo).
+
+## Como colocar no ar pelo Firebase Functions (precisa do plano Blaze)
 
 1. **Firebase:** crie um projeto novo em console.firebase.google.com (separado do Gatecão), ative o plano **Blaze**, o **Authentication** e o **Firestore** (região `southamerica-east1`).
 2. **Asaas de teste:** crie a conta em sandbox.asaas.com, vá em *Integrações → Chave de API* e gere a chave (começa com `$aact_`).
@@ -47,7 +64,7 @@ Para ir para produção depois: troque a chave por uma de produção e mude o pa
 ## Testes
 
 ```bash
-cd partz/server && npm test     # 16 testes, sem internet e sem Asaas
+cd partz/server && npm test     # 21 testes, sem internet e sem Asaas
 ```
 
 ## Próxima fase
