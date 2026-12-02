@@ -1,0 +1,12 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Dinheiro e chaves: só o servidor lê e escreve (o celular nunca acessa).
+    match /wallets/{id}        { allow read, write: if false; }
+    match /charges/{id}        { allow read, write: if false; }
+    match /withdrawals/{id}    { allow read, write: if false; }
+    match /webhookEvents/{id}  { allow read, write: if false; }
+    // Demais coleções: fechadas até a migração dos dados do app para o servidor.
+    match /{document=**}       { allow read, write: if false; }
+  }
+}
