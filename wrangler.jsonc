@@ -1,6 +1,6 @@
 // Publica o site do Partz (pasta partz/) na Cloudflare. O servidor de pagamentos (partz/server) NÃO vai junto.
 {
-  "name": "partz",
+  "name": "ipartz",
   "compatibility_date": "2025-06-01",
   "assets": {
     "directory": "./partz",
