@@ -5,6 +5,7 @@
  *   db: get(col, id) / set(col, id, data) / update(col, id, patch)   (Firestore em produção, memória nos testes)
  *   asaas: cliente de lib/asaas.js com a chave da conta principal do Partz */
 const { orderSplit, quoteSplit, r2 } = require('./split');
+const { dist, deliveryFee, platformFee, canSeePartnerPrice } = require('./pricing');
 const { seal, open } = require('./secret-box');
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
@@ -13,6 +14,11 @@ const digits = s => String(s || '').replace(/\D/g, '');
 const today = now => new Date(now()).toISOString().slice(0, 10);
 const PIX_TYPES = ['CPF', 'CNPJ', 'EMAIL', 'PHONE', 'EVP'];
 const SELLERS = ['lojista', 'mecanico', 'motoboy'];
+const TIER_ORDER = ['turbo', 'rapido', 'normal'];
+const TIER_MIN = { turbo: 30, rapido: 45, normal: 90 };
+const slowest = tiers => tiers.reduce((a, t) => (TIER_ORDER.indexOf(t) > TIER_ORDER.indexOf(a) ? t : a), 'turbo');
+const newId = p => p + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3);
+const newCode = () => String(Math.floor(1000 + Math.random() * 9000));
 
 function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
   async function walletOf(uid) {
@@ -71,17 +77,18 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
     need(v <= available, 400, `Você tem ${available.toFixed(2)} disponível.`);
     need(v >= cfg.minWithdraw || v === available, 400, `O saque mínimo é ${cfg.minWithdraw.toFixed(2)}.`);
     const t = await asaas.pixWithdraw(keyOf(w), { value: v, pixAddressKey: w.pixKey, pixAddressKeyType: w.pixKeyType, description: 'Saque Partz' });
-    await db.set('withdrawals', t.id, { uid: user.uid, value: v, pixKey: w.pixKey, status: t.status || 'PENDING', createdAt: now() });
+    // mesmo formato que o app usa no extrato da Carteira
+    await db.set('withdrawals', t.id, { id: t.id, userId: user.uid, amount: v, pix: w.pixKey, t: now(), status: t.status || 'PENDING', transferId: t.id });
     return { transferId: t.id, status: t.status };
   }
 
   /* ---------- cobrança ---------- */
   async function customerFor(user) {
-    const u = await db.get('users', user.uid) || {};
+    const u = { ...(await db.get('users', user.uid) || {}), ...(await db.get('userPrivate', user.uid) || {}) };
     if (u.asaasCustomerId) return u.asaasCustomerId;
     need(u.name && [11, 14].includes(digits(u.cpfCnpj || u.cpf || u.doc).length), 400, 'Complete nome e CPF no cadastro para pagar.');
     const c = await asaas.createCustomer({ name: u.name, cpfCnpj: digits(u.cpfCnpj || u.cpf || u.doc), mobilePhone: digits(u.whatsapp) || undefined, externalReference: user.uid });
-    await db.update('users', user.uid, { asaasCustomerId: c.id });
+    await db.update('userPrivate', user.uid, { asaasCustomerId: c.id });
     return c.id;
   }
   async function storeWallet(storeId) {
@@ -104,22 +111,76 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
     return out;
   }
 
-  /** O pedido é lido do banco: o preço nunca vem do celular. */
+  /** Recalcula o pedido com os preços do banco (o celular pode ter mandado valores errados ou adulterados). */
+  async function priceOrder(o, buyer) {
+    const store = await db.get('stores', o.storeId);
+    need(store && store.approved && !store.blocked, 409, 'Loja indisponível.');
+    const partner = canSeePartnerPrice(buyer);
+    const items = [];
+    for (const it of o.items || []) {
+      const p = await db.get('products', it.pid);
+      need(p && p.storeId === o.storeId, 409, 'Uma peça do pedido não está mais nessa loja. Refaça o carrinho.');
+      need(p.inStock !== false, 409, `${p.name} acabou de esgotar. Refaça o carrinho.`);
+      const qty = Math.trunc(Number(it.qty));
+      need(qty >= 1 && qty <= 99, 400, 'Quantidade inválida.');
+      const unit = partner ? Number((await db.get('partnerPrices', it.pid) || {}).priceMec) : Number(p.priceCli);
+      need(unit > 0, 409, `${p.name} está sem preço. Fale com a loja.`);
+      items.push({ ...it, qty, unit: r2(unit), name: p.name });
+    }
+    need(items.length, 400, 'O pedido está vazio.');
+    const subtotal = r2(items.reduce((a, i) => a + i.unit * i.qty, 0));
+    const mode = o.deliveryMode === 'retirada' ? 'retirada' : (store.deliveryMode === 'propria' ? 'propria' : 'partz');
+    const fee = deliveryFee(mode, mode === 'retirada' ? 0 : dist(store, o.address), cfg);
+    return { items, subtotal, deliveryMode: mode, deliveryFee: fee, fee: platformFee(subtotal, mode, cfg), total: r2(subtotal + fee) };
+  }
+
+  /** O pedido é lido do banco e o preço recalculado aqui: nunca vem do celular. */
   async function createOrderCharge(user, { orderId, method } = {}) {
     need(['pix', 'cartao'].includes(method), 400, 'Forma de pagamento inválida.');
     const o = await db.get('orders', orderId);
     need(o, 404, 'Pedido não encontrado.');
-    need(o.buyerUid === user.uid, 403, 'Este pedido não é seu.');
+    need((o.buyerId || o.buyerUid) === user.uid, 403, 'Este pedido não é seu.');
     need(o.status === 'aguardando_pagamento', 409, 'Este pedido não está esperando pagamento.');
+    const buyer = { ...(await db.get('users', user.uid) || {}), role: user.role, approved: user.approved, blocked: user.blocked };
+    const priced = await priceOrder(o, buyer);
     const old = await db.get('charges', orderId);
-    if (old && old.paymentId && old.method === method) {
+    if (old && old.paymentId && old.method === method && Math.abs(old.total - priced.total) < 0.01) {
       // Mesmo pedido aberto de novo (ex.: recarregou a página): devolve a mesma cobrança, sem criar outra.
       const again = { paymentId: old.paymentId, reused: true, total: old.total, invoiceUrl: old.invoiceUrl || undefined };
       if (method === 'pix') again.pix = await pixOf(old.paymentId);
       return again;
     }
-    const s = orderSplit({ subtotal: o.subtotal, deliveryFee: o.deliveryFee, deliveryMode: o.deliveryMode, pay: method }, await storeWallet(o.storeId), cfg);
+    await db.update('orders', orderId, { ...priced, pay: method });
+    const s = orderSplit({ subtotal: priced.subtotal, deliveryFee: priced.deliveryFee, deliveryMode: priced.deliveryMode, pay: method }, await storeWallet(o.storeId), cfg);
     return charge({ ref: orderId, method, total: s.total, split: s.split, customer: await customerFor(user), description: `Partz pedido ${o.code || orderId}`, extra: { kind: 'order', partzFee: s.partzFee, courierOwed: s.courierOwed, gatewayFee: s.gatewayFee, warnings: s.warnings } });
+  }
+
+  /** Orçamento da oficina recalculado com o preço parceiro atual de cada peça. */
+  async function priceQuote(q) {
+    const mech = { ...(await db.get('users', q.mechanicId) || {}) };
+    need(canSeePartnerPrice(mech), 409, 'A oficina não está liberada no Partz.');
+    const byStore = new Map();
+    for (const it of q.items || []) {
+      const p = await db.get('products', it.pid);
+      need(p, 409, 'Uma peça do orçamento saiu do catálogo. Peça um link novo à oficina.');
+      const unit = Number((await db.get('partnerPrices', it.pid) || {}).priceMec);
+      need(unit > 0, 409, `${p.name} está sem preço. Peça um link novo à oficina.`);
+      const qty = Math.trunc(Number(it.qty)) || 1;
+      if (!byStore.has(p.storeId)) byStore.set(p.storeId, []);
+      byStore.get(p.storeId).push({ pid: p.id || it.pid, name: p.name, qty, unit: r2(unit), icon: p.icon || '', hue: p.hue || 0, tier: p.tier || 'normal' });
+    }
+    const dest = { lat: mech.lat, lng: mech.lng };
+    const stores = [];
+    for (const [storeId, lines] of byStore) {
+      const st = await db.get('stores', storeId);
+      need(st && st.approved && !st.blocked, 409, 'Uma loja do orçamento está indisponível. Peça um link novo à oficina.');
+      const mode = st.deliveryMode === 'propria' ? 'propria' : 'partz';
+      const amount = r2(lines.reduce((a, l) => a + l.unit * l.qty, 0));
+      stores.push({ storeId, store: st, lines, amount, deliveryMode: mode, deliveryFee: deliveryFee(mode, dist(st, dest), cfg) });
+    }
+    const mechanicShare = r2((Number(q.labor) || 0) + (q.own || []).reduce((a, i) => a + Number(i.price) * (Number(i.qty) || 1), 0));
+    const total = r2(stores.reduce((a, s) => a + s.amount + s.deliveryFee, 0) + mechanicShare);
+    return { mech, stores, mechanicShare, total };
   }
 
   /** Link de orçamento: quem paga é o cliente da oficina, que pode nem ter cadastro. */
@@ -127,14 +188,36 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
     need(['pix', 'cartao'].includes(method), 400, 'Forma de pagamento inválida.');
     const q = await db.get('quotes', quoteId);
     need(q && q.status === 'aberto', 404, 'Orçamento não encontrado ou já pago.');
-    const mech = await walletOf(q.mechanicUid);
-    const parts = [];
-    for (const it of q.parts || []) parts.push({ storeWalletId: await storeWallet(it.storeId), amount: it.amount, deliveryMode: it.deliveryMode, deliveryFee: it.deliveryFee || 0 });
-    const s = quoteSplit({ parts, mechanicWalletId: mech.walletId, mechanicShare: q.mechanicShare, pay: method }, cfg);
-    need(Math.abs(s.total - q.total) < 0.01, 409, 'O orçamento mudou. Peça um link novo à oficina.');
     need(String(name || '').trim() && [11, 14].includes(digits(cpfCnpj).length), 400, 'Informe nome e CPF para pagar.');
+    const pq = await priceQuote(q);
+    need(Math.abs(pq.total - Number(q.total)) < 0.01, 409, 'Os preços das peças mudaram. Peça um link novo à oficina.');
+    const mechWallet = pq.mechanicShare > 0 ? (await walletOf(q.mechanicId)).walletId : null;
+    const parts = [];
+    for (const st of pq.stores) parts.push({ storeWalletId: (await walletOf(st.store.ownerUid)).walletId, amount: st.amount, deliveryMode: st.deliveryMode, deliveryFee: st.deliveryFee });
+    const s = quoteSplit({ parts, mechanicWalletId: mechWallet, mechanicShare: pq.mechanicShare, pay: method }, cfg);
     const c = await asaas.createCustomer({ name: String(name).trim(), cpfCnpj: digits(cpfCnpj), externalReference: `quote:${quoteId}` });
-    return charge({ ref: `quote_${quoteId}`, method, total: s.total, split: s.split, customer: c.id, description: `Orçamento ${q.workshop || ''}`.trim(), extra: { kind: 'quote', quoteId, partzFee: s.partzFee, courierOwed: s.courierOwed, gatewayFee: s.gatewayFee, warnings: s.warnings } });
+    return charge({ ref: `quote_${quoteId}`, method, total: s.total, split: s.split, customer: c.id, description: `Orçamento ${pq.mech.workshop || ''}`.trim(), extra: { kind: 'quote', quoteId, partzFee: s.partzFee, courierOwed: s.courierOwed, gatewayFee: s.gatewayFee, warnings: s.warnings } });
+  }
+
+  /** Orçamento pago: cria um pedido para cada loja, já pago, entregando na oficina. */
+  async function quoteOrders(quoteId, q, pay) {
+    const pq = await priceQuote(q);
+    const t = now(), mech = pq.mech;
+    const address = { label: `${mech.workshop || mech.name || 'Oficina'} · ${mech.address || ''}`, lat: mech.lat, lng: mech.lng };
+    const ids = [];
+    for (const st of pq.stores) {
+      const id = newId('o'), tier = slowest(st.lines.map(l => l.tier));
+      const subtotal = r2(st.lines.reduce((a, l) => a + l.unit * l.qty, 0));
+      await db.set('orders', id, {
+        id, code: '#' + String(t).slice(-6), buyerId: q.mechanicId, buyerName: mech.workshop || mech.name || '', buyerRole: 'mecanico', buyerPhone: '',
+        storeId: st.storeId, items: st.lines.map(({ tier: _t, ...l }) => l), subtotal, deliveryMode: st.deliveryMode, deliveryFee: st.deliveryFee,
+        dist: r2(dist(st.store, address)), fee: platformFee(subtotal, st.deliveryMode, cfg), pay, status: 'novo', createdAt: t, paidAt: t,
+        promisedMin: TIER_MIN[tier], tier, address, courierId: null, history: [{ s: 'novo', t }], late: false, rated: 0, quoteId,
+        deliveryCode: newCode(), installments: 1, total: r2(subtotal + st.deliveryFee)
+      });
+      ids.push(id);
+    }
+    return ids;
   }
 
   /* ---------- aviso da Asaas (webhook) ---------- */
@@ -149,8 +232,15 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
     const isQuote = ref.startsWith('quote_');
     const col = isQuote ? 'quotes' : 'orders', id = isQuote ? ref.slice(6) : ref;
     if (ev === 'PAYMENT_CONFIRMED' || ev === 'PAYMENT_RECEIVED') {
-      const cur = await db.get(col, id);
-      if (cur && (cur.status === 'aguardando_pagamento' || cur.status === 'aberto')) await db.update(col, id, { status: isQuote ? 'pago' : 'novo', paidAt: now(), paymentId: p.id, pay: p.billingType === 'CREDIT_CARD' ? 'cartao' : 'pix' });
+      const cur = await db.get(col, id), pay = p.billingType === 'CREDIT_CARD' ? 'cartao' : 'pix', t = now();
+      if (cur && !isQuote && cur.status === 'aguardando_pagamento') {
+        // o relógio da loja (aceitar em X minutos) e o prazo de entrega contam a partir do pagamento
+        await db.update(col, id, { status: 'novo', paidAt: t, createdAt: t, orderedAt: cur.createdAt || t, paymentId: p.id, pay, history: [...(cur.history || []), { s: 'novo', t }] });
+      }
+      if (cur && isQuote && cur.status === 'aberto') {
+        const orderIds = await quoteOrders(id, cur, pay);
+        await db.update(col, id, { status: 'pago', paidAt: t, paymentId: p.id, pay, orderIds });
+      }
       await db.update('charges', ref, { status: p.status || ev });
     }
     if (ev === 'PAYMENT_REFUNDED') { await db.update(col, id, { refundedAt: now() }); await db.update('charges', ref, { status: 'REFUNDED' }); }
@@ -162,14 +252,15 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
   async function orderDelivered(user, { orderId, code } = {}) {
     const o = await db.get('orders', orderId);
     need(o, 404, 'Pedido não encontrado.');
-    const isCourier = user.role === 'motoboy' && o.courierUid === user.uid;
+    const courier = o.courierId || o.courierUid;
+    const isCourier = user.role === 'motoboy' && courier === user.uid;
     const store = await db.get('stores', o.storeId);
     const isStore = user.role === 'lojista' && store && store.ownerUid === user.uid;
     need(isCourier || isStore, 403, 'Você não pode confirmar esta entrega.');
     need(o.deliveryCode && String(code) === String(o.deliveryCode), 400, 'O código não confere.');
     if (o.status !== 'entregue') await db.update('orders', orderId, { status: 'entregue', deliveredAt: now() });
-    if (o.deliveryMode === 'partz' && o.courierUid && !o.courierTransferId && o.deliveryFee > 0) {
-      const w = await walletOf(o.courierUid);
+    if (o.deliveryMode === 'partz' && courier && !o.courierTransferId && o.deliveryFee > 0) {
+      const w = await walletOf(courier);
       const t = await asaas.transferToWallet({ walletId: w.walletId, value: r2(o.deliveryFee), description: `Entrega ${o.code || orderId}` });
       await db.update('orders', orderId, { courierTransferId: t.id });
       return { delivered: true, courierPaid: r2(o.deliveryFee) };

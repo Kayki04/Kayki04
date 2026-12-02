@@ -1,7 +1,7 @@
 /* Service worker do Partz: guarda o app para abrir rápido e funcionar com internet ruim.
    Mude VERSION a cada publicação para os celulares pegarem a versão nova. */
-const VERSION = 'partz-v13';
-const SHELL = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
+const VERSION = 'partz-v14';
+const SHELL = ['./', 'index.html', 'app.js', 'firebase-config.js', 'cloud.js', 'cloud-sync.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
@@ -9,8 +9,8 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) {
-    // fontes do Google: cache primeiro
-    if (/fonts\.(googleapis|gstatic)\.com/.test(url.host)) e.respondWith(caches.open(VERSION).then(c => c.match(req).then(r => r || fetch(req).then(n => { c.put(req, n.clone()); return n; }))));
+    // Firebase (gstatic) também fica guardado para abrir sem internet; fontes do Google: cache primeiro
+    if (/fonts\.(googleapis|gstatic)\.com/.test(url.host) || (url.host === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/'))) e.respondWith(caches.open(VERSION).then(c => c.match(req).then(r => r || fetch(req).then(n => { c.put(req, n.clone()); return n; }))));
     return;
   }
   // app: rede primeiro (pega atualização), cache se estiver sem internet

@@ -8,7 +8,7 @@ const { makeHandlers, HttpError } = require('../lib/handlers');
 const { seal } = require('../lib/secret-box');
 
 const SECRET = 'segredo-de-teste-com-32-caracteres!!';
-const cfg = { feeOwn: 0.095, feePartz: 0.135, asaasPixFixed: 1.99, asaasCardPct: 0.0299, asaasCardFixed: 0.49, gatewayFeePayer: 'partz', minWithdraw: 10, webhookToken: 'tok-wh' };
+const cfg = { feeOwn: 0.095, feePartz: 0.135, deliveryBase: 6.9, deliveryPerKm: 1.5, asaasPixFixed: 1.99, asaasCardPct: 0.0299, asaasCardFixed: 0.49, gatewayFeePayer: 'partz', minWithdraw: 10, webhookToken: 'tok-wh' };
 
 function memDb(seed) {
   const data = JSON.parse(JSON.stringify(seed));
@@ -36,10 +36,12 @@ async function fakeAuth(header) {
 
 async function start() {
   const db = memDb({
-    users: { cli: { name: 'Ana Souza', cpf: '52998224725' } },
-    stores: { s1: { ownerUid: 'loj', approved: true } },
+    users: { cli: { name: 'Ana Souza' } },
+    userPrivate: { cli: { cpf: '52998224725' } },
+    stores: { s1: { ownerUid: 'loj', approved: true, deliveryMode: 'partz', lat: -23.56, lng: -46.65 } },
+    products: { p1: { storeId: 's1', name: 'Pastilha', priceCli: 139 } },
     wallets: { loj: { walletId: 'wal_loja', apiKeySealed: seal('$key_loja', SECRET) } },
-    orders: { o1: { buyerUid: 'cli', storeId: 's1', subtotal: 139, deliveryFee: 7.24, deliveryMode: 'partz', status: 'aguardando_pagamento', code: '#1042' } }
+    orders: { o1: { buyerId: 'cli', storeId: 's1', items: [{ pid: 'p1', qty: 1 }], deliveryMode: 'partz', address: { lat: -23.56, lng: -46.65 }, status: 'aguardando_pagamento', code: '#1042', history: [] } }
   });
   const h = makeHandlers({ db, asaas: fakeAsaas, cfg, secret: SECRET });
   const router = makeRouter({ deps: async () => ({ db, h }), authUser: fakeAuth, log: { error() {} } });
@@ -70,7 +72,7 @@ test('cobrança de pedido pelo HTTP: precisa de login e devolve o PIX', async ()
     const r = await s.call('/api/pedidos/cobranca', { method: 'POST', token: 'tok-cli', body: { orderId: 'o1', method: 'pix' } });
     assert.equal(r.status, 200);
     assert.equal(r.json.pix.payload, '000201PIX');
-    assert.equal(r.json.total, 146.24);
+    assert.equal(r.json.total, 145.9);
   } finally { await s.close(); }
 });
 

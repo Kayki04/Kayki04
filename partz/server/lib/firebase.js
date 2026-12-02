@@ -26,11 +26,15 @@ function makeAuthUser(admin) {
   };
 }
 
-const DEFAULTS = { feeOwn: 0.095, feePartz: 0.135, asaasPixFixed: 1.99, asaasCardPct: 0.0299, asaasCardFixed: 0.49, gatewayFeePayer: 'partz', minWithdraw: 10 };
+const DEFAULTS = { feeOwn: 0.095, feePartz: 0.135, deliveryBase: 6.9, deliveryPerKm: 1.5, asaasPixFixed: 1.99, asaasCardPct: 0.0299, asaasCardFixed: 0.49, gatewayFeePayer: 'partz', minWithdraw: 10 };
+/* O painel do dono no app salva com os nomes do app (FEE_OWN...). Aqui viram os nomes do servidor. */
+const FROM_APP = { FEE_OWN: 'feeOwn', FEE_PARTZ: 'feePartz', DELIVERY_BASE: 'deliveryBase', DELIVERY_PER_KM: 'deliveryPerKm', MIN_WITHDRAW: 'minWithdraw' };
 /** Taxas: padrão do código, sobrescritas pelo que o dono salvar em config/partz no Firestore. */
 async function loadCfg(db, webhookToken) {
   const saved = (await db.get('config', 'partz')) || {};
-  const picked = Object.fromEntries(Object.keys(DEFAULTS).filter(k => saved[k] !== undefined).map(k => [k, saved[k]]));
+  const picked = {};
+  Object.keys(DEFAULTS).forEach(k => { if (saved[k] !== undefined) picked[k] = saved[k]; });
+  Object.entries(FROM_APP).forEach(([a, k]) => { const v = Number(saved[a]); if (saved[a] !== undefined && Number.isFinite(v) && v >= 0) picked[k] = v; });
   return { ...DEFAULTS, ...picked, webhookToken };
 }
 

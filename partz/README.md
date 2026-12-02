@@ -70,13 +70,30 @@ Atenção: nesta versão sem servidor, quem digitar o número do dono entra no p
 
 Valores como taxa, preço do Patrocinado, raio do motoboy e taxa de entrega (R$ 6,90 + R$ 1,50/km) ficam em `CONFIG`, no topo de `app.js`.
 
-## O que ainda é simulado (próximos passos)
+## Modo online (Firebase + pagamento de verdade)
 
-Esta versão guarda tudo **no próprio navegador**. Para ir para a rua precisa de:
+O app tem dois modos e decide sozinho pelo arquivo `firebase-config.js`:
 
-1. **Backend e banco** (Firebase/Supabase): contas com login por SMS/WhatsApp, dados compartilhados entre aparelhos.
-   As regras de `RULES` devem rodar **no servidor**. Hoje o preço de mecânico é escondido na tela, mas para ser seguro de verdade o servidor só pode enviar `priceMec` para mecânico aprovado.
-2. **Pagamento real** com split (Mercado Pago, Pagar.me, Asaas): PIX e cartão, repasse para loja, mecânico (mão de obra) e motoboy (PIX no fim do dia).
+| | Demonstração (padrão) | Online |
+|---|---|---|
+| Quando | `PARTZ_FIREBASE` vazio | `PARTZ_FIREBASE` com os dados do app Web do Firebase |
+| Dados | ficam no navegador, com exemplos | Firestore, iguais em todos os aparelhos |
+| Login | código de teste no WhatsApp | WhatsApp + senha (Firebase Authentication) |
+| Pagamento | simulado | servidor `server/` + Asaas (se `PARTZ_API` estiver preenchido); sem ele, o pedido fica "aguardando pagamento" e o dono confirma no painel |
+
+Como funciona por dentro:
+- `cloud.js` faz o login e mantém o DB do app igual ao Firestore; `cloud-sync.js` decide o que vai para cada coleção.
+- **Preço de mecânico fica em outra coleção** (`partnerPrices`), que só mecânico aprovado, a loja dona e o dono conseguem ler. CPF, telefone e PIX ficam em `userPrivate`.
+- `server/firestore.rules` é quem protege o banco: pedido nasce "aguardando pagamento" e só o servidor (aviso da Asaas) ou o dono marca como pago; loja não se aprova nem se patrocina; atraso do TURBO não se apaga.
+- O servidor **recalcula o preço** de todo pedido e orçamento com os preços do banco antes de cobrar.
+- O dono entra com o WhatsApp `21959240452` e a senha da conta criada em Firebase → Authentication.
+
+Testes (em `partz/server`): `npm test` (pagamentos), `npm run test:rules` (regras do banco no emulador), `npm run test:online` (app + Firebase emulado + servidor, de ponta a ponta).
+
+## O que ainda falta (próximos passos)
+
+1. **Ligar o modo online de verdade**: criar o app Web no Firebase, ativar login por e-mail/senha, colar as regras, preencher `firebase-config.js` e colocar o servidor no ar (`server/README.md`).
+2. **Ligar o pagamento real**: chave da Asaas de produção, subcontas liberadas pela Asaas, conta principal CNPJ.
 3. **Consulta de placa** (opcional, paga): ficou fora por custo. Hoje o cliente escolhe tipo, marca, modelo e ano.
 4. **Push** para o pedido novo tocar com o app fechado (Web Push / FCM).
 5. **Mapa e rotas** reais (Google Maps ou Mapbox) e localização do motoboy em tempo real.

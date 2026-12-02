@@ -1,12 +1,169 @@
 rules_version = '2';
+// Regras do banco do Partz. Colar em: Firebase → Firestore Database → Regras → Publicar.
+// O dono é quem entra com o WhatsApp 21959240452 (conta criada no Firebase → Authentication).
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Dinheiro e chaves: só o servidor lê e escreve (o celular nunca acessa).
-    match /wallets/{id}        { allow read, write: if false; }
-    match /charges/{id}        { allow read, write: if false; }
-    match /withdrawals/{id}    { allow read, write: if false; }
-    match /webhookEvents/{id}  { allow read, write: if false; }
-    // Demais coleções: fechadas até a migração dos dados do app para o servidor.
-    match /{document=**}       { allow read, write: if false; }
+
+    /* ---------- quem é quem ---------- */
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function isAdmin() { return signedIn() && request.auth.token.email == '21959240452@ipartz-b04f6.firebaseapp.com'; }
+    function meDoc() { return get(/databases/$(database)/documents/users/$(uid())); }
+    function hasProfile() { return signedIn() && exists(/databases/$(database)/documents/users/$(uid())); }
+    function me() { return meDoc().data; }
+    function role() { return hasProfile() ? me().role : ''; }
+    function approved() { return hasProfile() && me().get('approved', false) == true && me().get('blocked', false) != true; }
+    function myStore() { return hasProfile() ? me().get('storeId', '') : ''; }
+    function incoming() { return request.resource.data; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function keeps(keys) { return !changed().hasAny(keys); }
+    function only(keys) { return changed().hasOnly(keys); }
+    function ownsStore(sid) { return exists(/databases/$(database)/documents/stores/$(sid)) && get(/databases/$(database)/documents/stores/$(sid)).data.ownerUid == uid(); }
+
+    /* ---------- dinheiro e chaves: só o servidor (que não passa por estas regras) ---------- */
+    match /wallets/{id}       { allow read, write: if false; }
+    match /charges/{id}       { allow read, write: if false; }
+    match /webhookEvents/{id} { allow read, write: if false; }
+
+    /* ---------- configurações e catálogo ---------- */
+    match /config/{id} {
+      allow read: if true;
+      allow write: if isAdmin() || (id == 'catalog' && hasProfile());
+    }
+
+    /* ---------- pessoas ---------- */
+    // Parte pública do cadastro (nome, papel, oficina, loja). CPF, PIX e telefone ficam em userPrivate.
+    match /users/{id} {
+      allow read: if signedIn();
+      allow create: if isAdmin()
+        || (signedIn() && id == uid() && incoming().id == id
+            && incoming().role in ['cliente', 'mecanico', 'lojista', 'motoboy']
+            && incoming().approved == (incoming().role == 'cliente')
+            && incoming().get('blocked', false) == false
+            && (!('storeId' in incoming()) || ownsStore(incoming().storeId)));
+      allow update: if isAdmin()
+        || (signedIn() && id == uid() && keeps(['id', 'role', 'approved', 'blocked', 'storeId', 'createdAt']));
+      allow delete: if isAdmin();
+    }
+    match /userPrivate/{id} {
+      allow read, write: if isAdmin() || (signedIn() && id == uid());
+    }
+
+    /* ---------- lojas ---------- */
+    // Atrasos (lateLog, turboLate, turboLost) só podem aumentar: ninguém apaga atraso pelo celular.
+    function penaltiesOk() {
+      return incoming().get('turboLate', 0) >= resource.data.get('turboLate', 0)
+        && incoming().get('lateLog', []).size() >= resource.data.get('lateLog', []).size()
+        && (resource.data.get('turboLost', false) == false || incoming().get('turboLost', false) == true);
+    }
+    match /stores/{id} {
+      allow read: if true;
+      allow create: if isAdmin()
+        || (signedIn() && incoming().ownerUid == uid() && incoming().approved == false
+            && incoming().get('ratingCount', 0) == 0 && incoming().get('sponsorUntil', 0) == 0);
+      allow update: if isAdmin()
+        // a própria loja: dados, horário, modo de entrega
+        || (signedIn() && resource.data.ownerUid == uid()
+            && keeps(['ownerUid', 'approved', 'blocked', 'ratingSum', 'ratingCount', 'sponsorUntil']) && penaltiesOk())
+        // motoboy registrando atraso na entrega
+        || (role() == 'motoboy' && approved() && only(['lateLog', 'turboLate', 'turboLost']) && penaltiesOk())
+        // cliente avaliando: soma uma nota de 1 a 5
+        || (hasProfile() && only(['ratingSum', 'ratingCount'])
+            && incoming().ratingCount == resource.data.get('ratingCount', 0) + 1
+            && incoming().ratingSum - resource.data.get('ratingSum', 0) >= 1
+            && incoming().ratingSum - resource.data.get('ratingSum', 0) <= 5);
+      allow delete: if isAdmin();
+    }
+
+    /* ---------- produtos e preço parceiro ---------- */
+    match /products/{id} {
+      allow read: if true;
+      allow create: if isAdmin() || (role() == 'lojista' && incoming().storeId == myStore());
+      allow update: if isAdmin() || (role() == 'lojista' && resource.data.storeId == myStore() && incoming().storeId == myStore());
+      allow delete: if isAdmin() || (role() == 'lojista' && resource.data.storeId == myStore());
+    }
+    // Preço de mecânico: cliente NUNCA lê. Só mecânico aprovado, a loja dona do produto e o dono.
+    match /partnerPrices/{id} {
+      allow read: if isAdmin() || (role() == 'mecanico' && approved()) || (role() == 'lojista' && resource.data.storeId == myStore());
+      allow create, update: if isAdmin() || (role() == 'lojista' && incoming().storeId == myStore());
+      allow delete: if isAdmin() || (role() == 'lojista' && resource.data.storeId == myStore());
+    }
+
+    /* ---------- pedidos ---------- */
+    // Campos que só o servidor (pagamento) ou o dono mudam.
+    function moneyKeys() { return ['buyerId', 'buyerRole', 'storeId', 'items', 'subtotal', 'total', 'deliveryFee', 'deliveryMode', 'fee', 'pay', 'paidAt', 'paymentId', 'deliveryCode', 'createdAt', 'quoteId', 'courierTransferId', 'installments']; }
+    function notUnpaid() { return resource.data.status != 'aguardando_pagamento' && incoming().status != 'aguardando_pagamento'; }
+    match /orders/{id} {
+      allow read: if isAdmin()
+        || (signedIn() && (resource.data.buyerId == uid() || resource.data.get('courierId', '') == uid()))
+        || (role() == 'lojista' && resource.data.storeId == myStore())
+        || (role() == 'motoboy' && approved() && resource.data.status == 'aguardando_motoboy');
+      // Pedido nasce esperando pagamento; quem marca como pago é o servidor (aviso da Asaas) ou o dono.
+      allow create: if isAdmin()
+        || (signedIn() && incoming().buyerId == uid() && incoming().status == 'aguardando_pagamento'
+            && !('paidAt' in incoming()) && !('paymentId' in incoming()) && incoming().get('courierId', null) == null);
+      allow update: if isAdmin()
+        // quem comprou: avalia, pede troca, ou cancela pedido que ainda não foi aceito
+        || (signedIn() && resource.data.buyerId == uid() && only(['rated', 'ret', 'status', 'reason', 'history'])
+            && (incoming().status == resource.data.status
+                || (incoming().status == 'recusado' && resource.data.status in ['aguardando_pagamento', 'novo'])))
+        // a loja: anda com o pedido depois de pago
+        || (role() == 'lojista' && resource.data.storeId == myStore() && keeps(moneyKeys()) && notUnpaid()
+            && incoming().get('courierId', null) == resource.data.get('courierId', null))
+        // motoboy: aceita entrega livre ou anda com a entrega dele
+        || (role() == 'motoboy' && approved() && keeps(moneyKeys()) && notUnpaid()
+            && ((resource.data.get('courierId', null) == null && resource.data.status == 'aguardando_motoboy' && incoming().courierId == uid())
+                || (resource.data.get('courierId', null) == uid() && incoming().courierId == uid())));
+      allow delete: if isAdmin();
+    }
+
+    /* ---------- orçamentos da oficina ---------- */
+    match /quotes/{id} {
+      allow get: if true;   // link de pagamento: quem tem o link vê o orçamento
+      allow list: if isAdmin() || (signedIn() && resource.data.mechanicId == uid());
+      allow create: if role() == 'mecanico' && approved() && incoming().mechanicId == uid() && incoming().status == 'aberto';
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.mechanicId == uid() && resource.data.status != 'pago' && keeps(['mechanicId', 'status', 'paidAt', 'paymentId']))
+        || (signedIn() && only(['viewedAt']));
+      allow delete: if isAdmin() || (signedIn() && resource.data.mechanicId == uid() && resource.data.status != 'pago');
+    }
+    match /templates/{id} {
+      allow read, delete: if isAdmin() || (signedIn() && resource.data.mechanicId == uid());
+      allow create, update: if isAdmin() || (signedIn() && incoming().mechanicId == uid());
+    }
+
+    /* ---------- cotação por foto ---------- */
+    match /requests/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.buyerId == uid()) || (role() == 'lojista' && approved());
+      allow create: if signedIn() && incoming().buyerId == uid();
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.buyerId == uid() && keeps(['buyerId']))
+        || (role() == 'lojista' && approved() && only(['replies']));
+      allow delete: if isAdmin() || (signedIn() && resource.data.buyerId == uid());
+    }
+
+    /* ---------- avaliações, vídeos, patrocínio, saques ---------- */
+    match /reviews/{id} {
+      allow read: if true;
+      allow create: if hasProfile() && incoming().n >= 1 && incoming().n <= 5;
+      allow update, delete: if isAdmin();
+    }
+    match /videos/{id} {
+      allow read: if true;
+      allow create: if (role() in ['lojista', 'mecanico']) && approved() && incoming().authorId == uid();
+      allow update, delete: if isAdmin() || (signedIn() && resource.data.authorId == uid());
+    }
+    match /sponsorBuys/{id} {
+      allow read: if isAdmin() || (role() == 'lojista' && resource.data.storeId == myStore());
+      allow create: if isAdmin();   // o Patrocinado é liberado pelo dono depois do pagamento
+      allow update, delete: if isAdmin();
+    }
+    match /withdrawals/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.userId == uid());
+      allow write: if isAdmin();    // saque de verdade é feito pelo servidor
+    }
+
+    /* ---------- o resto: fechado ---------- */
+    match /{document=**} { allow read, write: if false; }
   }
 }

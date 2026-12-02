@@ -1,6 +1,7 @@
 /* Partz · a peça certa, em 30 minutos.
- * PWA de arquivo único. Nesta versão os dados ficam no navegador (localStorage + IndexedDB para vídeos)
- * e o pagamento é simulado. As regras de negócio estão em funções puras logo abaixo (RULES) para
+ * PWA de arquivo único. Sem firebase-config.js preenchido, os dados ficam no navegador e o pagamento é
+ * simulado (modo demonstração). Com ele, o app entra no MODO ONLINE: login com WhatsApp + senha, dados no
+ * Firebase (cloud.js) e pagamento de verdade pelo servidor (partz/server). As regras de negócio estão em funções puras logo abaixo (RULES) para
  * serem levadas ao servidor quando houver backend. */
 'use strict';
 
@@ -77,7 +78,7 @@ const VEHICLES = {
   }
 };
 const STATUS = {
-  novo: 'Pedido novo', preparando: 'Loja separando a peça', aguardando_motoboy: 'Procurando motoboy',
+  aguardando_pagamento: 'Aguardando pagamento', novo: 'Pedido novo', preparando: 'Loja separando a peça', aguardando_motoboy: 'Procurando motoboy',
   motoboy_a_caminho: 'Motoboy indo à loja', em_rota: 'Saiu para entrega', pronto_retirada: 'Pronto para retirar', entregue: 'Entregue', recusado: 'Recusado pela loja'
 };
 const DAY = 86400000;
@@ -422,19 +423,30 @@ const allCats = () => [...CATS, ...DB.extra.cats.filter(c => !CATS.includes(c))]
 
 /* ============================ ESTADO ============================ */
 const KEY = 'partz:db:v2';
+/* Modo online: firebase-config.js preenchido. Os dados vêm do Firebase e o login tem senha. */
+const ONLINE = !!(window.PARTZ_FIREBASE && window.PARTZ_FIREBASE.apiKey);
+let cloud = null, cloudReady = !ONLINE, cloudErr = '', authMsg = e => (e && e.message) || 'Não deu certo agora.';
+const emptyDB = () => ({ v: 2, seq: 1, stores: [], products: [], users: [], orders: [], videos: [], quotes: [], requests: [], reviews: [], templates: [], withdrawals: [], sponsorBuys: [], likes: {}, created: now(), extra: {}, config: {} });
+const localLikes = () => { try { return JSON.parse(safe.get('partz:likes') || '{}'); } catch (e) { return {}; } };
 let DB = loadDB();
 delete DB.config.FEE_RATE;
 Object.assign(CONFIG, DB.config);
-function loadDB() { let d = null; const raw = safe.get(KEY); if (raw) { try { d = JSON.parse(raw); } catch (e) {} } return migrate(d || seed()); }
+if (ONLINE) CONFIG.SHOW_DEMO = false;
+function loadDB() { if (ONLINE) return migrate({ ...emptyDB(), likes: localLikes() }); let d = null; const raw = safe.get(KEY); if (raw) { try { d = JSON.parse(raw); } catch (e) {} } return migrate(d || seed()); }
 function migrate(d) { d.extra = d.extra || {}; d.extra.vb = d.extra.vb || {}; d.extra.vm = d.extra.vm || {};
   if (d.extra.brands) { d.extra.vb.Carro = [...new Set([...(d.extra.vb.Carro || []), ...d.extra.brands])]; Object.entries(d.extra.models || {}).forEach(([b, ms]) => { d.extra.vm['Carro|' + b] = [...new Set([...(d.extra.vm['Carro|' + b] || []), ...ms])]; }); delete d.extra.brands; delete d.extra.models; }
   (d.users || []).forEach(u => { if (u.plate && !u.cars) u.cars = []; delete u.plate; (u.cars || []).forEach(c => { c.type = c.type || 'Carro'; delete c.plate; }); }); d.extra.cats = d.extra.cats || []; delete d.plates; d.requests = d.requests || []; d.reviews = d.reviews || []; d.templates = d.templates || []; d.withdrawals = d.withdrawals || []; d.owner = d.owner || {}; d.config = d.config || {};
   d.orders.forEach(o => { if (!o.deliveryCode) o.deliveryCode = newCode(); }); return d; }
 let bc = null; try { bc = new BroadcastChannel('partz'); } catch (e) {}
-function save() { DB.rev = (DB.rev || 0) + 1; safe.set(KEY, JSON.stringify(DB)); try { bc && bc.postMessage({ t: 'db' }); } catch (e) {} checkAlerts(true); }
+function save() {
+  DB.rev = (DB.rev || 0) + 1;
+  if (ONLINE) { safe.set('partz:likes', JSON.stringify(DB.likes || {})); checkAlerts(true); return cloud ? cloud.push(DB) : Promise.resolve({ written: 0, failed: 0 }); }
+  safe.set(KEY, JSON.stringify(DB)); try { bc && bc.postMessage({ t: 'db' }); } catch (e) {} checkAlerts(true);
+  return Promise.resolve({ written: 0, failed: 0 });
+}
 
-let meId = (SS && safe.get('partz:me', SS)) || safe.get('partz:me');
-function setMe(id) { meId = id; setAs(''); if (id) { SS && safe.set('partz:me', id, SS); safe.set('partz:me', id); } else { SS && safe.del('partz:me', SS); safe.del('partz:me'); } }
+let meId = ONLINE ? null : ((SS && safe.get('partz:me', SS)) || safe.get('partz:me'));
+function setMe(id) { meId = id; setAs(''); if (ONLINE) return; if (id) { SS && safe.set('partz:me', id, SS); safe.set('partz:me', id); } else { SS && safe.del('partz:me', SS); safe.del('partz:me'); } }
 let asId = (SS && safe.get('partz:as', SS)) || '';
 function setAs(id) { asId = id || ''; if (SS) { if (asId) safe.set('partz:as', asId, SS); else safe.del('partz:as', SS); } }
 const realMe = () => DB.users.find(u => u.id === meId) || null;
@@ -796,6 +808,8 @@ function asBar() {
   return `<div class="asbar" role="status">${ico('user')}<span class="grow small">Vendo como <b>${u ? esc(displayName(u)) : 'visitante'}</b>${u ? ' · ' + ROLE_NAME[u.role] : ''}</span><button class="btn sm dark" data-act="as-exit">Voltar ao painel</button></div>`;
 }
 function render() {
+  if (ONLINE && !cloudReady) { $('#app').className = 'app nonav bare'; $('#app').innerHTML = `<div class="view stack lg" style="align-items:center;justify-content:center;min-height:80vh;text-align:center">${LOGO_LIGHT}<p class="muted">Carregando o Partz…</p></div>`; return; }
+  if (cloudErr) toast(esc(cloudErr), '', 6000), cloudErr = '';
   const { r: r0, arg } = parseHash();
   const rm = realMe();
   if (rm && rm.blocked) { setMe(null); toast('Esta conta está bloqueada. Fale com o Partz.'); }
@@ -842,7 +856,7 @@ function vehSheet() {
 function ledger(u) {
   const E = [], t = now();
   const relOrder = o => o.pay === 'cartao' ? o.createdAt + CONFIG.RELEASE_CARD_DAYS * DAY : (o.status === 'entregue' && o.deliveredAt ? o.deliveredAt + CONFIG.RELEASE_PIX_DAYS * DAY : null);
-  if (u.role === 'lojista') DB.orders.filter(o => o.storeId === u.storeId && o.status !== 'recusado').forEach(o => {
+  if (u.role === 'lojista') DB.orders.filter(o => o.storeId === u.storeId && !['recusado', 'aguardando_pagamento'].includes(o.status)).forEach(o => {
     const amt = round2(o.subtotal - o.fee);
     E.push({ t: o.createdAt, label: `Venda ${o.code}`, sub: `${brl(o.subtotal)} − taxa Partz ${brl(o.fee)} · ${o.pay === 'cartao' ? 'cartão' : 'PIX'}`, amt, release: relOrder(o), wait: o.status !== 'entregue' ? 'libera depois da entrega' : '' });
     if (o.ret && o.ret.status === 'reembolsado') { const rt = o.ret.t_reembolsado || t; E.push({ t: rt, label: `Devolução ${o.code}`, sub: 'Peça devolvida pelo cliente', amt: -amt, release: rt }); }
@@ -869,6 +883,7 @@ function ledger(u) {
 const relDay = ts => { if (!ts) return 'Depois da entrega'; const d = new Date(ts), t = new Date(); const diff = Math.round((new Date(d.toDateString()) - new Date(t.toDateString())) / DAY); return diff <= 0 ? 'Hoje' : diff === 1 ? 'Amanhã' : `${WEEKDAY[d.getDay()].replace(/^./, c => c.toUpperCase())}, ${dateShort(ts)}`; };
 VIEWS.carteira = (_, u) => {
   const L = ledger(u), back = { lojista: 'loja', mecanico: 'oficina', motoboy: 'motoboy' }[u.role];
+  if (ONLINE) return { html: walletOnline(u, L, back), after: () => { if (cloud && cloud.hasApi && !ui.wallet) loadWallet(); } };
   return `<div class="view stack lg">
     ${backBtn(back)}
     <div class="pagehead"><h1>Carteira</h1><p class="muted">Seu dinheiro fica aqui. Você saca quando quiser, por PIX.</p></div>
@@ -892,6 +907,53 @@ VIEWS.carteira = (_, u) => {
     <p class="small muted" style="text-align:center">${demoFlag} · Os valores e saques desta versão são simulados.</p>
   </div>`;
 };
+/* Carteira de verdade (modo online): saldo e saque vêm da conta de pagamento da pessoa na Asaas. */
+async function loadWallet() {
+  ui.wallet = { loading: true };
+  try { const b = await cloud.call('/carteira/saldo', { method: 'GET' }); ui.wallet = { ok: true, balance: b.balance }; }
+  catch (e) { ui.wallet = e.status === 409 ? { none: true } : { error: e.message }; }
+  if (currentRoute === 'carteira') render();
+}
+function walletOnline(u, L, back) {
+  const w = ui.wallet || {}, api = cloud && cloud.hasApi;
+  const top = !api ? `<div class="wallet"><span class="small">Recebimentos</span><b class="wbal num">${brl(L.toReceive + L.available)}</b><p class="small" style="opacity:.85">A carteira com saque por PIX é ativada quando o pagamento online estiver ligado. Até lá, o Partz acerta com você pelo WhatsApp.</p></div>`
+    : w.loading || !ui.wallet ? `<div class="wallet"><span class="small">Disponível para sacar</span><b class="wbal num">…</b></div>`
+    : w.none ? `<div class="card stack"><h3>Ative sua carteira</h3><p class="small muted">É uma conta de recebimento no seu nome, na Asaas (parceira de pagamentos do Partz). As vendas caem nela já com a taxa descontada, e você saca por PIX quando quiser.</p>${u.approved ? `<button class="btn primary block" data-act="wallet-create">Ativar carteira</button>` : '<p class="small"><b>Disponível depois da aprovação do cadastro.</b></p>'}</div>`
+    : w.error ? `<div class="banner bad">${ico('warn')}<div>${esc(w.error)} <button class="link" data-act="wallet-reload">Tentar de novo</button></div></div>`
+    : `<div class="wallet"><span class="small">Disponível para sacar</span><b class="wbal num">${brl(w.balance)}</b>
+        <button class="btn primary block" data-act="wd-online" ${w.balance > 0 ? '' : 'disabled'}>${ico('pix')} Sacar</button>
+        <div class="wrow"><div><span class="tiny">A receber (estimado)</span><b class="num">${brl(L.toReceive)}</b></div><div><span class="tiny">Total ganho</span><b class="num">${brl(L.earned)}</b></div></div></div>
+       <div class="card flat stack" style="gap:6px"><p class="label">Chave PIX para saque</p><div class="row between"><b>${esc(u.pix || 'Nenhuma cadastrada')}</b><button class="link small" data-act="pix-online">${u.pix ? 'Trocar' : 'Cadastrar'}</button></div></div>`;
+  return `<div class="view stack lg">
+    ${backBtn(back)}
+    <div class="pagehead"><h1>Carteira</h1><p class="muted">Seu dinheiro fica na sua conta de recebimento. Você saca quando quiser, por PIX.</p></div>
+    ${top}
+    <section class="stack" style="gap:8px"><h2>Extrato</h2>
+      ${L.E.length ? `<div class="card list" style="padding-block:4px">${L.E.slice(0, 40).map(e => `<div class="row" style="padding:10px 0;align-items:flex-start"><span class="wic ${e.out ? 'out' : e.amt < 0 ? 'neg' : ''}">${ico(e.out ? 'share' : e.amt < 0 ? 'back' : 'plus')}</span><span class="grow" style="min-width:0"><b>${esc(e.label)}</b><br><span class="small muted ellipsis" style="display:block">${esc(e.sub)}</span><span class="tiny muted">${dateShort(e.t)} ${time(e.t)}</span></span><b class="num" style="color:${e.amt < 0 ? 'var(--ink)' : 'var(--good)'}">${e.amt < 0 ? '−' : '+'} ${brl(Math.abs(e.amt))}</b></div>`).join('')}</div>` : '<div class="empty"><p>Nenhum lançamento ainda.</p></div>'}</section>
+  </div>`;
+}
+function walletCreateModal() {
+  const u = me(), doc = onlyDigits(u.doc || u.cpf || (myStore() || {}).cnpj || '');
+  modal(`<div class="row between"><h3>Ativar carteira</h3><button class="iconbtn" style="background:var(--surface-2);color:var(--ink)" data-act="modal-close" aria-label="Fechar">${ico('x')}</button></div>
+    <p class="small muted">A Asaas pede estes dados para abrir a conta no seu nome.</p>
+    <label class="field"><span>Nome completo ou razão social</span><input class="input" id="wc-name" value="${esc(u.role === 'lojista' ? (myStore() || {}).name || u.name : u.name)}"></label>
+    <label class="field"><span>CPF ou CNPJ</span><input class="input" id="wc-doc" inputmode="numeric" data-mask="doc" value="${esc(doc ? maskDoc(doc) : '')}"></label>
+    <label class="field"><span>Data de nascimento (se for CPF)</span><input class="input" id="wc-birth" type="date"></label>
+    <label class="field"><span>E-mail</span><input class="input" id="wc-email" type="email" autocomplete="email"></label>
+    <label class="field"><span>Celular</span><input class="input" id="wc-phone" inputmode="tel" data-mask="phone" value="${esc(u.whatsapp || (myStore() || {}).whatsapp || '')}"></label>
+    <label class="field"><span>Renda ou faturamento por mês (R$)</span><input class="input num" id="wc-income" inputmode="decimal" placeholder="Ex.: 5000"></label>
+    <p class="err-msg" id="wc-err" role="alert"></p>
+    <button class="btn primary block xl" data-act="wallet-create-ok">Ativar</button>`);
+}
+const PIX_TYPES = [['CPF', 'CPF'], ['CNPJ', 'CNPJ'], ['PHONE', 'Celular'], ['EMAIL', 'E-mail'], ['EVP', 'Chave aleatória']];
+function pixOnlineModal() {
+  modal(`<div class="row between"><h3>Chave PIX</h3><button class="iconbtn" style="background:var(--surface-2);color:var(--ink)" data-act="modal-close" aria-label="Fechar">${ico('x')}</button></div>
+    <p class="small muted">Precisa estar no mesmo nome da carteira.</p>
+    <label class="field"><span>Tipo</span><select class="input" id="po-type">${PIX_TYPES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
+    <label class="field"><span>Chave</span><input class="input" id="po-key" value="${esc(me().pix || '')}" autocomplete="off"></label>
+    <p class="err-msg" id="po-err" role="alert"></p>
+    <button class="btn primary block" data-act="pix-online-ok">Salvar chave</button>`);
+}
 function withdrawModal() {
   const u = me(), L = ledger(u);
   if (!u.pix) return pixModal(true);
@@ -993,6 +1055,7 @@ VIEWS.cadastro = type => {
       <div class="field"><span>Placa da moto</span><label class="plate-input"><input id="f-bikePlate" name="bikePlate" required maxlength="8" data-mask="plate" aria-label="Placa da moto"></label></div>` }
   };
   const f = forms[type] || forms.cliente;
+  if (ONLINE) f.body += `${field('senha', 'Crie uma senha', 'type="password" minlength="6" autocomplete="new-password"', 'Pelo menos 6 letras ou números. Você entra com o WhatsApp e esta senha.')}${field('senha2', 'Repita a senha', 'type="password" autocomplete="new-password"')}`;
   return { noNav: true, html: `<div class="view">
     ${backBtn('boas-vindas')}
     <div class="pagehead"><h1>${f.t}</h1><p class="muted">${f.sub}</p></div>
@@ -1000,10 +1063,19 @@ VIEWS.cadastro = type => {
   </div>` };
 };
 
+/* Modo online: cria o login (WhatsApp + senha) antes de gravar o cadastro. */
+async function onlineAccount(d, err) {
+  if (!ONLINE) return null;
+  if (String(d.senha || '').length < 6) { err('A senha precisa ter pelo menos 6 caracteres.'); return false; }
+  if (d.senha !== d.senha2) { err('As duas senhas não são iguais.'); return false; }
+  if (onlyDigits(d.whatsapp).replace(/^55/, '') === CONFIG.OWNER_PHONE) { err('Este número é do Partz. Entre pela tela Entrar.'); return false; }
+  try { const id = await cloud.signUp(d.whatsapp, d.senha); meId = id; return id; } catch (e) { err(authMsg(e)); return false; }
+}
 async function submitSignup(form) {
   const type = form.dataset.type, d = Object.fromEntries(new FormData(form));
   const err = m => { $('#form-err').textContent = m; return false; };
   const t = now();
+  if (ONLINE && !cloud) return err('Conectando ao Partz… tente de novo em alguns segundos.');
   if (type === 'cliente') {
     if (!d.name.trim()) return err('Digite seu nome.');
     if (!validCPF(d.cpf)) return err('CPF inválido. Confira os números.');
@@ -1011,7 +1083,8 @@ async function submitSignup(form) {
     const cars = (ui.signupCars || []).slice(), cur = readVehicle('f');
     if (cur && !cars.some(c => carName(c) === carName(cur) && c.type === cur.type)) cars.push(cur);
     if (!cars.length) return err('Cadastre pelo menos um veículo: escolha o tipo, a marca e o modelo.');
-    const u = { id: uid('u'), role: 'cliente', name: d.name.trim(), cpf: maskCPF(d.cpf), whatsapp: d.whatsapp, cars, approved: true, createdAt: t };
+    const acc = await onlineAccount(d, err); if (acc === false) return;
+    const u = { id: acc || uid('u'), role: 'cliente', name: d.name.trim(), cpf: maskCPF(d.cpf), whatsapp: d.whatsapp, cars, approved: true, createdAt: t };
     DB.users.push(u); save(); setMe(u.id); ui.signupCars = [];
     ui.car = { ...cars[0] };
     toast(`${ico('check')} Cadastro liberado. Bem-vindo ao Partz!`);
@@ -1025,7 +1098,8 @@ async function submitSignup(form) {
     const file = form.facade.files[0];
     if (!isCNPJ && !file) return err('Com CPF, envie a foto da fachada da oficina.');
     const facade = file ? await fileToDataURL(file, 900) : '';
-    const u = { id: uid('u'), role: 'mecanico', name: d.name.trim(), doc: maskDoc(doc), workshop: d.workshop.trim(), address: d.address.trim() || CONFIG.CENTER.label, lat: ui.address.lat, lng: ui.address.lng, whatsapp: d.whatsapp, facade, approved: false, createdAt: t };
+    const acc = await onlineAccount(d, err); if (acc === false) return;
+    const u = { id: acc || uid('u'), role: 'mecanico', name: d.name.trim(), doc: maskDoc(doc), workshop: d.workshop.trim(), address: d.address.trim() || CONFIG.CENTER.label, lat: ui.address.lat, lng: ui.address.lng, whatsapp: d.whatsapp, facade, approved: false, createdAt: t };
     DB.users.push(u); save(); setMe(u.id); return go('aguardando');
   }
   if (type === 'lojista') {
@@ -1033,8 +1107,10 @@ async function submitSignup(form) {
     if (!validCNPJ(d.cnpj)) return err('CNPJ inválido. Confira os números.');
     if (onlyDigits(d.whatsapp).length < 10) return err('Digite o WhatsApp da loja com DDD.');
     const lat = parseFloat(d.lat) || CONFIG.CENTER.lat + (Math.random() - 0.5) * 0.03, lng = parseFloat(d.lng) || CONFIG.CENTER.lng + (Math.random() - 0.5) * 0.03;
-    const s = { id: uid('s'), name: d.store.trim(), cnpj: maskCNPJ(d.cnpj), address: d.address.trim(), whatsapp: d.whatsapp, lat, lng, ratingSum: 0, ratingCount: 0, approved: false, deliveryMode: 'partz', sponsorUntil: 0, turboLate: 0, turboLost: false, lateLog: [], open: true, createdAt: t };
-    const u = { id: uid('u'), role: 'lojista', name: d.owner.trim(), storeId: s.id, approved: false, createdAt: t };
+    const acc = await onlineAccount(d, err); if (acc === false) return;
+    const s = { id: uid('s'), ownerUid: acc || undefined, name: d.store.trim(), cnpj: maskCNPJ(d.cnpj), address: d.address.trim(), whatsapp: d.whatsapp, lat, lng, ratingSum: 0, ratingCount: 0, approved: false, deliveryMode: 'partz', sponsorUntil: 0, turboLate: 0, turboLost: false, lateLog: [], open: true, createdAt: t };
+    const u = { id: acc || uid('u'), role: 'lojista', name: d.owner.trim(), whatsapp: d.whatsapp, storeId: s.id, approved: false, createdAt: t };
+    if (!acc) s.ownerUid = u.id;
     DB.stores.push(s); DB.users.push(u); save(); setMe(u.id); return go('aguardando');
   }
   if (type === 'motoboy') {
@@ -1043,7 +1119,8 @@ async function submitSignup(form) {
     if (onlyDigits(d.whatsapp).length < 10) return err('Digite o WhatsApp com DDD.');
     if (!d.pix.trim()) return err('Informe a chave PIX para receber.');
     const bp = normPlate(d.bikePlate); if (!validPlate(bp)) return err('Placa da moto inválida.');
-    const u = { id: uid('u'), role: 'motoboy', name: d.name.trim(), cpf: maskCPF(d.cpf), whatsapp: d.whatsapp, pix: d.pix.trim(), bikePlate: bp, lat: ui.address.lat, lng: ui.address.lng, online: false, approved: false, createdAt: t };
+    const acc = await onlineAccount(d, err); if (acc === false) return;
+    const u = { id: acc || uid('u'), role: 'motoboy', name: d.name.trim(), cpf: maskCPF(d.cpf), whatsapp: d.whatsapp, pix: d.pix.trim(), bikePlate: bp, lat: ui.address.lat, lng: ui.address.lng, online: false, approved: false, createdAt: t };
     DB.users.push(u); save(); setMe(u.id); return go('aguardando');
   }
 }
@@ -1243,7 +1320,7 @@ VIEWS.carrinho = (_, u) => {
     <p class="small muted">Se a peça não servir, você troca ou recebe o dinheiro de volta em até ${CONFIG.RETURN_DAYS} dias. Pagamento por PIX ou cartão.</p>
     <div class="buybar2 single">${u ? `<div class="stack" style="gap:0"><span class="tiny muted">Total</span><b class="num" style="font-size:1.2rem">${brl(c.total)}</b></div><button class="btn primary grow" data-act="checkout" ${open ? '' : 'disabled'}>Ir para o pagamento</button>`
       : `<button class="btn primary grow" data-act="need-login" data-to="pagamento">Entrar e pagar ${brl(c.total)}</button>`}</div>
-    ${u ? '' : '<p class="small muted" style="text-align:center">Sem senha: só um código no WhatsApp. Seu carrinho fica guardado.</p>'}
+    ${u ? '' : `<p class="small muted" style="text-align:center">${ONLINE ? 'Entre com seu WhatsApp e senha.' : 'Sem senha: só um código no WhatsApp.'} Seu carrinho fica guardado.</p>`}
   </div>`;
 };
 function fakePixCode(total, ref) { return `00020126580014BR.GOV.BCB.PIX0136partz-demo-${ref}5204000053039865406${total.toFixed(2)}5802BR5905PARTZ6009SAO PAULO62070503***6304DEMO`; }
@@ -1267,6 +1344,13 @@ function payScreen({ title, total, ref, back }) {
 let pendingPay = null;
 VIEWS.pagamento = () => {
   const c = cartInfo(); if (!c) return VIEWS.carrinho();
+  if (ONLINE) return { html: `<div class="view stack lg">
+    ${backBtn('carrinho')}
+    <div class="pagehead"><h1>Pagamento</h1><p class="eta num">${brl(c.total)}</p><p class="muted small">${esc(c.s.name)} · ${c.lines.reduce((a, l) => a + l.qty, 0)} item(ns)${c.pickup ? ' · retirada na loja' : ''}</p></div>
+    <div class="seg" role="radiogroup" aria-label="Forma de pagamento"><label><input type="radio" name="pay" value="pix" ${ui.payMethod === 'pix' ? 'checked' : ''} data-act-change="pay"><span>${ico('pix')} PIX</span></label><label><input type="radio" name="pay" value="cartao" ${ui.payMethod === 'cartao' ? 'checked' : ''} data-act-change="pay"><span>${ico('card')} Cartão</span></label></div>
+    <p class="small muted">${cloud && cloud.hasApi ? 'No PIX o pedido vai para a loja assim que o pagamento cair. No cartão, você paga numa página segura da Asaas.' : 'O pagamento online ainda está sendo ativado. Seu pedido fica reservado e o Partz confirma com você pelo WhatsApp.'}</p>
+    <button class="btn primary block xl" data-act="pay-online">${cloud && cloud.hasApi ? `Pagar ${brl(c.total)}` : 'Fazer o pedido'}</button>
+  </div>` };
   pendingPay = { kind: 'cart' };
   return { html: payScreen({ title: 'Pagamento', total: c.total, ref: 'cart' + DB.seq, back: 'carrinho' }), after: drawQR };
 };
@@ -1291,6 +1375,56 @@ function createOrder({ buyer, store, lines, address, pay, quoteId = null, pickup
   };
   DB.orders.push(o); return o;
 }
+/* Modo online: o pedido nasce "aguardando pagamento"; o servidor recalcula o preço e gera o PIX/cartão.
+   Quando a Asaas avisa que caiu, o servidor muda para "novo" e a loja recebe o alarme. */
+let paying = false;
+async function payOnline() {
+  const u = me(), c = cartInfo(); if (!u || !c || paying) return;
+  paying = true;
+  try {
+    const t = now();
+    const o = createOrder({ buyer: u, store: c.s, address: ui.address, pay: ui.payMethod, pickup: c.pickup, lines: c.lines.map(l => ({ pid: l.pid, name: l.p.name, qty: l.qty, unit: RULES.priceFor(l.p, u), icon: l.p.icon, hue: l.p.hue, tier: RULES.effectiveTier(l.p, c.s) })) });
+    Object.assign(o, { id: uid('o'), code: '#' + String(t).slice(-6), status: 'aguardando_pagamento', history: [{ s: 'aguardando_pagamento', t }] });
+    DB.orders.pop(); DB.orders.push(o);
+    const res = await save();
+    if (res && res.failed) return;
+    ui.cart = []; saveCart();
+    go('pedido-' + o.id);
+    if (cloud.hasApi) await chargeOrder(o.id, o.pay);
+    else toast(`${ico('check')} Pedido feito. O Partz vai confirmar o pagamento com você.`, '', 5000);
+  } finally { paying = false; }
+}
+async function chargeOrder(id, method) {
+  try {
+    toast('Gerando o pagamento…', '', 2000);
+    const r = await cloud.call('/pedidos/cobranca', { body: { orderId: id, method } });
+    if (method === 'cartao') { if (r.invoiceUrl) { ui.payLink = { id, url: r.invoiceUrl }; render(); window.open(r.invoiceUrl, '_blank', 'noopener'); } return; }
+    ui.pix = { id, ...r.pix, total: r.total }; render();
+  } catch (e) { toast('Não deu para gerar o pagamento: ' + esc(e.message), '', 6000); }
+}
+function pixBlock(o) {
+  const px = ui.pix && ui.pix.id === o.id ? ui.pix : null, link = ui.payLink && ui.payLink.id === o.id ? ui.payLink.url : '';
+  if (!cloud || !cloud.hasApi) return `<div class="banner info">${ico('info')}<div><b>Aguardando pagamento.</b> O pagamento online ainda está sendo ativado. O Partz confirma com você pelo WhatsApp.<br><a class="link" href="${waLink(CONFIG.PARTZ_WHATSAPP, `Olá, Partz! Quero pagar o pedido ${o.code}.`)}" target="_blank" rel="noopener">Falar com o Partz</a></div></div>`;
+  return `<div class="card stack" style="align-items:center;text-align:center">
+    <p class="label">Pague para enviar o pedido à loja</p><p class="eta num">${brl(px ? px.total : o.total)}</p>
+    ${px ? `<img class="qr" src="data:image/png;base64,${esc(px.encodedImage)}" alt="QR Code PIX" width="220" height="220" style="image-rendering:pixelated;width:220px;height:220px">
+      <p class="code" style="width:100%">${esc(px.payload)}</p>
+      <button class="btn primary block" data-act="copy" data-text="${esc(px.payload)}">${ico('copy')} Copiar PIX copia e cola</button>
+      <p class="small muted">Assim que o PIX cair, esta tela muda sozinha.</p>`
+    : link ? `<a class="btn primary block" href="${esc(link)}" target="_blank" rel="noopener">${ico('card')} Abrir pagamento com cartão</a><p class="small muted">Depois de pagar, volte aqui: o pedido anda sozinho.</p>`
+    : `<div class="grid2"><button class="btn primary" data-act="charge" data-id="${o.id}" data-m="pix">${ico('pix')} Pagar com PIX</button><button class="btn ghost" data-act="charge" data-id="${o.id}" data-m="cartao">${ico('card')} Cartão</button></div>`}
+    <button class="link small" data-act="order-cancel-unpaid" data-id="${o.id}">Desistir deste pedido</button></div>`;
+}
+/* Link de orçamento no modo online: pede nome e CPF (exigência do banco) e gera o PIX ou o cartão. */
+function quotePayOnline(q) {
+  if (!cloud || !cloud.hasApi) return modal(`<h3>Pagamento online em breve</h3><p>O pagamento pelo link ainda está sendo ativado. Fale com a oficina para combinar.</p>${q.mechWhatsapp ? `<a class="btn good block" href="${waLink(q.mechWhatsapp, 'Olá! Quero pagar o orçamento do Partz.')}" target="_blank" rel="noopener">${ico('chat')} Falar com a oficina</a>` : ''}<button class="btn ghost block" data-act="modal-close">Fechar</button>`);
+  modal(`<div class="row between"><h3>Quem vai pagar?</h3><button class="iconbtn" style="background:var(--surface-2);color:var(--ink)" data-act="modal-close" aria-label="Fechar">${ico('x')}</button></div>
+    <p class="small muted">O banco pede nome e CPF de quem paga.</p>
+    <label class="field"><span>Nome</span><input class="input" id="qp-name" autocomplete="name"></label>
+    <label class="field"><span>CPF</span><input class="input" id="qp-cpf" inputmode="numeric" data-mask="cpf" placeholder="000.000.000-00"></label>
+    <p class="err-msg" id="qp-err" role="alert"></p>
+    <button class="btn primary block xl" data-act="quote-charge" data-id="${q.id}">Gerar ${ui.payMethod === 'cartao' ? 'pagamento com cartão' : 'PIX'} de ${brl(q.total)}</button>`);
+}
 function confirmPayment() {
   if (!pendingPay) return;
   const u = me();
@@ -1312,7 +1446,7 @@ function statusText(o) {
   return STATUS[o.status];
 }
 const statusPill = o => {
-  const cls = { novo: 'accent', preparando: 'info', aguardando_motoboy: 'warn', motoboy_a_caminho: 'info', em_rota: 'info', pronto_retirada: 'good', entregue: 'good', recusado: 'bad' }[o.status];
+  const cls = { aguardando_pagamento: 'warn', novo: 'accent', preparando: 'info', aguardando_motoboy: 'warn', motoboy_a_caminho: 'info', em_rota: 'info', pronto_retirada: 'good', entregue: 'good', recusado: 'bad' }[o.status];
   return `<span class="pill ${cls}">${statusText(o)}</span>`;
 };
 const RETURN_TXT = { solicitada: 'Troca pedida', aprovada: 'Troca aprovada · motoboy vai buscar', recebida: 'Peça devolvida', reembolsado: 'Dinheiro devolvido', trocado: 'Peça trocada', negada: 'Troca negada' };
@@ -1351,6 +1485,14 @@ VIEWS.pedido = (id, u) => {
   const s = storeById(o.storeId), courier = o.courierId && userById(o.courierId);
   const pickup = o.deliveryMode === 'retirada';
   const at = st => (o.history.find(h => h.s === st) || {}).t;
+  const paid = o.status !== 'aguardando_pagamento';
+  if (!paid) return { html: `<div class="view stack lg">
+    ${backBtn('pedidos', 'Pedidos')}
+    <div class="pagehead"><div class="row between"><h1 class="num">${o.code}</h1>${statusPill(o)}</div><p class="muted">${esc(s.name)}</p></div>
+    ${pixBlock(o)}
+    <div class="card stack" style="gap:4px">${o.items.map(i => `<div class="kv"><span>${i.qty}× ${esc(i.name)}</span><span class="num">${brl(i.unit * i.qty)}</span></div>`).join('')}
+      <div class="kv"><span>${pickup ? 'Retirada' : 'Entrega'}</span><span class="num">${o.deliveryFee ? brl(o.deliveryFee) : 'Grátis'}</span></div><div class="kv total"><span>Total</span><span class="num">${brl(o.total)}</span></div></div>
+  </div>` };
   const steps = pickup ? [
     ['Pagamento aprovado', true, o.createdAt], ['Loja aceitou e está separando', !!at('preparando'), at('preparando')],
     ['Pronto para retirar', !!at('pronto_retirada'), at('pronto_retirada')], ['Retirado', o.status === 'entregue', o.deliveredAt]
@@ -1373,7 +1515,7 @@ VIEWS.pedido = (id, u) => {
     ${pickup && o.status !== 'entregue' && o.status !== 'recusado' ? `<div class="card stack" style="gap:6px"><p class="label">Onde retirar</p><b>${esc(s.name)}</b><p class="small">${esc(s.address)}</p><a class="btn ghost sm" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}" target="_blank" rel="noopener">${ico('map')} Como chegar</a></div>` : ''}
     ${courier ? `<div class="card row"><span class="avatar">${initials(courier.name)}</span><div class="grow"><b>${esc(courier.name)}</b><br><span class="small muted">Motoboy Partz</span></div>${plateTag(courier.bikePlate)}</div>` : ''}
     <div class="grid2"><a class="btn ghost sm" href="${waLink(s.whatsapp, `Olá! Sobre o pedido ${o.code} no Partz.`)}" target="_blank" rel="noopener">${ico('chat')} Falar com a loja</a>
-      ${courier && o.status !== 'entregue' ? `<a class="btn ghost sm" href="${waLink(courier.whatsapp, `Olá! Sou do pedido ${o.code} no Partz.`)}" target="_blank" rel="noopener">${ico('chat')} Falar com motoboy</a>` : `<button class="btn ghost sm" data-act="rebuy" data-id="${o.id}">Comprar de novo</button>`}</div>
+      ${courier && courier.whatsapp && o.status !== 'entregue' ? `<a class="btn ghost sm" href="${waLink(courier.whatsapp, `Olá! Sou do pedido ${o.code} no Partz.`)}" target="_blank" rel="noopener">${ico('chat')} Falar com motoboy</a>` : `<button class="btn ghost sm" data-act="rebuy" data-id="${o.id}">Comprar de novo</button>`}</div>
     <div class="card stack" style="gap:4px">${o.items.map(i => `<div class="kv"><span>${i.qty}× ${esc(i.name)}</span><span class="num">${brl(i.unit * i.qty)}</span></div>`).join('')}
       <div class="kv"><span>${pickup ? 'Retirada' : 'Entrega'}</span><span class="num">${o.deliveryFee ? brl(o.deliveryFee) : 'Grátis'}</span></div><div class="kv total"><span>Total</span><span class="num">${brl(o.total)}</span></div></div>
     ${o.ret ? `<div class="banner ${['negada'].includes(o.ret.status) ? 'bad' : 'info'}">${ico('info')}<div><b>${RETURN_TXT[o.ret.status]}</b><br><span class="small">Motivo: ${esc(o.ret.reason)}${o.ret.note ? ` · ${esc(o.ret.note)}` : ''}</span></div></div>` : ''}
@@ -1705,6 +1847,7 @@ function createQuote() {
   let rec = q.editId && DB.quotes.find(x => x.id === q.editId && x.status !== 'pago');
   if (rec) Object.assign(rec, data, { updatedAt: now() });
   else { rec = { id: uid('q'), mechanicId: u.id, status: 'aberto', createdAt: now(), ...data }; DB.quotes.push(rec); }
+  Object.assign(rec, { workshop: u.workshop || u.name, mechWhatsapp: u.whatsapp || '' });
   if (q.saveTpl && !q.editId) DB.templates.push({ id: uid('t'), mechanicId: u.id, name: data.service || data.items.map(i => (productById(i.pid) || {}).name).join(' + ') || 'Modelo', service: data.service, labor, items: data.items, own: data.own });
   save(); ui.quote = null; toast(`${ico('check')} ${q.editId ? 'Orçamento atualizado. O link continua o mesmo.' : 'Orçamento pronto'}`); go('orcamento-' + rec.id);
 }
@@ -1732,10 +1875,12 @@ VIEWS.orcamento = (id, u) => {
 };
 VIEWS.pagar = id => {
   const q = DB.quotes.find(x => x.id === id);
+  if (!q && ONLINE && cloud && !ui.quoteTried) { ui.quoteTried = true; cloud.watchDoc('quotes', id); setTimeout(() => { if (currentRoute === 'pagar') render(); }, 2500); return { noNav: true, html: `<div class="view"><div class="empty"><p class="muted">Abrindo o orçamento…</p></div></div>` }; }
   if (!q) return { noNav: true, html: `<div class="view"><div class="empty"><h3>Link de pagamento não encontrado</h3><p>Peça um novo link para a oficina.</p></div></div>` };
-  const mech = userById(q.mechanicId);
-  const markSeen = () => { const u = me(); if (!q.viewedAt && (!u || u.id !== q.mechanicId)) { q.viewedAt = now(); save(); } };
-  if (ui.payStep === id && q.status !== 'pago') { pendingPay = { kind: 'quote', id }; return { noNav: true, html: payScreen({ title: 'Orçamento ' + mech.workshop, total: q.total, ref: q.id, back: 'pagar-' + id }), after: drawQR }; }
+  const mech = userById(q.mechanicId) || { workshop: q.workshop || 'Oficina', whatsapp: q.mechWhatsapp || '' };
+  const markSeen = () => { const u = me(); if (!q.viewedAt && u && u.id !== q.mechanicId) { q.viewedAt = now(); save(); } else if (!q.viewedAt && !ONLINE && !u) { q.viewedAt = now(); save(); } };
+  if (ONLINE && ui.payStep === id && q.status !== 'pago') { ui.payStep = null; setTimeout(() => quotePayOnline(q), 0); }
+  else if (ui.payStep === id && q.status !== 'pago') { pendingPay = { kind: 'quote', id }; return { noNav: true, html: payScreen({ title: 'Orçamento ' + mech.workshop, total: q.total, ref: q.id, back: 'pagar-' + id }), after: drawQR }; }
   const calc = { partsCost: q.partsCost, ownTotal: (q.own || []).reduce((a, i) => a + i.price, 0), labor: q.labor, deliveryTotal: q.delivery.reduce((a, d) => a + d.fee, 0), total: q.total };
   return { noNav: true, after: markSeen, html: `<div class="view stack lg">
     <div class="pagehead"><p class="label">Orçamento</p><h1>${esc(mech.workshop)}</h1><p class="muted">Para ${esc(q.clientName)}${q.car ? ' · ' + esc(carName(q.car)) : ''}</p></div>
@@ -1919,6 +2064,7 @@ function adminOrderModal(id) {
       <div class="kv small"><span>Entrega</span><span class="num">${brl(o.deliveryFee)}</span></div><div class="kv small"><span>Taxa Partz</span><span class="num">${brl(o.fee)}</span></div><div class="kv total"><span>Total pago</span><span class="num">${brl(o.total)}</span></div></div>
     <div class="small muted">${o.history.map(h => `${time(h.t)} · ${esc(STATUS[h.s] || h.s)}`).join('<br>')}</div>
     <div class="field"><span>Mudar a situação</span><div class="grid-own" style="grid-template-columns:1fr auto"><select class="input" id="ao-status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select><button class="btn sm" data-act="ao-status" data-id="${o.id}">Aplicar</button></div></div>
+    ${o.status === 'aguardando_pagamento' ? `<button class="btn good block" data-act="ao-paid" data-id="${o.id}">${ico('check')} Confirmar pagamento recebido</button>` : ''}
     ${o.courierId && o.status !== 'entregue' ? `<button class="btn ghost block" data-act="ao-uncourier" data-id="${o.id}">Tirar o motoboy e procurar outro</button>` : ''}
     ${o.status !== 'recusado' ? `<button class="btn danger block" data-act="ao-cancel" data-id="${o.id}">Cancelar e devolver ${brl(o.total)} ao cliente</button>` : ''}
     <div class="grid2">${buyer ? `<button class="btn ghost sm" data-act="as" data-id="${buyer.id}" data-to="pedido-${o.id}">Ver como cliente</button>` : ''}${owner ? `<button class="btn ghost sm" data-act="as" data-id="${owner.id}" data-to="loja">Ver como loja</button>` : ''}</div>`);
@@ -2136,6 +2282,19 @@ VIEWS.garagem = (_, u) => {
 };
 /* ---------- Entrar com WhatsApp (código simulado) ---------- */
 VIEWS.entrar = () => {
+  if (ONLINE) return { noNav: true, html: `<div class="view stack lg">
+    ${backBtn('boas-vindas')}
+    <div class="pagehead"><h1>Entrar</h1><p class="muted">Use o WhatsApp e a senha do seu cadastro.</p></div>
+    ${ui.needLogin ? `<div class="banner info">${ico('info')}<div class="small"><b>${ui.afterLogin === 'pagamento' || ui.afterLogin === 'carrinho' ? 'Para pagar, entre ou crie sua conta.' : 'Para continuar, entre ou crie sua conta.'}</b> Leva 1 minuto e seu carrinho fica guardado.</div></div>` : ''}
+    <form class="stack lg" data-form="login-pw" novalidate>
+      ${field('phone', 'Seu WhatsApp', `inputmode="tel" data-mask="phone" placeholder="(11) 90000-0000" autocomplete="tel" value="${esc((ui.login || {}).phone || '')}"`)}
+      ${field('senha', 'Senha', 'type="password" autocomplete="current-password"')}
+      <p class="err-msg" id="form-err" role="alert"></p>
+      <button class="btn primary block xl" type="submit">Entrar</button></form>
+    <p class="small muted">Esqueceu a senha? <a class="link" href="${waLink(CONFIG.PARTZ_WHATSAPP, 'Olá, Partz! Esqueci a senha do app. Meu WhatsApp é ')}" target="_blank" rel="noopener">Fale com o Partz</a></p>
+    <p class="small muted">Ainda não tem conta? <a class="link" href="#boas-vindas">Criar cadastro</a></p>
+    ${me() ? '' : `<button class="btn ghost block" data-act="guest">Continuar sem cadastro</button>`}
+  </div>` };
   const step = ui.login && ui.login.code ? 2 : 1;
   return { noNav: true, html: `<div class="view stack lg">
     ${backBtn('boas-vindas')}
@@ -2226,6 +2385,7 @@ function setupFeed() {
 }
 VIEWS['postar-video'] = (_, u) => {
   if (!u.approved) return VIEWS.aguardando('', u);
+  if (ONLINE) return `<div class="view stack lg">${backBtn('descobrir', 'Descobrir')}<div class="pagehead"><h1>Postar vídeo</h1><p class="muted">O envio de vídeos para todo mundo ver chega na próxima versão. Até lá, mande o vídeo para o Partz pelo WhatsApp que a gente publica.</p></div><a class="btn good block" href="${waLink(CONFIG.PARTZ_WHATSAPP, 'Olá, Partz! Quero publicar um vídeo no Descobrir.')}" target="_blank" rel="noopener">${ico('chat')} Mandar vídeo pelo WhatsApp</a></div>`;
   return `<div class="view">
     ${backBtn('descobrir', 'Descobrir')}
     <div class="pagehead"><h1>Postar vídeo</h1><p class="muted">De 30 a 60 segundos. Mostre o produto funcionando: limpeza, antes e depois, instalação.</p></div>
@@ -2583,7 +2743,7 @@ const ACTIONS = {
     const target = userById(el.dataset.id);
     if (target && target.blocked) return toast('Esta conta está bloqueada. Fale com o Partz.');
     setMe(el.dataset.id); ui.alerted = new Set(); ui.seen = null; ui.login = null; ui.prefillPhone = ''; const u = me(); ui.car = firstVehicle(u) || ui.car; goAfterLogin(u); setTimeout(checkAlerts, 50); },
-  logout: () => { setMe(null); ui.guest = false; safe.del('partz:guest'); go('boas-vindas'); },
+  logout: async () => { if (ONLINE && cloud) await cloud.signOut(); setMe(null); ui.guest = false; ui.wallet = null; safe.del('partz:guest'); go('boas-vindas'); },
   guest: () => { ui.guest = true; ui.needLogin = false; safe.set('partz:guest', '1'); modal(''); go('inicio'); },
   'need-login': el => { ui.afterLogin = el.dataset.to || ''; ui.needLogin = true; go('entrar'); },
   cat: el => { ui.cat = el.dataset.cat; refreshResults(); const g = $('#grid-sec'); if (g) g.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
@@ -2637,6 +2797,60 @@ const ACTIONS = {
   'cart-replace': () => ACTIONS._pendingAdd && ACTIONS._pendingAdd(),
   'cart-qty': el => { const l = ui.cart.find(c => c.pid === el.dataset.id); if (!l) return; l.qty += +el.dataset.d; if (l.qty <= 0) ui.cart = ui.cart.filter(c => c !== l); saveCart(); render(); },
   checkout: () => go('pagamento'),
+  'pay-online': () => payOnline(),
+  charge: el => { ui.payMethod = el.dataset.m; chargeOrder(el.dataset.id, el.dataset.m); },
+  'order-cancel-unpaid': el => modal(`<h3>Desistir do pedido?</h3><p>Se você já pagou, não cancele: espere alguns minutos que ele anda sozinho.</p><div class="grid2"><button class="btn ghost" data-act="modal-close">Voltar</button><button class="btn danger" data-act="order-cancel-unpaid-ok" data-id="${el.dataset.id}">Desistir</button></div>`),
+  'order-cancel-unpaid-ok': el => { const o = DB.orders.find(x => x.id === el.dataset.id); if (!o || o.status !== 'aguardando_pagamento') return modal(''); setStatus(o, 'recusado'); o.reason = 'cancelado_cliente'; save(); modal(''); ui.pix = null; go('pedidos'); },
+  'quote-charge': async el => {
+    const name = $('#qp-name').value.trim(), cpf = $('#qp-cpf').value, err = $('#qp-err');
+    if (!name) { err.textContent = 'Digite o nome.'; return; }
+    if (!validCPF(cpf)) { err.textContent = 'CPF inválido.'; return; }
+    el.disabled = true;
+    try {
+      const r = await cloud.call('/orcamentos/cobranca', { body: { quoteId: el.dataset.id, method: ui.payMethod, name, cpfCnpj: cpf } });
+      if (ui.payMethod === 'cartao') { modal(`<h3>Pagamento com cartão</h3><a class="btn primary block" href="${esc(r.invoiceUrl)}" target="_blank" rel="noopener">${ico('card')} Abrir página de pagamento</a><p class="small muted">Depois de pagar, esta tela muda sozinha.</p>`); return; }
+      modal(`<div class="stack" style="align-items:center;text-align:center"><h3>PIX de ${brl(r.total)}</h3><img class="qr" src="data:image/png;base64,${esc(r.pix.encodedImage)}" alt="QR Code PIX" style="width:220px;height:220px"><p class="code" style="width:100%">${esc(r.pix.payload)}</p><button class="btn primary block" data-act="copy" data-text="${esc(r.pix.payload)}">${ico('copy')} Copiar PIX copia e cola</button><p class="small muted">Assim que o PIX cair, esta tela muda sozinha.</p></div>`);
+    } catch (x) { err.textContent = x.message; el.disabled = false; }
+  },
+  'ao-paid': el => { const o = DB.orders.find(x => x.id === el.dataset.id); const t = now(); Object.assign(o, { paidAt: t, orderedAt: o.createdAt, createdAt: t, paidManual: true }); setStatus(o, 'novo'); save(); modal(''); render(); toast(`${ico('check')} ${o.code} confirmado. A loja foi avisada.`); },
+  'wallet-create': () => walletCreateModal(),
+  'wallet-reload': () => { ui.wallet = null; render(); },
+  'wallet-create-ok': async el => {
+    const v = id => $('#' + id).value.trim(), err = $('#wc-err'), doc = onlyDigits(v('wc-doc'));
+    if (!v('wc-name')) { err.textContent = 'Digite o nome.'; return; }
+    if (doc.length === 11 ? !validCPF(doc) : !validCNPJ(doc)) { err.textContent = 'CPF ou CNPJ inválido.'; return; }
+    if (doc.length === 11 && !v('wc-birth')) { err.textContent = 'Para CPF, informe a data de nascimento.'; return; }
+    if (!/^\S+@\S+\.\S+$/.test(v('wc-email'))) { err.textContent = 'Digite um e-mail válido.'; return; }
+    if (onlyDigits(v('wc-phone')).length < 10) { err.textContent = 'Digite o celular com DDD.'; return; }
+    const income = parseMoney(v('wc-income')); if (!(income > 0)) { err.textContent = 'Informe a renda ou o faturamento por mês.'; return; }
+    el.disabled = true;
+    try { await cloud.call('/carteira', { body: { name: v('wc-name'), cpfCnpj: doc, birthDate: v('wc-birth') || undefined, email: v('wc-email'), mobilePhone: v('wc-phone'), incomeValue: income } }); modal(''); ui.wallet = null; render(); toast(`${ico('check')} Carteira ativada`); }
+    catch (x) { err.textContent = x.message; el.disabled = false; }
+  },
+  'pix-online': () => pixOnlineModal(),
+  'pix-online-ok': async el => {
+    const key = $('#po-key').value.trim(), type = $('#po-type').value, err = $('#po-err');
+    if (key.length < 5) { err.textContent = 'Digite uma chave PIX válida.'; return; }
+    el.disabled = true;
+    try { await cloud.call('/carteira/pix', { body: { pixKey: key, pixKeyType: type } }); me().pix = key; save(); modal(''); render(); toast(`${ico('check')} Chave PIX salva`); }
+    catch (x) { err.textContent = x.message; el.disabled = false; }
+  },
+  'wd-online': () => {
+    const w = ui.wallet || {}, u = me();
+    if (!u.pix) return pixOnlineModal();
+    modal(`<div class="row between"><h3>Sacar</h3><button class="iconbtn" style="background:var(--surface-2);color:var(--ink)" data-act="modal-close" aria-label="Fechar">${ico('x')}</button></div>
+      <p class="small muted">Disponível: <b class="num">${brl(w.balance)}</b></p>
+      <label class="field"><span>Quanto você quer sacar?</span><input class="input num" id="wd-amt" inputmode="decimal" value="${String((w.balance || 0).toFixed(2)).replace('.', ',')}"></label>
+      <p class="small">Vai para a chave PIX <b>${esc(u.pix)}</b></p><p class="err-msg" id="wd-err" role="alert"></p>
+      <button class="btn primary block xl" data-act="wd-online-ok">Confirmar saque</button>`);
+  },
+  'wd-online-ok': async el => {
+    const v = parseMoney($('#wd-amt').value), err = $('#wd-err');
+    if (!(v > 0)) { err.textContent = 'Digite o valor.'; return; }
+    el.disabled = true;
+    try { await cloud.call('/carteira/saque', { body: { value: v } }); modal(''); ui.wallet = null; render(); toast(`${ico('check')} Saque de ${brl(v)} enviado`, '', 4500); }
+    catch (x) { err.textContent = x.message; el.disabled = false; }
+  },
   'pay-confirm': () => confirmPayment(),
   copy: el => copyText(el.dataset.text),
   rate: el => {
@@ -2656,6 +2870,7 @@ const ACTIONS = {
   notif: () => { try { Notification.requestPermission().then(() => render()); } catch (e) { toast('Este navegador não permite avisos.'); } },
   'sponsor-buy': el => {
     const d = +el.dataset.days, s = myStore();
+    if (ONLINE) return modal(`<h3>Patrocinar por ${d} dia${d > 1 ? 's' : ''}</h3><p class="eta num">${brl(d * CONFIG.SPONSOR_DAILY)}</p><p class="small muted">O Partz libera o Patrocinado assim que o pagamento for confirmado.</p><a class="btn good block" href="${waLink(CONFIG.PARTZ_WHATSAPP, `Olá, Partz! Quero patrocinar a loja ${s.name} por ${d} dia(s) (${brl(d * CONFIG.SPONSOR_DAILY)}).`)}" target="_blank" rel="noopener">${ico('chat')} Pedir pelo WhatsApp</a><button class="btn ghost block" data-act="modal-close">Cancelar</button>`);
     modal(`<h3>Patrocinar por ${d} dia${d > 1 ? 's' : ''}</h3><p class="eta num">${brl(d * CONFIG.SPONSOR_DAILY)}</p><p class="small muted">Pagamento via PIX ${demoFlag}</p><button class="btn primary block" data-act="sponsor-pay" data-days="${d}">Pagar (simular)</button><button class="btn ghost block" data-act="modal-close">Cancelar</button>`);
   },
   'sponsor-pay': el => {
@@ -2702,6 +2917,7 @@ const ACTIONS = {
 };
 function finishDelivery(id) {
   const o = DB.orders.find(x => x.id === id), s = storeById(o.storeId);
+  if (ONLINE && cloud && cloud.hasApi && o.deliveryMode === 'partz') setTimeout(() => cloud.call('/pedidos/entregue', { body: { orderId: o.id, code: o.deliveryCode } }).catch(e => toast('A entrega foi registrada, mas o repasse ao motoboy falhou: ' + esc(e.message), '', 6000)), 1500);
   const hadTurbo = !s.turboLost;
   setStatus(o, 'entregue');
   if (o.deliveryMode === 'retirada') o.deliveredAt = now(); else RULES.applyDelivery(o, s);
@@ -2728,6 +2944,24 @@ document.addEventListener('submit', async e => {
     if (f.dataset.form === 'product') submitProduct(f);
     if (f.dataset.form === 'video') await submitVideo(f);
     if (f.dataset.form === 'card') confirmPayment();
+    if (f.dataset.form === 'login-pw') {
+      const ph = f.phone.value, err = m => { $('#form-err').textContent = m; };
+      if (onlyDigits(ph).length < 10) return err('Digite o WhatsApp com DDD.');
+      if (!f.senha.value) return err('Digite sua senha.');
+      if (!cloud) return err('Conectando ao Partz… tente de novo em alguns segundos.');
+      ui.login = { phone: maskPhone(ph) };
+      let id;
+      try { id = await cloud.signIn(ph, f.senha.value); } catch (x) { return err(authMsg(x)); }
+      meId = id;
+      let u = await waitProfile(id);
+      const isOwner = onlyDigits(ph).replace(/^55/, '') === CONFIG.OWNER_PHONE;
+      if (!u && isOwner) { DB.users.push({ id, role: 'admin', name: 'Dono do Partz', whatsapp: maskPhone(CONFIG.OWNER_PHONE), approved: true, createdAt: now() }); await save(); u = await waitProfile(id); }
+      if (!u) { await cloud.signOut(); return err('Não achamos o cadastro desta conta. Fale com o Partz.'); }
+      if (u.blocked) { await cloud.signOut(); return err('Esta conta está bloqueada. Fale com o Partz.'); }
+      ui.login = null; ui.guest = false; ui.alerted = new Set(); ui.seen = null; ui.car = firstVehicle(u) || ui.car;
+      toast(u.role === 'admin' ? `${ico('shield')} Bem-vindo ao painel do dono` : `${ico('check')} Olá, ${esc(String(u.name || '').split(' ')[0])}!`);
+      return goAfterLogin(u);
+    }
     if (f.dataset.form === 'login1') {
       const ph = f.phone.value; if (onlyDigits(ph).length < 10) { $('#form-err').textContent = 'Digite o WhatsApp com DDD.'; return; }
       if (onlyDigits(ph).replace(/^55/, '') === CONFIG.OWNER_PHONE) return loginOwner();
@@ -2802,7 +3036,8 @@ document.addEventListener('change', async e => {
   if (el.id === 'q-savetpl' && ui.quote) ui.quote.saveTpl = el.checked;
   if (act === 'req-photo' && el.files[0]) { reqPhoto = await fileToDataURL(el.files[0], 900); const l = $('#req-photo'); l.style.backgroundImage = `url(${reqPhoto})`; l.classList.add('has'); l.querySelector('span').textContent = 'Trocar foto'; }
   if (act === 'ret-photo' && el.files[0]) { retPhoto = await fileToDataURL(el.files[0], 900); $('#ret-photo-msg').textContent = 'Foto anexada.'; }
-  if (act === 'restore' && el.files[0]) {
+  if (act === 'restore' && el.files[0] && ONLINE) { toast('No modo online a cópia de segurança fica no Firebase. Restaurar está desligado.'); el.value = ''; }
+  else if (act === 'restore' && el.files[0]) {
     try {
       const d = JSON.parse(await el.files[0].text());
       if (!Array.isArray(d.users) || !Array.isArray(d.orders) || !Array.isArray(d.products)) throw new Error('arquivo não é uma cópia do Partz');
@@ -2824,6 +3059,7 @@ document.addEventListener('change', async e => {
 /* sincroniza entre abas (cliente numa aba, loja na outra) */
 const LIVE = new Set(['loja', 'pedido', 'pedidos', 'motoboy', 'corrida', 'admin', 'oficina', 'orcamento', 'pagar', 'cotacao']);
 function onExternalChange() {
+  if (ONLINE) return;
   DB = loadDB(); checkAlerts(); storeAlarm();
   const typing = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
   if (LIVE.has(currentRoute) && !typing && !$('#modal').innerHTML) { const y = window.scrollY; render(); window.scrollTo(0, y); }
@@ -2838,7 +3074,33 @@ try {
     navigator.serviceWorker.register('sw.js').catch(() => {});
 } catch (e) {}
 
-if (!safe.get(KEY)) save();
+/* ---------- modo online ---------- */
+function waitProfile(id, ms = 9000) {
+  return new Promise(res => { const t0 = now(); (function tick() { const u = DB.users.find(x => x.id === id); if (u && cloudReady) return res(u); if (now() - t0 > ms) return res(null); setTimeout(tick, 120); })(); });
+}
+function onCloudData(db, info) {
+  const first = !cloudReady && info.ready;
+  DB = migrate(db); delete DB.config.FEE_RATE; Object.assign(CONFIG, DB.config); CONFIG.SHOW_DEMO = false;
+  if (info.ready) cloudReady = true;
+  if (!cloudReady) return;
+  checkAlerts(); storeAlarm();
+  const typing = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
+  if (first || (!typing && !$('#modal').innerHTML)) { const y = window.scrollY; render(); if (!first) window.scrollTo(0, y); }
+}
+function startCloud() {
+  import('./cloud.js').then(m => {
+    authMsg = m.authMessage;
+    cloud = m.createCloud({
+      config: window.PARTZ_FIREBASE, api: window.PARTZ_API || '', emulator: window.PARTZ_EMULATOR || null,
+      keepLocal: () => ({ likes: localLikes(), seq: 1 }),
+      onUser: id => { if (meId && !id) { ui.wallet = null; setAs(''); } meId = id; },
+      onData: onCloudData,
+      onError: msg => toast(esc(msg), '', 4500)
+    });
+  }).catch(e => { console.error(e); cloudErr = 'Não deu para conectar ao Partz. Confira a internet e recarregue a página.'; cloudReady = true; render(); });
+}
+if (ONLINE) startCloud();
+else if (!safe.get(KEY)) save();
 render();
 netBanner();
 if (!safe.set('partz:probe', '1')) toast('Este navegador não está guardando dados. Tudo funciona, mas some ao fechar a página. Abra no Chrome ou Safari normal.', '', 9000);

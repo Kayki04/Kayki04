@@ -6,7 +6,7 @@ const { makeHandlers } = require('../lib/handlers');
 const { asaasClient } = require('../lib/asaas');
 const { seal, open } = require('../lib/secret-box');
 
-const cfg = { feeOwn: 0.095, feePartz: 0.135, asaasPixFixed: 1.99, asaasCardPct: 0.0299, asaasCardFixed: 0.49, gatewayFeePayer: 'partz', minWithdraw: 10, webhookToken: 'tok-webhook-123' };
+const cfg = { feeOwn: 0.095, feePartz: 0.135, deliveryBase: 6.9, deliveryPerKm: 1.5, asaasPixFixed: 1.99, asaasCardPct: 0.0299, asaasCardFixed: 0.49, gatewayFeePayer: 'partz', minWithdraw: 10, webhookToken: 'tok-webhook-123' };
 const SECRET = 'segredo-de-teste-com-32-caracteres!!';
 
 function memDb(seed = {}) {
@@ -33,16 +33,27 @@ function fakeAsaas(balances = {}) {
     refund: async (id, v) => rec('refund', { id, v }, { status: 'REFUNDED' })
   };
 }
+const POS = { lat: -23.5629, lng: -46.6544 };
 const seedBase = () => ({
-  users: { cli: { name: 'Ana Souza', cpf: '52998224725', whatsapp: '(11) 98888-1001' } },
-  stores: { s1: { ownerUid: 'loj', approved: true }, s2: { ownerUid: 'loj2', approved: true } },
+  users: {
+    cli: { id: 'cli', role: 'cliente', name: 'Ana Souza', approved: true },
+    mec: { id: 'mec', role: 'mecanico', name: 'Carlos', workshop: 'Oficina do Carlão', address: 'Rua Frei Caneca, 900', approved: true, ...POS }
+  },
+  userPrivate: { cli: { cpf: '529.982.247-25', whatsapp: '(11) 98888-1001' }, mec: { doc: '11.444.777/0001-61' } },
+  stores: { s1: { id: 's1', ownerUid: 'loj', approved: true, deliveryMode: 'partz', ...POS }, s2: { id: 's2', ownerUid: 'loj2', approved: true, deliveryMode: 'propria', ...POS } },
+  products: {
+    p1: { id: 'p1', storeId: 's1', name: 'Pastilha Cobreq', priceCli: 139, tier: 'turbo', inStock: true },
+    p2: { id: 'p2', storeId: 's2', name: 'Filtro Mann', priceCli: 33, tier: 'normal', inStock: true }
+  },
+  partnerPrices: { p1: { priceMec: 98, storeId: 's1' }, p2: { priceMec: 21, storeId: 's2' } },
+  quotes: { q1: { id: 'q1', mechanicId: 'mec', status: 'aberto', items: [{ pid: 'p1', qty: 1 }, { pid: 'p2', qty: 2 }], own: [{ name: 'Fluido', price: 20 }], labor: 100, total: 266.9 } },
   wallets: {
     loj: { walletId: 'wal_loja', apiKeySealed: seal('$key_loja', SECRET), pixKey: '11222333000181', pixKeyType: 'CNPJ' },
     loj2: { walletId: 'wal_loja2', apiKeySealed: seal('$key_loja2', SECRET) },
     moto: { walletId: 'wal_moto', apiKeySealed: seal('$key_moto', SECRET), pixKey: 'rafa@email.com', pixKeyType: 'EMAIL' },
     mec: { walletId: 'wal_mec', apiKeySealed: seal('$key_mec', SECRET) }
   },
-  orders: { o1: { buyerUid: 'cli', storeId: 's1', subtotal: 139, deliveryFee: 7.24, deliveryMode: 'partz', status: 'aguardando_pagamento', code: '#1042', courierUid: 'moto', deliveryCode: '4821' } }
+  orders: { o1: { id: 'o1', buyerId: 'cli', storeId: 's1', items: [{ pid: 'p1', qty: 1, unit: 1 }], subtotal: 1, deliveryFee: 7.24, deliveryMode: 'partz', address: { label: 'Rua Augusta', ...POS }, status: 'aguardando_pagamento', code: '#1042', courierId: 'moto', deliveryCode: '4821', history: [] } }
 });
 const H = (seed = seedBase(), balances) => { const db = memDb(seed), asaas = fakeAsaas(balances); return { db, asaas, h: makeHandlers({ db, asaas, cfg, secret: SECRET, now: () => Date.parse('2026-12-02T12:00:00Z') }) }; };
 const CLI = { uid: 'cli', role: 'cliente', approved: true };
@@ -105,17 +116,51 @@ test('CPF exige data de nascimento', async () => {
 });
 
 /* ---------- cobrança ---------- */
-test('cobrança PIX: preço vem do banco, divisão para a carteira da loja, QR Code devolvido', async () => {
+test('cobrança PIX: preço recalculado pelo banco (o celular mandou R$ 1), divisão para a loja, QR devolvido', async () => {
   const { h, asaas, db } = H();
   const r = await h.createOrderCharge(CLI, { orderId: 'o1', method: 'pix' });
   assert.equal(r.pix.payload, '000201PIX');
+  assert.equal(r.total, 145.9);
   const pay = asaas.calls.find(c => c.name === 'createPayment').args;
-  assert.equal(pay.value, 146.24);
+  assert.equal(pay.value, 145.9); // 139 da peça + 6,90 de entrega (loja e cliente no mesmo ponto)
   assert.equal(pay.billingType, 'PIX');
   assert.equal(pay.externalReference, 'o1');
   assert.deepEqual(pay.split, [{ walletId: 'wal_loja', fixedValue: 120.23 }]);
-  assert.equal(db.data.users.cli.asaasCustomerId.startsWith('cus_'), true);
-  assert.equal(db.data.charges.o1.courierOwed, 7.24);
+  assert.equal(db.data.userPrivate.cli.asaasCustomerId.startsWith('cus_'), true);
+  assert.equal(asaas.calls.find(c => c.name === 'createCustomer').args.cpfCnpj, '52998224725');
+  assert.equal(db.data.orders.o1.items[0].unit, 139);
+  assert.equal(db.data.orders.o1.subtotal, 139);
+  assert.equal(db.data.charges.o1.courierOwed, 6.9);
+});
+test('mecânico aprovado paga o preço parceiro; peça de outra loja no pedido é recusada', async () => {
+  const seed = seedBase();
+  seed.orders.o2 = { id: 'o2', buyerId: 'mec', storeId: 's1', items: [{ pid: 'p1', qty: 2, unit: 139 }], deliveryMode: 'retirada', address: POS, status: 'aguardando_pagamento' };
+  seed.orders.o3 = { id: 'o3', buyerId: 'cli', storeId: 's1', items: [{ pid: 'p2', qty: 1 }], deliveryMode: 'partz', address: POS, status: 'aguardando_pagamento' };
+  const { h, asaas } = H(seed);
+  const r = await h.createOrderCharge({ uid: 'mec', role: 'mecanico', approved: true }, { orderId: 'o2', method: 'pix' });
+  assert.equal(r.total, 196); // 2 × 98, retirada sem entrega
+  assert.equal(asaas.calls.find(c => c.name === 'createPayment').args.value, 196);
+  await assert.rejects(h.createOrderCharge(CLI, { orderId: 'o3', method: 'pix' }), /não está mais nessa loja/);
+});
+test('orçamento: cobrança dividida entre as lojas e a oficina; pago, vira um pedido por loja', async () => {
+  const { h, asaas, db } = H();
+  const r = await h.createQuoteCharge(null, { quoteId: 'q1', method: 'pix', name: 'Roberto Lima', cpfCnpj: '153.509.460-56' });
+  assert.equal(r.total, 266.9); // 98 + 6,90 entrega + 2×21 (entrega própria) + 100 mão de obra + 20 fluido
+  const split = asaas.calls.find(c => c.name === 'createPayment').args.split;
+  assert.deepEqual(split.find(x => x.walletId === 'wal_mec'), { walletId: 'wal_mec', fixedValue: 120 });
+  assert.equal(split.find(x => x.walletId === 'wal_loja').fixedValue, 84.77); // 98 − 13,5%
+  assert.equal(split.find(x => x.walletId === 'wal_loja2').fixedValue, 38.01); // 42 − 9,5%
+  await h.webhook({ 'asaas-access-token': cfg.webhookToken }, { id: 'evt_q', event: 'PAYMENT_CONFIRMED', payment: { id: 'pay_q', externalReference: 'quote_q1', billingType: 'PIX' } });
+  assert.equal(db.data.quotes.q1.status, 'pago');
+  const orders = Object.values(db.data.orders).filter(o => o.quoteId === 'q1');
+  assert.equal(orders.length, 2);
+  assert.ok(orders.every(o => o.status === 'novo' && o.buyerId === 'mec' && o.paidAt));
+  assert.equal(orders.find(o => o.storeId === 's1').items[0].unit, 98);
+});
+test('orçamento com preço desatualizado pede link novo', async () => {
+  const seed = seedBase(); seed.partnerPrices.p1.priceMec = 120;
+  const { h } = H(seed);
+  await assert.rejects(h.createQuoteCharge(null, { quoteId: 'q1', method: 'pix', name: 'Roberto', cpfCnpj: '15350946056' }), /mudaram/);
 });
 test('ninguém paga o pedido de outra pessoa', async () => {
   const { h } = H();
@@ -130,6 +175,7 @@ test('webhook: token errado é recusado; pagamento confirmado marca o pedido; ev
   const r = await h.webhook({ 'asaas-access-token': cfg.webhookToken }, body);
   assert.equal(r.ok, true);
   assert.equal(db.data.orders.o1.status, 'novo');
+  assert.equal(db.data.orders.o1.history.at(-1).s, 'novo');
   const dup = await h.webhook({ 'asaas-access-token': cfg.webhookToken }, body);
   assert.equal(dup.duplicate, true);
 });
@@ -150,13 +196,15 @@ test('entrega confirmada com código: motoboy recebe a taxa de entrega uma vez s
 
 /* ---------- saque ---------- */
 test('saque: usa a chave da subconta, respeita saldo e mínimo, e manda para a chave PIX cadastrada', async () => {
-  const { h, asaas } = H(undefined, { '$key_loja': 150.22 });
+  const { h, asaas, db } = H(undefined, { '$key_loja': 150.22 });
   const L = { uid: 'loj', role: 'lojista', approved: true };
   assert.equal((await h.balance(L)).balance, 150.22);
   await assert.rejects(h.withdraw(L, { value: 500 }), /disponível/);
   await assert.rejects(h.withdraw(L, { value: 5 }), /mínimo/);
   const r = await h.withdraw(L, { value: 50 });
   assert.equal(r.status, 'PENDING');
+  const rec = Object.values(db.data.withdrawals)[0];
+  assert.equal(rec.userId, 'loj'); assert.equal(rec.amount, 50); assert.equal(rec.pix, '11222333000181');
   const call = asaas.calls.find(c => c.name === 'pixWithdraw').args;
   assert.deepEqual(call, { key: '$key_loja', value: 50, pixAddressKey: '11222333000181', pixAddressKeyType: 'CNPJ', description: 'Saque Partz' });
 });
