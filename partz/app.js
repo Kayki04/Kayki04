@@ -503,6 +503,10 @@ function checkAlerts(local = false) {
     }
   }
   if (u.role === 'lojista') {
+    const paid = DB.orders.filter(o => o.storeId === u.storeId && o.status === 'aguardando_pagamento' && o.buyerSaidPaid && !ui.alerted.has('pay:' + o.id));
+    if (paid.length) { paid.forEach(o => ui.alerted.add('pay:' + o.id)); ding(true); toast(`${ico('pix')} ${paid[0].code}: o cliente pagou ${brl(paid[0].total)}. Confira o PIX e confirme.`, 'alert', 7000); sysNotify('Cliente pagou no Partz', `${paid[0].code} · confira o PIX de ${brl(paid[0].total)}`); }
+  }
+  if (u.role === 'lojista') {
     const s = storeById(u.storeId), fr = s ? openRequestsFor(s).filter(r => !r.replies.some(x => x.storeId === s.id) && !ui.alerted.has(r.id)) : [];
     if (fr.length) { fr.forEach(r => ui.alerted.add(r.id)); if (ui.alerted.size > fr.length) { ding(false); toast(`${ico('camera')} Nova cotação por foto perto da loja`, '', 4000); } }
   }
@@ -1119,15 +1123,19 @@ async function submitSignup(form) {
     const file = form.facade.files[0];
     if (!isCNPJ && !file) return err('Com CPF, envie a foto da fachada da oficina.');
     const facade = file ? await fileToDataURL(file, 900) : '';
+    const wpos = d.address.trim() ? (await geocode(d.address, 1))[0] : null;
     const acc = await onlineAccount(d, err); if (acc === false) return;
-    const u = { id: acc || uid('u'), role: 'mecanico', name: d.name.trim(), doc: maskDoc(doc), workshop: d.workshop.trim(), address: d.address.trim() || CONFIG.CENTER.label, lat: ui.address.lat, lng: ui.address.lng, whatsapp: d.whatsapp, facade, approved: false, createdAt: t };
+    const u = { id: acc || uid('u'), role: 'mecanico', name: d.name.trim(), doc: maskDoc(doc), workshop: d.workshop.trim(), address: d.address.trim() || CONFIG.CENTER.label, lat: wpos ? wpos.lat : ui.address.lat, lng: wpos ? wpos.lng : ui.address.lng, whatsapp: d.whatsapp, facade, approved: false, createdAt: t };
     DB.users.push(u); save(); setMe(u.id); return go('aguardando');
   }
   if (type === 'lojista') {
     if (!d.store.trim() || !d.address.trim() || !d.owner.trim()) return err('Preencha nome da loja, endereço e seu nome.');
     if (!validCNPJ(d.cnpj)) return err('CNPJ inválido. Confira os números.');
     if (onlyDigits(d.whatsapp).length < 10) return err('Digite o WhatsApp da loja com DDD.');
-    const lat = parseFloat(d.lat) || CONFIG.CENTER.lat + (Math.random() - 0.5) * 0.03, lng = parseFloat(d.lng) || CONFIG.CENTER.lng + (Math.random() - 0.5) * 0.03;
+    let lat = parseFloat(d.lat), lng = parseFloat(d.lng);
+    if (!(isFinite(lat) && isFinite(lng))) { const g = (await geocode(d.address, 1))[0]; if (g) { lat = g.lat; lng = g.lng; } }
+    if (!(isFinite(lat) && isFinite(lng)) && !ONLINE) { lat = CONFIG.CENTER.lat + (Math.random() - 0.5) * 0.03; lng = CONFIG.CENTER.lng + (Math.random() - 0.5) * 0.03; }
+    if (!(isFinite(lat) && isFinite(lng))) return err('Não achamos o endereço da loja no mapa. Escreva rua, número e bairro, ou toque em "Usar a localização atual da loja".');
     const acc = await onlineAccount(d, err); if (acc === false) return;
     const s = { id: uid('s'), ownerUid: acc || undefined, name: d.store.trim(), cnpj: maskCNPJ(d.cnpj), address: d.address.trim(), whatsapp: d.whatsapp, lat, lng, ratingSum: 0, ratingCount: 0, approved: false, deliveryMode: 'partz', sponsorUntil: 0, turboLate: 0, turboLost: false, lateLog: [], open: true, createdAt: t };
     const u = { id: acc || uid('u'), role: 'lojista', name: d.owner.trim(), whatsapp: d.whatsapp, storeId: s.id, approved: false, createdAt: t };
@@ -1406,13 +1414,14 @@ async function payOnline() {
     const t = now();
     const o = createOrder({ buyer: u, store: c.s, address: ui.address, pay: ui.payMethod, pickup: c.pickup, lines: c.lines.map(l => ({ pid: l.pid, name: l.p.name, qty: l.qty, unit: RULES.priceFor(l.p, u), icon: l.p.icon, hue: l.p.hue, tier: RULES.effectiveTier(l.p, c.s) })) });
     Object.assign(o, { id: uid('o'), code: '#' + String(t).slice(-6), status: 'aguardando_pagamento', history: [{ s: 'aguardando_pagamento', t }] });
+    if (!cloud.hasApi) o.payDirect = true;   // sem servidor de pagamento: o cliente paga direto para a loja
     DB.orders.pop(); DB.orders.push(o);
     const res = await save();
     if (res && res.failed) return;
     ui.cart = []; saveCart();
     go('pedido-' + o.id);
     if (cloud.hasApi) await chargeOrder(o.id, o.pay);
-    else toast(`${ico('check')} Pedido feito. O Partz vai confirmar o pagamento com você.`, '', 5000);
+    else toast(`${ico('check')} Pedido feito. Agora é só pagar a loja pelo PIX.`, '', 5000);
   } finally { paying = false; }
 }
 async function chargeOrder(id, method) {
@@ -1425,7 +1434,18 @@ async function chargeOrder(id, method) {
 }
 function pixBlock(o) {
   const px = ui.pix && ui.pix.id === o.id ? ui.pix : null, link = ui.payLink && ui.payLink.id === o.id ? ui.payLink.url : '';
-  if (!cloud || !cloud.hasApi) return `<div class="banner info">${ico('info')}<div><b>Aguardando pagamento.</b> O pagamento online ainda está sendo ativado. O Partz confirma com você pelo WhatsApp.<br><a class="link" href="${waLink(CONFIG.PARTZ_WHATSAPP, `Olá, Partz! Quero pagar o pedido ${o.code}.`)}" target="_blank" rel="noopener">Falar com o Partz</a></div></div>`;
+  if (!cloud || !cloud.hasApi) {
+    const st = storeById(o.storeId) || {}, wa = st.whatsapp ? `<a class="btn ghost block" href="${waLink(st.whatsapp, `Olá! Fiz o pedido ${o.code} no Partz (${brl(o.total)}).`)}" target="_blank" rel="noopener">${ico('chat')} Falar com a loja</a>` : '';
+    if (o.buyerSaidPaid) return `<div class="banner info">${ico('check')}<div><b>Você avisou que pagou.</b> A loja confere o PIX e confirma o pedido. Assim que ela confirmar, esta tela muda sozinha.</div></div>${wa}`;
+    return `<div class="card stack" style="align-items:center;text-align:center">
+      <p class="label">Pague direto para a loja</p><p class="eta num">${brl(o.total)}</p>
+      ${st.pixKey ? `<p class="small muted">Chave PIX da ${esc(st.name || 'loja')}</p><p class="code" style="width:100%">${esc(st.pixKey)}</p>
+        <button class="btn ghost block" data-act="copy" data-text="${esc(st.pixKey)}">${ico('copy')} Copiar chave PIX</button>
+        <button class="btn primary block xl" data-act="buyer-paid" data-id="${o.id}">${ico('check')} Já paguei, avisar a loja</button>`
+      : `<p class="small">Combine o PIX com a loja pelo WhatsApp. Ela confirma o pedido quando o pagamento cair.</p>`}
+      ${wa}
+      <button class="link small" data-act="order-cancel-unpaid" data-id="${o.id}">Desistir deste pedido</button></div>`;
+  }
   return `<div class="card stack" style="align-items:center;text-align:center">
     <p class="label">Pague para enviar o pedido à loja</p><p class="eta num">${brl(px ? px.total : o.total)}</p>
     ${px ? `<img class="qr" src="data:image/png;base64,${esc(px.encodedImage)}" alt="QR Code PIX" width="220" height="220" style="image-rendering:pixelated;width:220px;height:220px">
@@ -1445,6 +1465,30 @@ function quotePayOnline(q) {
     <label class="field"><span>CPF</span><input class="input" id="qp-cpf" inputmode="numeric" data-mask="cpf" placeholder="000.000.000-00"></label>
     <p class="err-msg" id="qp-err" role="alert"></p>
     <button class="btn primary block xl" data-act="quote-charge" data-id="${q.id}">Gerar ${ui.payMethod === 'cartao' ? 'pagamento com cartão' : 'PIX'} de ${brl(q.total)}</button>`);
+}
+/* Pedidos pagos direto para a loja: a loja deve ao Partz a taxa e, na entrega pelo Partz, o valor da entrega (o Partz paga o motoboy). */
+/* Avisa quem precisa saber de uma mudança no pedido, mesmo com o app fechado (Worker /api/notify). */
+function notifyOrder(id) {
+  if (!ONLINE) return;
+  setTimeout(() => { try { fetch('/api/notify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: id }), keepalive: true }).catch(() => {}); } catch (e) {} }, 1500);
+}
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function pushOn() { return 'Notification' in window && Notification.permission === 'granted' && (!ONLINE || safe.get('partz:push') === '1'); }
+function pushBanner(text) {
+  if (!('Notification' in window) && !isIOS()) return '';
+  if (pushOn()) return '';
+  if ('Notification' in window && Notification.permission === 'denied') return `<div class="banner warn">${ico('bell')}<div class="small">Os avisos estão bloqueados neste aparelho. Libere nas configurações do navegador para saber dos pedidos com o app fechado.</div></div>`;
+  return `<div class="banner info">${ico('bell')}<div class="grow small">${text}${isIOS() && !isStandalone() ? '<br><b>No iPhone:</b> primeiro adicione o Partz à Tela de Início.' : ''}</div><button class="btn sm" data-act="notif">Ativar</button></div>`;
+}
+function iosInstallModal() {
+  modal(`<h3>Avisos no iPhone</h3><p>O iPhone só manda avisos de sites que estão na Tela de Início. É rapidinho:</p>
+    <ol class="stack" style="gap:6px;padding-left:20px"><li>Toque no botão <b>Compartilhar</b> do Safari (o quadrado com a seta para cima).</li><li>Escolha <b>Adicionar à Tela de Início</b> e toque em <b>Adicionar</b>.</li><li>Abra o Partz pelo ícone novo, entre na sua conta e toque em <b>Ativar avisos</b>.</li></ol>
+    <button class="btn primary block" data-act="modal-close">Entendi</button>`);
+}
+function feesOwed(orders) {
+  const L = orders.filter(o => o.payDirect && o.paidAt && o.status !== 'recusado' && !o.feeSettled);
+  return { n: L.length, total: round2(L.reduce((a, o) => a + (o.fee || 0) + (o.deliveryMode === 'partz' ? (o.deliveryFee || 0) : 0), 0)) };
 }
 function confirmPayment() {
   if (!pendingPay) return;
@@ -1556,7 +1600,7 @@ VIEWS.loja = (_, u) => {
   const s = myStore(); if (!s) return `<div class="view"><div class="empty"><h3>Loja não encontrada</h3></div></div>`;
   const tab = ui.lojaTab;
   const orders = DB.orders.filter(o => o.storeId === s.id);
-  const nNew = orders.filter(o => o.status === 'novo' || (o.ret && o.ret.status === 'solicitada')).length;
+  const nNew = orders.filter(o => o.status === 'novo' || (o.status === 'aguardando_pagamento' && o.buyerSaidPaid) || (o.ret && o.ret.status === 'solicitada')).length;
   const nReq = openRequestsFor(s).filter(r => !r.replies.some(x => x.storeId === s.id)).length;
   const tabs = [['pedidos', 'Pedidos', nNew], ['cotacoes', 'Cotações', nReq], ['produtos', 'Produtos'], ['destaque', 'Patrocinado'], ['videos', 'Vídeos'], ['loja', 'Loja e taxas']];
   const body = { pedidos: lojaPedidos, cotacoes: lojaCotacoes, produtos: lojaProdutos, destaque: lojaDestaque, videos: lojaVideos, loja: lojaConfig }[tab](s, orders);
@@ -1572,9 +1616,8 @@ function lojaPedidos(s, orders) {
   const active = orders.filter(o => !['entregue', 'recusado'].includes(o.status)).sort((a, b) => (a.status === 'novo' ? -1 : 0) - (b.status === 'novo' ? -1 : 0) || a.createdAt - b.createdAt);
   const rets = orders.filter(o => o.ret && ['solicitada', 'aprovada', 'recebida'].includes(o.ret.status));
   const done = orders.filter(o => ['entregue', 'recusado'].includes(o.status)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 10);
-  const notif = ('Notification' in window) && Notification.permission === 'default';
   return `<div class="stack">
-    ${notif ? `<div class="banner info">${ico('bell')}<div class="grow">Ative os avisos para ouvir o pedido mesmo com o app em segundo plano.</div><button class="btn sm" data-act="notif">Ativar</button></div>` : ''}
+    ${pushBanner('Ative os avisos para saber do pedido novo mesmo com o app fechado.')}
     <button class="btn ghost sm" style="align-self:flex-start" data-act="test-sound">${ico('sound')} Testar som de pedido</button>
     ${active.length ? active.map(o => lojaOrderCard(o, s)).join('') : `<div class="empty"><h3>Sem pedidos em andamento</h3><p>Quando um pedido chegar, a tela toda avisa com som até você aceitar.</p></div>`}
     ${rets.length ? `<p class="label" style="margin-top:8px">Trocas e devoluções</p>${rets.map(o => lojaReturnCard(o)).join('')}` : ''}
@@ -1589,6 +1632,10 @@ function lojaOrderCard(o, s) {
     preparando: pickup ? `<button class="btn primary block xl" data-act="order-pickup-ready" data-id="${o.id}">${ico('check')} Pronto para retirar</button>`
       : o.deliveryMode === 'partz' ? `<button class="btn primary block xl" data-act="order-ready" data-id="${o.id}">${ico('bike')} Pronto · chamar motoboy</button>` : `<button class="btn primary block xl" data-act="order-out" data-id="${o.id}">${ico('bike')} Saiu com nosso motoboy</button>`,
     pronto_retirada: `<button class="btn good block xl" data-act="code-ask" data-id="${o.id}" data-kind="retirada">${ico('check')} Cliente retirou</button>`,
+    aguardando_pagamento: o.payDirect ? (o.buyerSaidPaid
+        ? `<div class="banner warn">${ico('pix')}<div class="small">O cliente disse que pagou às <b>${time(o.buyerSaidPaid)}</b>. Confira se caiu <b class="num">${brl(o.total)}</b> no seu PIX.</div></div><button class="btn primary block xl" data-act="store-paid" data-id="${o.id}">${ico('check')} Recebi o PIX · aceitar pedido</button>`
+        : `<p class="small muted">Esperando o cliente pagar <b class="num">${brl(o.total)}</b> no seu PIX${(storeById(o.storeId) || {}).pixKey ? '' : '. <b>Cadastre sua chave PIX em "Loja e taxas"</b> para o cliente pagar mais rápido'}.</p>`)
+      : `<p class="small muted">Esperando o pagamento do cliente.</p>`,
     aguardando_motoboy: `<p class="small muted">Procurando motoboy parceiro num raio de ${CONFIG.COURIER_RADIUS_KM} km…</p>`,
     motoboy_a_caminho: `<p class="small">Motoboy <b>${esc(courier ? courier.name : '')}</b> indo buscar. ${plateTag(courier && courier.bikePlate)}</p>`,
     em_rota: o.deliveryMode === 'propria' ? `<button class="btn good block xl" data-act="code-ask" data-id="${o.id}" data-kind="entrega">${ico('check')} Confirmar entrega</button>` : `<p class="small">Com o motoboy ${esc(courier ? courier.name : '')}, a caminho do cliente.</p>`
@@ -1689,7 +1736,7 @@ function lojaVideos(s) {
 }
 const stripTags = h => String(h || '').replace(/<[^>]+>/g, '');
 function lojaConfig(s, orders) {
-  const paid = orders.filter(o => o.status !== 'recusado');
+  const paid = orders.filter(o => !['recusado', 'aguardando_pagamento'].includes(o.status));
   const gross = paid.reduce((a, o) => a + o.subtotal, 0), fees = paid.reduce((a, o) => a + o.fee, 0);
   const spSpent = DB.sponsorBuys.filter(b => b.storeId === s.id).reduce((a, b) => a + b.value, 0);
   const turboLeft = CONFIG.TURBO_MAX_LATE - (s.turboLate || 0);
@@ -1713,6 +1760,10 @@ function lojaConfig(s, orders) {
       ${s.turboLost ? `<p><span class="pill bad">Perdido</span> ${s.turboLate} atrasos em entregas TURBO.</p><p class="small muted">Fale com o Partz para revisar.</p>`
       : `<p><span class="pill good">Ativo</span> ${s.turboLate || 0} de ${CONFIG.TURBO_MAX_LATE} atrasos.</p><p class="small muted">${turboLeft === 1 ? '<b>Atenção:</b> mais 1 atraso e a loja perde o TURBO.' : `Se atrasar ${CONFIG.TURBO_MAX_LATE} vezes uma entrega prometida em 30 min, a loja perde o selo automaticamente.`}</p>`}</div>
     ${(() => { const u = me(); return `<a class="wcard" href="#carteira"><span class="wic">${ico('pix')}</span><span class="grow"><span class="small muted">Carteira · disponível para sacar</span><br><b class="num">${brl(ledger(u).available)}</b></span><span class="small" style="color:var(--rapido);font-weight:700">Ver ${ico('chev')}</span></a>`; })()}
+    ${ONLINE ? (() => { const owe = feesOwed(DB.orders.filter(o => o.storeId === s.id)); return `<div class="card stack"><p class="label">PIX para receber dos clientes</p>
+      <p class="small muted">Enquanto o pagamento automático não está ligado, o cliente paga direto para você nesta chave e você confirma no pedido.</p>
+      <div class="grid-own" style="grid-template-columns:1fr auto"><input class="input" id="store-pix" value="${esc(s.pixKey || '')}" placeholder="CNPJ, celular, e-mail ou chave aleatória" autocomplete="off"><button class="btn sm" data-act="store-pix-save">Salvar</button></div>
+      ${owe.total ? `<div class="banner warn">${ico('info')}<div class="small">Taxa do Partz a pagar: <b class="num">${brl(owe.total)}</b> (${owe.n} pedido${owe.n > 1 ? 's' : ''} pago${owe.n > 1 ? 's' : ''} direto para você).<br><a class="link" href="${waLink(CONFIG.PARTZ_WHATSAPP, `Olá, Partz! Quero acertar as taxas da loja ${s.name}: ${brl(owe.total)}.`)}" target="_blank" rel="noopener">Acertar com o Partz</a></div></div>` : ''}</div>`; })() : ''}
     <div class="card stack"><p class="label">Financeiro</p>
       <div class="stats"><div class="stat"><span class="small muted">Vendas</span><b class="num">${brl(gross)}</b></div><div class="stat"><span class="small muted">Taxa Partz</span><b class="num">${brl(fees)}</b></div>
       <div class="stat"><span class="small muted">Você recebe</span><b class="num" style="color:var(--good)">${brl(gross - fees)}</b></div><div class="stat"><span class="small muted">Patrocinado</span><b class="num">${brl(spSpent)}</b></div></div></div>
@@ -1981,6 +2032,7 @@ VIEWS.motoboy = (_, u) => {
   const runs = availableRuns(u);
   const wd = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   return `<div class="view stack lg">
+    ${pushBanner('Ative os avisos para saber de entrega disponível mesmo com o app fechado.')}
     <div class="row between"><div><h1>Olá, ${esc(u.name.split(' ')[0])}</h1><p class="small muted">Raio de ${CONFIG.COURIER_RADIUS_KM} km · ${plateTag(u.bikePlate)}</p></div>
       <button class="btn xl ${u.online ? 'good' : 'ghost'}" data-act="courier-online" aria-pressed="${!!u.online}">${u.online ? 'Online' : 'Ficar online'}</button></div>
     ${current ? `<a class="card stack" style="text-decoration:none;color:inherit;box-shadow:0 0 0 3px var(--accent),var(--shadow)" href="#corrida-${current.id}"><div class="row between"><b>Corrida em andamento ${current.code}</b>${statusPill(current)}</div><span class="small">${esc(storeById(current.storeId).name)} → ${esc(current.address.label)}</span><span class="btn primary block xl">Abrir corrida</span></a>` : ''}
@@ -2153,6 +2205,7 @@ VIEWS.admin = () => {
     const asCards = [['cliente', 'user', 'Cliente'], ['mecanico', 'wrench', 'Oficina'], ['lojista', 'store', 'Loja'], ['motoboy', 'bike', 'Motoboy']].map(([r, i, l]) => { const u = pick(r); return u ? `<button class="ascard" data-act="as" data-id="${u.id}">${ico(i)}<b>${l}</b><span class="tiny muted ellipsis">${esc(displayName(u))}</span></button>` : ''; }).join('') + `<button class="ascard" data-act="as" data-id="visitante">${ico('search')}<b>Visitante</b><span class="tiny muted">sem cadastro</span></button>`;
     const attn = [[pend.length, 'cadastro(s) para aprovar', 'aprovacoes'], [active.filter(o => o.status === 'novo').length, 'pedido(s) esperando a loja aceitar', 'pedidos'], [waitingCourier.length, 'pedido(s) sem motoboy há mais de 5 min', 'pedidos'], [rets.length, 'pedido(s) de troca', 'pedidos'], [reqs.length, 'cotação(ões) por foto sem resposta', 'pedidos']].filter(x => x[0]);
     body = `<div class="stack" style="gap:8px"><p class="label">Ver o app como</p><div class="asgrid">${asCards}</div><p class="small muted">Você entra no app exatamente como essa pessoa vê, pode mexer em tudo, e volta pelo botão amarelo.</p></div>
+      ${ONLINE ? (() => { const by = {}; DB.stores.forEach(st => { const w = feesOwed(DB.orders.filter(o => o.storeId === st.id)); if (w.total) by[st.id] = { st, ...w }; }); const L = Object.values(by); return L.length ? `<div class="card stack" style="gap:8px"><p class="label">Taxas a receber das lojas (pagamento direto)</p>${L.map(x => `<div class="row between"><span><b>${esc(x.st.name)}</b><br><span class="small muted">${x.n} pedido(s) · <a class="link" href="${waLink(x.st.whatsapp, `Olá! Aqui é do Partz. A taxa dos pedidos pagos direto para a loja ficou em ${brl(x.total)}.`)}" target="_blank" rel="noopener">cobrar no WhatsApp</a></span></span><span class="stack" style="gap:4px;align-items:flex-end"><b class="num">${brl(x.total)}</b><button class="btn sm" data-act="fees-settle" data-id="${x.st.id}">Recebi</button></span></div>`).join('')}</div>` : ''; })() : ''}
       ${attn.length ? `<div class="card stack" style="gap:6px;border-left:5px solid var(--warn)"><p class="label">Precisa de atenção</p>${attn.map(([n, t, tb]) => `<button class="link" style="text-align:left" data-act="admin-tab" data-tab="${tb}"><b class="num">${n}</b> ${t}</button>`).join('')}</div>` : `<div class="banner good">${ico('check')}<div class="small">Nada precisando de atenção agora.</div></div>`}
       <div class="stats">
         <div class="card stat"><span class="small muted">Vendas hoje</span><b class="num">${brl(today.reduce((a, o) => a + o.subtotal, 0))}</b><span class="tiny muted">${today.length} pedido(s)</span></div>
@@ -2263,6 +2316,7 @@ VIEWS.conta = (_, u) => {
   return `<div class="view stack lg">
     <div class="row"><span class="avatar" style="width:56px;height:56px;font-size:1.4rem">${initials(u.name)}</span><div class="grow"><h2>${esc(u.role === 'mecanico' ? u.workshop : u.name)}</h2><p class="small muted">${roleName} ${u.approved ? '' : '· <span class="pill warn">aguardando aprovação</span>'}</p></div></div>
     ${u.role === 'mecanico' ? `<div class="card stack" style="gap:6px"><p class="label">Preço Parceiro</p>${u.approved ? '<p><span class="pill good">Liberado</span> Você vê o preço de mecânico em todas as lojas.</p>' : '<p><span class="pill warn">Em aprovação</span></p><a class="link" href="#aguardando">Pedir aprovação no WhatsApp</a>'}</div>` : ''}
+    ${ONLINE && u.role !== 'admin' ? pushBanner('Ative os avisos para saber quando seu pedido sair para entrega.') : ''}
     <div class="card list">
       ${['cliente', 'mecanico'].includes(u.role) ? row(`${ico('home')}<span class="grow">Minha garagem<br><span class="small muted">${cars.length ? cars.map(c => esc(c.model)).join(', ') : 'Nenhum carro'}</span></span>`, 'href="#garagem"') : ''}
       ${['cliente', 'mecanico'].includes(u.role) ? row(`${ico('pin')}<span class="grow">Meus endereços<br><span class="small muted ellipsis">${esc(ui.address.label)}</span></span>`, 'data-act="addr"') : ''}
@@ -2355,16 +2409,42 @@ function findUserByPhone(phone) {
   if (d === CONFIG.OWNER_PHONE) return ownerUser();
   return DB.users.find(u => onlyDigits(u.whatsapp).replace(/^55/, '') === d) || DB.users.find(u => u.role === 'lojista' && storeById(u.storeId) && onlyDigits(storeById(u.storeId).whatsapp).replace(/^55/, '') === d);
 }
+/* Busca de endereço (OpenStreetMap / Nominatim, grátis). Dá a localização certa para calcular a entrega. */
+async function geocode(q, limit = 5) {
+  q = String(q || '').trim(); if (q.length < 4) return [];
+  const c = CONFIG.CENTER, box = [c.lng - 0.6, c.lat + 0.45, c.lng + 0.6, c.lat - 0.45].join(',');
+  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=${limit}&countrycodes=br&accept-language=pt-BR&viewbox=${box}&q=${encodeURIComponent(q)}`;
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
+    const r = await fetch(url, { signal: ctl.signal }); clearTimeout(t);
+    if (!r.ok) return [];
+    return (await r.json()).map(x => ({ label: String(x.display_name || '').split(',').slice(0, 3).map(p => p.trim()).join(', '), full: x.display_name, lat: +x.lat, lng: +x.lon })).filter(x => isFinite(x.lat) && isFinite(x.lng));
+  } catch (e) { return []; }
+}
+let addrPick = null, addrTimer = null;
+function addrSuggest(q) {
+  clearTimeout(addrTimer); addrPick = null;
+  const box = $('#addr-sug'); if (!box) return;
+  if (String(q).trim().length < 4) { box.innerHTML = ''; return; }
+  addrTimer = setTimeout(async () => {
+    box.innerHTML = '<p class="small muted">Procurando…</p>';
+    const L = await geocode(q);
+    if (!$('#addr-sug')) return;
+    box.innerHTML = L.length ? L.map((x, i) => `<button type="button" class="opt" data-act="addr-pick" data-i="${i}">${ico('pin')}<span class="grow"><b>${esc(x.label)}</b><small>${esc(x.full)}</small></span></button>`).join('') : '<p class="small muted">Não achamos. Confira o nome da rua e o bairro, ou use a sua localização.</p>';
+    box._list = L;
+  }, 700);
+}
 function addrModal() {
   const u = me(), a = ui.address, saved = (u && u.addresses) || [];
   modal(`<div class="row between"><h3>Onde entregar?</h3><button class="iconbtn" style="background:var(--surface-2);color:var(--ink)" data-act="modal-close" aria-label="Fechar">${ico('x')}</button></div>
     ${saved.length ? `<div class="stack" style="gap:6px">${saved.map((s, i) => `<button class="opt" data-act="addr-use" data-i="${i}">${ico('pin')}<span class="grow"><b>${esc(s.name)}</b><small>${esc(s.label)}${s.comp ? ', ' + esc(s.comp) : ''}</small></span></button>`).join('')}</div>` : ''}
     <button class="btn ghost block" data-act="geo">${ico('pin')} Usar minha localização</button>
-    <label class="field"><span>Rua e número</span><input class="input" id="addr-input" value="${esc(a.label === CONFIG.CENTER.label ? '' : a.label)}" placeholder="Ex.: Rua Haddock Lobo, 595" autocomplete="street-address"></label>
+    <label class="field"><span>Rua, número e bairro</span><input class="input" id="addr-input" value="${esc(a.label === CONFIG.CENTER.label ? '' : a.label)}" placeholder="Ex.: Rua Conde de Bonfim, 500, Tijuca" autocomplete="street-address" data-act-input="addr-q"></label>
+    <div class="stack" id="addr-sug" style="gap:6px"></div>
     <div class="grid2"><label class="field"><span>Complemento</span><input class="input" id="addr-comp" value="${esc(a.comp || '')}" placeholder="Apto, bloco"></label>
     <label class="field"><span>Ponto de referência</span><input class="input" id="addr-ref" value="${esc(a.ref || '')}" placeholder="Perto de…"></label></div>
     ${u ? `<div class="field"><span>Salvar como</span><div class="seg">${['Casa', 'Trabalho', 'Oficina'].map((n, i) => `<label><input type="radio" name="addr-name" value="${n}" ${i === 0 ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div></div>` : ''}
-    <p class="small muted">Nesta versão sem mapa, o endereço digitado usa a sua localização aproximada.</p>
+    <p class="small muted">Escolha o endereço na lista: é com ele que a gente calcula a distância e a entrega.</p>
     <p class="err-msg" id="addr-err" role="alert"></p>
     <button class="btn primary block" data-act="addr-save">Salvar endereço</button>`);
 }
@@ -2676,9 +2756,15 @@ const ACTIONS = {
   'garage-none': () => { ui.car = null; go('inicio'); },
   addr: () => addrModal(),
   'addr-use': el => { const a = me().addresses[+el.dataset.i]; ui.address = { label: a.label, comp: a.comp, ref: a.ref, lat: a.lat, lng: a.lng }; safe.set('partz:addr', JSON.stringify(ui.address)); modal(''); render(); },
-  'addr-save': () => {
+  'addr-pick': el => { const L = ($('#addr-sug') || {})._list || [], x = L[+el.dataset.i]; if (!x) return; addrPick = x; $('#addr-input').value = x.label; $('#addr-sug').innerHTML = `<p class="small" style="color:var(--good)">${ico('check')} Endereço encontrado no mapa.</p>`; },
+  'addr-save': async el => {
     const label = $('#addr-input').value.trim(); if (!label) { $('#addr-err').textContent = 'Digite a rua e o número.'; return; }
-    ui.address = { label, comp: $('#addr-comp').value.trim(), ref: $('#addr-ref').value.trim(), lat: ui.address.lat, lng: ui.address.lng };
+    let pos = addrPick && addrPick.label === label ? addrPick : null;
+    if (!pos) { el.disabled = true; $('#addr-err').textContent = ''; const L = await geocode(label, 1); pos = L[0] || null; el.disabled = false; }
+    if (!pos && !ONLINE) pos = { lat: ui.address.lat, lng: ui.address.lng };  // demonstração: sem internet para o mapa
+    if (!pos) { $('#addr-err').textContent = 'Não achamos esse endereço no mapa. Escolha uma opção da lista ou toque em "Usar minha localização".'; return; }
+    addrPick = null;
+    ui.address = { label, comp: $('#addr-comp').value.trim(), ref: $('#addr-ref').value.trim(), lat: pos.lat, lng: pos.lng };
     safe.set('partz:addr', JSON.stringify(ui.address));
     const u = me(), nm = ($('input[name=addr-name]:checked') || {}).value;
     if (u && nm) { u.addresses = (u.addresses || []).filter(a => a.name !== nm).concat({ name: nm, ...ui.address }); save(); }
@@ -2716,7 +2802,7 @@ const ACTIONS = {
   'req-buy': el => { ui.cart = [{ pid: el.dataset.id, qty: 1 }]; saveCart(); go('carrinho'); },
   /* ----- loja ----- */
   ret: el => { const o = DB.orders.find(x => x.id === el.dataset.id); o.ret.status = el.dataset.st; o.ret['t_' + el.dataset.st] = now(); save(); render(); toast(`${ico('check')} ${RETURN_TXT[el.dataset.st]}`); },
-  'order-pickup-ready': el => { const o = DB.orders.find(x => x.id === el.dataset.id); setStatus(o, 'pronto_retirada'); save(); render(); toast('Cliente avisado: pode buscar.'); },
+  'order-pickup-ready': el => { const o = DB.orders.find(x => x.id === el.dataset.id); setStatus(o, 'pronto_retirada'); save(); notifyOrder(o.id); render(); toast('Cliente avisado: pode buscar.'); },
   'code-ask': el => {
     const kind = el.dataset.kind;
     modal(`<h3>Código de ${kind}</h3><p>Peça ao cliente os 4 números que aparecem no app dele.</p>
@@ -2863,6 +2949,10 @@ const ACTIONS = {
   'cart-qty': el => { const l = ui.cart.find(c => c.pid === el.dataset.id); if (!l) return; l.qty += +el.dataset.d; if (l.qty <= 0) ui.cart = ui.cart.filter(c => c !== l); saveCart(); render(); },
   checkout: () => go('pagamento'),
   'pay-online': () => payOnline(),
+  'buyer-paid': el => { const o = DB.orders.find(x => x.id === el.dataset.id); if (!o) return; o.buyerSaidPaid = now(); save(); render(); notifyOrder(o.id); toast(`${ico('check')} Avisamos a loja. Ela confirma assim que o PIX cair.`, '', 4500); },
+  'store-paid': el => { const o = DB.orders.find(x => x.id === el.dataset.id); if (!o || o.status !== 'aguardando_pagamento') return; const t = now(); Object.assign(o, { paidAt: t, orderedAt: o.createdAt, createdAt: t, paidManual: true }); setStatus(o, 'novo'); setStatus(o, 'preparando'); save(); render(); notifyOrder(o.id); toast(`${ico('check')} Pagamento confirmado. Pode separar a peça.`); },
+  'store-pix-save': () => { const v = $('#store-pix').value.trim(); if (v.length < 5) return toast('Digite uma chave PIX válida.'); myStore().pixKey = v; save(); render(); toast(`${ico('check')} Chave PIX salva`); },
+  'fees-settle': el => { DB.orders.forEach(o => { if (o.storeId === el.dataset.id && o.payDirect && o.paidAt && o.status !== 'recusado' && !o.feeSettled) o.feeSettled = now(); }); save(); render(); toast(`${ico('check')} Taxas marcadas como recebidas`); },
   charge: el => { ui.payMethod = el.dataset.m; chargeOrder(el.dataset.id, el.dataset.m); },
   'order-cancel-unpaid': el => modal(`<h3>Desistir do pedido?</h3><p>Se você já pagou, não cancele: espere alguns minutos que ele anda sozinho.</p><div class="grid2"><button class="btn ghost" data-act="modal-close">Voltar</button><button class="btn danger" data-act="order-cancel-unpaid-ok" data-id="${el.dataset.id}">Desistir</button></div>`),
   'order-cancel-unpaid-ok': el => { const o = DB.orders.find(x => x.id === el.dataset.id); if (!o || o.status !== 'aguardando_pagamento') return modal(''); setStatus(o, 'recusado'); o.reason = 'cancelado_cliente'; save(); modal(''); ui.pix = null; go('pedidos'); },
@@ -2877,7 +2967,7 @@ const ACTIONS = {
       modal(`<div class="stack" style="align-items:center;text-align:center"><h3>PIX de ${brl(r.total)}</h3><img class="qr" src="data:image/png;base64,${esc(r.pix.encodedImage)}" alt="QR Code PIX" style="width:220px;height:220px"><p class="code" style="width:100%">${esc(r.pix.payload)}</p><button class="btn primary block" data-act="copy" data-text="${esc(r.pix.payload)}">${ico('copy')} Copiar PIX copia e cola</button><p class="small muted">Assim que o PIX cair, esta tela muda sozinha.</p></div>`);
     } catch (x) { err.textContent = x.message; el.disabled = false; }
   },
-  'ao-paid': el => { const o = DB.orders.find(x => x.id === el.dataset.id); const t = now(); Object.assign(o, { paidAt: t, orderedAt: o.createdAt, createdAt: t, paidManual: true }); setStatus(o, 'novo'); save(); modal(''); render(); toast(`${ico('check')} ${o.code} confirmado. A loja foi avisada.`); },
+  'ao-paid': el => { const o = DB.orders.find(x => x.id === el.dataset.id); const t = now(); Object.assign(o, { paidAt: t, orderedAt: o.createdAt, createdAt: t, paidManual: true }); setStatus(o, 'novo'); save(); notifyOrder(o.id); modal(''); render(); toast(`${ico('check')} ${o.code} confirmado. A loja foi avisada.`); },
   'wallet-create': () => walletCreateModal(),
   'wallet-reload': () => { ui.wallet = null; render(); },
   'wallet-create-ok': async el => {
@@ -2925,14 +3015,23 @@ const ACTIONS = {
   'loja-tab': el => { ui.lojaTab = el.dataset.tab; render(); },
   'admin-tab': el => { ui.adminTab = el.dataset.tab; render(); },
   'store-open': () => { const s = myStore(); s.open = !s.open; save(); render(); },
-  'order-accept': el => { const o = DB.orders.find(x => x.id === el.dataset.id); setStatus(o, 'preparando'); save(); render(); },
+  'order-accept': el => { const o = DB.orders.find(x => x.id === el.dataset.id); setStatus(o, 'preparando'); save(); notifyOrder(o.id); render(); },
   'order-refuse': el => modal(`<h3>Recusar o pedido?</h3><p>O cliente recebe o dinheiro de volta. Recusar muitos pedidos derruba a avaliação.</p><div class="grid2"><button class="btn ghost" data-act="modal-close">Voltar</button><button class="btn danger" data-act="order-refuse-ok" data-id="${el.dataset.id}">Recusar</button></div>`),
   'order-refuse-ok': el => { const o = DB.orders.find(x => x.id === el.dataset.id); setStatus(o, 'recusado'); save(); modal(''); render(); },
-  'order-ready': el => { const o = DB.orders.find(x => x.id === el.dataset.id); setStatus(o, 'aguardando_motoboy'); save(); render(); toast('Chamando motoboy parceiro…'); },
-  'order-out': el => { const o = DB.orders.find(x => x.id === el.dataset.id); setStatus(o, 'em_rota'); save(); render(); },
+  'order-ready': el => { const o = DB.orders.find(x => x.id === el.dataset.id); setStatus(o, 'aguardando_motoboy'); save(); notifyOrder(o.id); render(); toast('Chamando motoboy parceiro…'); },
+  'order-out': el => { const o = DB.orders.find(x => x.id === el.dataset.id); setStatus(o, 'em_rota'); save(); notifyOrder(o.id); render(); },
   'order-delivered': el => finishDelivery(el.dataset.id),
   'test-sound': () => ding(true),
-  notif: () => { try { Notification.requestPermission().then(() => render()); } catch (e) { toast('Este navegador não permite avisos.'); } },
+  notif: async el => {
+    if (ONLINE && cloud) {
+      if (isIOS() && !isStandalone()) return iosInstallModal();
+      if (el) el.disabled = true;
+      try { await cloud.enablePush(window.PARTZ_VAPID); safe.set('partz:push', '1'); toast(`${ico('check')} Avisos ligados. Você vai saber do pedido mesmo com o app fechado.`, '', 4500); }
+      catch (e) { toast(esc(e.message), '', 5000); }
+      if (el && el.isConnected) el.disabled = false; return render();
+    }
+    try { Notification.requestPermission().then(() => render()); } catch (e) { toast('Este navegador não permite avisos.'); }
+  },
   'sponsor-buy': el => {
     const d = +el.dataset.days, s = myStore();
     if (ONLINE) return modal(`<h3>Patrocinar por ${d} dia${d > 1 ? 's' : ''}</h3><p class="eta num">${brl(d * CONFIG.SPONSOR_DAILY)}</p><p class="small muted">O Partz libera o Patrocinado assim que o pagamento for confirmado.</p><a class="btn good block" href="${waLink(CONFIG.PARTZ_WHATSAPP, `Olá, Partz! Quero patrocinar a loja ${s.name} por ${d} dia(s) (${brl(d * CONFIG.SPONSOR_DAILY)}).`)}" target="_blank" rel="noopener">${ico('chat')} Pedir pelo WhatsApp</a><button class="btn ghost block" data-act="modal-close">Cancelar</button>`);
@@ -2958,7 +3057,7 @@ const ACTIONS = {
     if (!o || o.courierId) { toast('Outro motoboy aceitou antes.'); return render(); }
     o.courierId = me().id; setStatus(o, 'motoboy_a_caminho'); save(); go('corrida-' + o.id);
   },
-  'run-pickup': el => { const o = DB.orders.find(x => x.id === el.dataset.id); setStatus(o, 'em_rota'); save(); render(); },
+  'run-pickup': el => { const o = DB.orders.find(x => x.id === el.dataset.id); setStatus(o, 'em_rota'); save(); notifyOrder(o.id); render(); },
   'run-deliver': el => finishDelivery(el.dataset.id),
   approve: el => { const u = userById(el.dataset.id); u.approved = true; if (u.role === 'lojista') storeById(u.storeId).approved = true; save(); render(); toast(`${ico('check')} Aprovado. Avise pelo WhatsApp.`); },
   reject: el => { const u = userById(el.dataset.id); if (u.role === 'lojista') DB.stores = DB.stores.filter(s => s.id !== u.storeId); DB.users = DB.users.filter(x => x !== u); save(); render(); },
@@ -3081,6 +3180,7 @@ document.addEventListener('input', e => {
   if (m === 'phone') el.value = maskPhone(el.value);
   if (m === 'plate') el.value = normPlate(el.value);
   if (el.dataset.actInput === 'combo') comboFill(el.value);
+  if (el.dataset.actInput === 'addr-q') addrSuggest(el.value);
   if (el.dataset.actInput === 'csv') csvPreview();
   if (el.dataset.actInput === 'adminq') { ui.adminQ = el.value; clearTimeout(inputTimer); inputTimer = setTimeout(() => { const pos = el.selectionStart; render(); const n = $('#admin-q'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } }, 250); }
   if (el.dataset.actInput === 'prodfilter') { ui.prodFilter = el.value; clearTimeout(inputTimer); inputTimer = setTimeout(() => { const pos = el.selectionStart; render(); const n = $('#prod-filter'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } }, 250); }
@@ -3143,12 +3243,14 @@ try {
 function waitProfile(id, ms = 9000) {
   return new Promise(res => { const t0 = now(); (function tick() { const u = DB.users.find(x => x.id === id); if (u && cloudReady) return res(u); if (now() - t0 > ms) return res(null); setTimeout(tick, 120); })(); });
 }
+const notifSent = new Set();
 function onCloudData(db, info) {
   const first = !cloudReady && info.ready;
   DB = migrate(db); delete DB.config.FEE_RATE; Object.assign(CONFIG, DB.config); CONFIG.SHOW_DEMO = false;
   if (info.ready) cloudReady = true;
   if (!cloudReady) return;
   checkAlerts(); storeAlarm();
+  if (meId) DB.orders.forEach(o => { if (o.buyerId === meId && o.status === 'novo' && !(o.notified || {}).novo && !notifSent.has(o.id)) { notifSent.add(o.id); notifyOrder(o.id); } });
   const typing = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
   if (first || (!typing && !$('#modal').innerHTML)) { const y = window.scrollY; render(); if (!first) window.scrollTo(0, y); }
 }

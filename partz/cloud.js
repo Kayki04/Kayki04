@@ -149,6 +149,21 @@ export function createCloud({ config, api = '', emulator = null, onData, onUser,
       const snap = await getDocs(query(collection(fs, 'videoChunks'), where('vid', '==', vid)));
       await Promise.allSettled(snap.docs.map(d => deleteDoc(d.ref)));
     },
+    /** Avisos com o app fechado: pede permissão, pega o endereço de aviso deste aparelho e guarda em pushTokens. */
+    async enablePush(vapidKey) {
+      if (!uid) throw new Error('Entre na sua conta primeiro.');
+      if (!vapidKey) throw new Error('Os avisos ainda não foram configurados no Partz.');
+      const m = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js');
+      if (!(await m.isSupported())) throw Object.assign(new Error('Este navegador não recebe avisos.'), { code: 'unsupported' });
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') throw Object.assign(new Error('Você não permitiu os avisos. Libere nas configurações do navegador.'), { code: 'denied' });
+      const reg = await navigator.serviceWorker.register('sw.js');
+      await navigator.serviceWorker.ready;
+      const token = await m.getToken(m.getMessaging(app), { vapidKey, serviceWorkerRegistration: reg });
+      if (!token) throw new Error('Não deu para ativar os avisos agora.');
+      await setDoc(doc(fs, 'pushTokens', token), { uid, t: Date.now(), ua: navigator.userAgent.slice(0, 120) });
+      return token;
+    },
     /** Lê um documento avulso que a pessoa pode ver sem estar na lista (ex.: link de orçamento). */
     async fetchDoc(coll, id) { const s = await getDoc(doc(fs, coll, id)); return s.exists() ? { ...s.data(), id: s.id } : null; },
     /** Mantém um documento avulso sempre atualizado (ex.: orçamento aberto por quem vai pagar). */

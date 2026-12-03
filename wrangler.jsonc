@@ -1,10 +1,15 @@
-// Publica o site do Partz (pasta partz/) na Cloudflare. O servidor de pagamentos (partz/server) NÃO vai junto.
+// Publica o Partz na Cloudflare: o site (pasta partz/) e o Worker dos avisos (worker/index.js).
+// O servidor de pagamentos (partz/server) NÃO vai junto.
+// Segredo do Worker (Cloudflare → ipartz → Settings → Variables and Secrets): FIREBASE_SERVICE_ACCOUNT
 {
   "name": "ipartz",
+  "main": "worker/index.js",
   "compatibility_date": "2025-06-01",
   "workers_dev": true,
   "assets": {
     "directory": "./partz",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
   }
 }

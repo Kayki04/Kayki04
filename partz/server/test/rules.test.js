@@ -159,3 +159,27 @@ test('vídeos: todo mundo assiste; só loja/oficina aprovada envia; cliente não
   await assertFails(deleteDoc(d(as('cli'), 'videoChunks/v1_0')));
   await assertSucceeds(deleteDoc(d(as('loj'), 'videoChunks/v1_0')));
 });
+
+test('pagamento direto: cliente avisa que pagou; a loja confirma; loja não confirma pedido que não é dela nem pedido do PIX automático', async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    const fdb = ctx.firestore();
+    await setDoc(doc(fdb, 'orders', 'od'), { id: 'od', buyerId: 'cli', storeId: 's1', subtotal: 50, total: 50, fee: 4.75, status: 'aguardando_pagamento', payDirect: true, courierId: null, history: [] });
+    await setDoc(doc(fdb, 'orders', 'oa'), { id: 'oa', buyerId: 'cli', storeId: 's1', subtotal: 50, total: 50, status: 'aguardando_pagamento', courierId: null, history: [] });
+  });
+  await assertSucceeds(updateDoc(d(as('cli'), 'orders/od'), { buyerSaidPaid: 1 }));
+  await assertFails(updateDoc(d(as('loj2'), 'orders/od'), { status: 'novo', paidAt: 1 }));
+  await assertFails(updateDoc(d(as('loj'), 'orders/od'), { status: 'preparando', paidAt: 1, total: 1 }));
+  await assertFails(updateDoc(d(as('loj'), 'orders/oa'), { status: 'preparando', paidAt: 1 }));
+  await assertSucceeds(updateDoc(d(as('loj'), 'orders/od'), { status: 'preparando', paidAt: 2, createdAt: 2, orderedAt: 1, paidManual: true, history: [] }));
+  await assertFails(updateDoc(d(as('loj'), 'orders/od'), { feeSettled: 3 }));
+  await assertSucceeds(updateDoc(d(as('dono', OWNER), 'orders/od'), { feeSettled: 3 }));
+  await assertSucceeds(updateDoc(d(as('loj'), 'stores/s1'), { pixKey: '11222333000181' }));
+});
+
+test('avisos: cada um guarda o endereço de aviso do próprio aparelho; ninguém lê pelo celular', async () => {
+  await assertSucceeds(setDoc(d(as('loj'), 'pushTokens/abc'), { uid: 'loj', t: 1 }));
+  await assertFails(setDoc(d(as('loj'), 'pushTokens/def'), { uid: 'cli', t: 1 }));
+  await assertFails(getDoc(d(as('loj'), 'pushTokens/abc')));
+  await assertFails(deleteDoc(d(as('cli'), 'pushTokens/abc')));
+  await assertSucceeds(deleteDoc(d(as('loj'), 'pushTokens/abc')));
+});

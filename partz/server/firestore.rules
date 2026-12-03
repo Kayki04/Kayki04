@@ -91,7 +91,7 @@ service cloud.firestore {
 
     /* ---------- pedidos ---------- */
     // Campos que só o servidor (pagamento) ou o dono mudam.
-    function moneyKeys() { return ['buyerId', 'buyerRole', 'storeId', 'items', 'subtotal', 'total', 'deliveryFee', 'deliveryMode', 'fee', 'pay', 'paidAt', 'paymentId', 'deliveryCode', 'createdAt', 'quoteId', 'courierTransferId', 'installments']; }
+    function moneyKeys() { return ['buyerId', 'buyerRole', 'storeId', 'items', 'subtotal', 'total', 'deliveryFee', 'deliveryMode', 'fee', 'pay', 'paidAt', 'paymentId', 'deliveryCode', 'createdAt', 'quoteId', 'courierTransferId', 'installments', 'payDirect', 'feeSettled', 'paidManual']; }
     function notUnpaid() { return resource.data.status != 'aguardando_pagamento' && incoming().status != 'aguardando_pagamento'; }
     match /orders/{id} {
       allow read: if isAdmin()
@@ -104,9 +104,13 @@ service cloud.firestore {
             && !('paidAt' in incoming()) && !('paymentId' in incoming()) && incoming().get('courierId', null) == null);
       allow update: if isAdmin()
         // quem comprou: avalia, pede troca, ou cancela pedido que ainda não foi aceito
-        || (signedIn() && resource.data.buyerId == uid() && only(['rated', 'ret', 'status', 'reason', 'history'])
+        || (signedIn() && resource.data.buyerId == uid() && only(['rated', 'ret', 'status', 'reason', 'history', 'buyerSaidPaid'])
             && (incoming().status == resource.data.status
                 || (incoming().status == 'recusado' && resource.data.status in ['aguardando_pagamento', 'novo'])))
+        // pagamento direto para a loja (sem servidor): a própria loja confirma que o PIX caiu
+        || (role() == 'lojista' && resource.data.storeId == myStore() && resource.data.status == 'aguardando_pagamento'
+            && resource.data.get('payDirect', false) == true && incoming().status in ['novo', 'preparando']
+            && only(['status', 'history', 'paidAt', 'createdAt', 'orderedAt', 'paidManual']))
         // a loja: anda com o pedido depois de pago
         || (role() == 'lojista' && resource.data.storeId == myStore() && keeps(moneyKeys()) && notUnpaid()
             && incoming().get('courierId', null) == resource.data.get('courierId', null))
@@ -159,6 +163,11 @@ service cloud.firestore {
       allow create: if (role() in ['lojista', 'mecanico']) && approved() && incoming().owner == uid()
         && incoming().data is string && incoming().data.size() <= 1000000;
       allow delete: if isAdmin() || (signedIn() && resource.data.owner == uid());
+    }
+    // Endereço de aviso de cada aparelho (o Worker lê com a conta de serviço; ninguém lê pelo celular)
+    match /pushTokens/{token} {
+      allow create, update: if signedIn() && incoming().uid == uid();
+      allow delete: if signedIn() && resource.data.uid == uid();
     }
     match /sponsorBuys/{id} {
       allow read: if isAdmin() || (role() == 'lojista' && resource.data.storeId == myStore());

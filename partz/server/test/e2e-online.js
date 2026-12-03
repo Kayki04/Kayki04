@@ -71,14 +71,14 @@ async function authUser(email, password) {
   // ---------- navegador
   const browser = await chromium.launch();
   const FB = path.join(SRV, 'node_modules', 'firebase');
-  const ctx = async () => {
+  const ctx = async (api = API) => {
     const c = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
     await c.route('https://www.gstatic.com/firebasejs/10.14.1/*', r => { const f = path.join(FB, path.basename(new URL(r.request().url()).pathname)); r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(f, 'utf8') }); });
     await c.addInitScript(({ api }) => {
       window.PARTZ_FIREBASE = { apiKey: 'demo-key', authDomain: 'ipartz-b04f6.firebaseapp.com', projectId: 'demo-partz', appId: 'demo' };
       window.PARTZ_API = api;
       window.PARTZ_EMULATOR = { auth: 'http://127.0.0.1:9099', host: '127.0.0.1', firestorePort: 8080 };
-    }, { api: API });
+    }, { api });
     const p = await c.newPage();
     p.on('pageerror', e => errors.push('pageerror: ' + e.message));
     p.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) log('   [console]', m.text().slice(0, 200)); });
@@ -171,6 +171,7 @@ async function authUser(email, password) {
 
   // 9. loja nova se cadastra (loja + perfil, ligados pelo dono da conta)
   const nl = await ctx();
+  await nl.route('https://nominatim.openstreetmap.org/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ display_name: 'Rua Teste, 10, Centro, Rio de Janeiro', lat: '-22.9068', lon: '-43.1729' }]) }));
   await nl.goto(APP + '#cadastro-lojista'); await nl.waitForSelector('#f-store', { timeout: 20000 });
   await nl.fill('#f-store', 'Freios Já'); await nl.fill('#f-cnpj', '11222333000181'); await nl.fill('#f-address', 'Rua Teste, 10');
   await nl.fill('#f-whatsapp', '11955550000'); await nl.fill('#f-owner', 'Rita'); await nl.fill('#f-senha', 'rita123'); await nl.fill('#f-senha2', 'rita123');
@@ -230,6 +231,46 @@ async function authUser(email, password) {
   check(back.ok && back.listed, `14. visitante sem conta vê o vídeo no feed e baixa igualzinho (${back.size} bytes)`);
   const cliUp = await viewer.evaluate(async () => { try { await cloud.uploadVideo('vx', new Blob([new Uint8Array(10)])); return 'enviou'; } catch (e) { return e.code; } });
   check(cliUp !== 'enviou', '14. quem não é loja/oficina aprovada não consegue enviar vídeo');
+
+  // 15. sem servidor de pagamento: cliente paga direto para a loja, a loja confirma, o dono vê a taxa a receber
+  const lj = await ctx(''), cl = await ctx('');
+  const loginAs = async (pg, phone, pw, hash) => { await pg.goto(APP + '#entrar'); await pg.waitForSelector('#f-senha', { timeout: 20000 }); await pg.fill('#f-phone', phone); await pg.fill('#f-senha', pw); await pg.click('form[data-form=login-pw] button[type=submit]'); return waitHash(pg, hash); };
+  check(await loginAs(lj, '(11) 91111-0001', 'loja123', '#loja'), '15. loja entra (sem servidor de pagamento)');
+  await lj.evaluate(() => { ui.lojaTab = 'loja'; render(); }); await lj.waitForSelector('#store-pix');
+  await lj.fill('#store-pix', '11.222.333/0001-81'); await lj.click('[data-act=store-pix-save]'); await lj.waitForTimeout(1200);
+  check((await db.get('stores', 's1')).pixKey === '11.222.333/0001-81', '15. loja salvou a chave PIX');
+  check(await loginAs(cl, '(11) 98888-1001', 'ana123', '#inicio'), '15. cliente entra');
+  await cl.evaluate(() => { ui.cart = [{ pid: 'p1', qty: 1 }]; saveCart(); ui.address = { label: 'Rua Augusta, 1300', lat: -23.5629, lng: -46.6544 }; });
+  await cl.goto(APP + '#pagamento'); await cl.waitForSelector('[data-act=pay-online]'); await cl.click('[data-act=pay-online]');
+  await cl.waitForSelector('[data-act=buyer-paid]', { timeout: 15000 }).catch(() => {});
+  const ct = await cl.locator('#app').innerText();
+  check(/11\.222\.333\/0001-81/.test(ct) && /Pague direto para a loja/i.test(ct), '15. cliente vê a chave PIX da loja');
+  const did = (await cl.evaluate(() => location.hash)).replace('#pedido-', '');
+  check((await db.get('orders', did)).payDirect === true, '15. pedido marcado como pagamento direto');
+  await cl.click('[data-act=buyer-paid]'); await cl.waitForTimeout(1500);
+  check(!!(await db.get('orders', did)).buyerSaidPaid, '15. cliente avisou que pagou');
+  await lj.evaluate(() => { ui.lojaTab = 'pedidos'; render(); });
+  await lj.waitForSelector(`[data-act=store-paid][data-id="${did}"]`, { timeout: 15000 }).catch(() => {});
+  check(await lj.locator(`[data-act=store-paid][data-id="${did}"]`).count() === 1, '15. loja vê "Recebi o PIX"');
+  await lj.click(`[data-act=store-paid][data-id="${did}"]`); await lj.waitForTimeout(1500);
+  const od2 = await db.get('orders', did);
+  check(od2.status === 'preparando' && od2.paidManual === true, '15. loja confirmou e o pedido andou');
+  await d.goto(APP + '#admin'); await d.waitForTimeout(2500);
+  check(/Taxas a receber das lojas/i.test(await d.locator('#app').innerText()), '15. dono vê a taxa a receber da loja');
+
+  // 16. endereço de entrega achado no mapa (OpenStreetMap simulado aqui)
+  await cl.route('https://nominatim.openstreetmap.org/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ display_name: 'Rua Conde de Bonfim, 500, Tijuca, Rio de Janeiro, RJ, Brasil', lat: '-22.9235', lon: '-43.2321' }]) }));
+  await cl.goto(APP + '#inicio'); await cl.waitForTimeout(800);
+  await cl.evaluate(() => addrModal());
+  await cl.fill('#addr-input', 'Conde de Bonfim 500');
+  await cl.waitForSelector('[data-act=addr-pick]', { timeout: 6000 }).catch(() => {});
+  check(await cl.locator('[data-act=addr-pick]').count() === 1, '16. busca mostra o endereço achado');
+  await cl.click('[data-act=addr-pick]'); await cl.click('[data-act=addr-save]'); await cl.waitForTimeout(600);
+  const ad = await cl.evaluate(() => ui.address);
+  check(Math.abs(ad.lat + 22.9235) < 1e-6 && Math.abs(ad.lng + 43.2321) < 1e-6 && /Conde de Bonfim/.test(ad.label), '16. endereço salvo com a localização certa');
+  await cl.evaluate(() => addrModal());
+  await cl.fill('#addr-input', 'Rua Conde de Bonfim, 500'); await cl.click('[data-act=addr-save]'); await cl.waitForTimeout(1500);
+  check(Math.abs((await cl.evaluate(() => ui.address)).lat + 22.9235) < 1e-6, '16. sem escolher na lista, acha sozinho ao salvar');
 
   await browser.close(); srv.close(); web.close();
   console.log(errors.length ? 'ERRORS: ' + JSON.stringify(errors, null, 1) : 'ERRORS: none');
