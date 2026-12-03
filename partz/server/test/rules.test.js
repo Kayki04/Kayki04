@@ -148,3 +148,14 @@ test('configurações: só o dono muda taxas; catálogo de marcas qualquer pesso
   await assertFails(setDoc(d(as(null), 'config/catalog'), { vb: {} }));
   await assertFails(getDoc(d(as('dono', OWNER), 'wallets/loj')));
 });
+
+test('vídeos: todo mundo assiste; só loja/oficina aprovada envia; cliente não envia', async () => {
+  const chunk = { vid: 'v1', i: 0, n: 1, data: 'QUJD' };
+  await assertSucceeds(setDoc(d(as('loj'), 'videoChunks/v1_0'), { ...chunk, owner: 'loj' }));
+  await assertSucceeds(getDoc(d(as(null), 'videoChunks/v1_0')));
+  await assertFails(setDoc(d(as('cli'), 'videoChunks/v2_0'), { ...chunk, vid: 'v2', owner: 'cli' }));
+  await assertFails(setDoc(d(as('mec2'), 'videoChunks/v3_0'), { ...chunk, vid: 'v3', owner: 'mec2' }));
+  await assertFails(setDoc(d(as('mec'), 'videoChunks/v4_0'), { ...chunk, vid: 'v4', owner: 'loj' }));
+  await assertFails(deleteDoc(d(as('cli'), 'videoChunks/v1_0')));
+  await assertSucceeds(deleteDoc(d(as('loj'), 'videoChunks/v1_0')));
+});

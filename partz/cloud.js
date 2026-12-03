@@ -5,7 +5,7 @@
  *   3. chama o servidor de pagamentos com o login da pessoa.                                   */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, connectAuthEmulator } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { initializeFirestore, connectFirestoreEmulator, collection, doc, onSnapshot, query, where, setDoc, deleteDoc, getDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { initializeFirestore, connectFirestoreEmulator, collection, doc, onSnapshot, query, where, setDoc, deleteDoc, getDoc, getDocs } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import './cloud-sync.js';
 
 const S = globalThis.PartzSync;
@@ -127,6 +127,28 @@ export function createCloud({ config, api = '', emulator = null, onData, onUser,
     signOut: () => signOut(auth),
     push,
     call,
+    /** Vídeo do Descobrir: sem o Storage do Firebase (plano pago), o arquivo vai para o banco em pedaços de 700 KB. */
+    async uploadVideo(vid, blob, onProgress) {
+      const SIZE = 700000, n = Math.ceil(blob.size / SIZE);
+      for (let i = 0; i < n; i++) {
+        const part = new Uint8Array(await blob.slice(i * SIZE, (i + 1) * SIZE).arrayBuffer());
+        let bin = ''; for (let j = 0; j < part.length; j += 0x8000) bin += String.fromCharCode.apply(null, part.subarray(j, j + 0x8000));
+        await setDoc(doc(fs, 'videoChunks', `${vid}_${i}`), { vid, i, n, owner: uid, data: btoa(bin) });
+        onProgress && onProgress(i + 1, n);
+      }
+      return n;
+    },
+    async loadVideo(vid, type = 'video/mp4') {
+      const snap = await getDocs(query(collection(fs, 'videoChunks'), where('vid', '==', vid)));
+      const parts = []; snap.forEach(d => parts.push(d.data()));
+      if (!parts.length) return null;
+      parts.sort((a, b) => a.i - b.i);
+      return new Blob(parts.map(p => Uint8Array.from(atob(p.data), c => c.charCodeAt(0))), { type });
+    },
+    async deleteVideo(vid) {
+      const snap = await getDocs(query(collection(fs, 'videoChunks'), where('vid', '==', vid)));
+      await Promise.allSettled(snap.docs.map(d => deleteDoc(d.ref)));
+    },
     /** Lê um documento avulso que a pessoa pode ver sem estar na lista (ex.: link de orçamento). */
     async fetchDoc(coll, id) { const s = await getDoc(doc(fs, coll, id)); return s.exists() ? { ...s.data(), id: s.id } : null; },
     /** Mantém um documento avulso sempre atualizado (ex.: orçamento aberto por quem vai pagar). */

@@ -216,6 +216,21 @@ async function authUser(email, password) {
   check(/Oficina do Carlão/.test(qt) && /204,90/.test(qt), '13. orçamento abre sem conta, com o total');
   check(!/(^|[^0-9])98,00/.test(qt) && /198,00/.test(qt), '13. quem paga não vê o preço parceiro da peça');
 
+  // 14. vídeo do Descobrir: oficina aprovada envia (em pedaços) e o cliente assiste
+  const sent = await m.evaluate(async () => {
+    const bytes = new Uint8Array(1800000); for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 31) % 251;
+    const n = await cloud.uploadVideo('vtest', new Blob([bytes], { type: 'video/mp4' }));
+    DB.videos.push({ id: 'vtest', authorId: me().id, mechanicId: me().id, authorName: 'Oficina do Carlão', productId: 'p1', hook: 'Teste', caption: '', likes: 0, hue: 40, icon: '🎬', hasFile: true, createdAt: Date.now(), mime: 'video/mp4', chunks: n, size: bytes.length });
+    const r = await save(); return { n, failed: r.failed };
+  });
+  check(sent.n === 3 && sent.failed === 0, `14. vídeo de 1,8 MB enviado em ${sent.n} pedaços`);
+  const viewer = await ctx();
+  await viewer.goto(APP + '#inicio'); await viewer.waitForTimeout(3000);
+  const back = await viewer.evaluate(async () => { const b = await cloud.loadVideo('vtest', 'video/mp4'); const a = new Uint8Array(await b.arrayBuffer()); let ok = a.length === 1800000; for (let i = 0; ok && i < a.length; i += 9973) ok = a[i] === (i * 31) % 251; return { size: a.length, ok, listed: DB.videos.some(v => v.id === 'vtest') }; });
+  check(back.ok && back.listed, `14. visitante sem conta vê o vídeo no feed e baixa igualzinho (${back.size} bytes)`);
+  const cliUp = await viewer.evaluate(async () => { try { await cloud.uploadVideo('vx', new Blob([new Uint8Array(10)])); return 'enviou'; } catch (e) { return e.code; } });
+  check(cliUp !== 'enviou', '14. quem não é loja/oficina aprovada não consegue enviar vídeo');
+
   await browser.close(); srv.close(); web.close();
   console.log(errors.length ? 'ERRORS: ' + JSON.stringify(errors, null, 1) : 'ERRORS: none');
   process.exit(errors.length ? 1 : 0);

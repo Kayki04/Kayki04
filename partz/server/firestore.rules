@@ -153,6 +153,13 @@ service cloud.firestore {
       allow create: if (role() in ['lojista', 'mecanico']) && approved() && incoming().authorId == uid();
       allow update, delete: if isAdmin() || (signedIn() && resource.data.authorId == uid());
     }
+    // Pedaços dos vídeos do Descobrir (até 1 MB cada). Todo mundo assiste; só quem postou apaga.
+    match /videoChunks/{id} {
+      allow read: if true;
+      allow create: if (role() in ['lojista', 'mecanico']) && approved() && incoming().owner == uid()
+        && incoming().data is string && incoming().data.size() <= 1000000;
+      allow delete: if isAdmin() || (signedIn() && resource.data.owner == uid());
+    }
     match /sponsorBuys/{id} {
       allow read: if isAdmin() || (role() == 'lojista' && resource.data.storeId == myStore());
       allow create: if isAdmin();   // o Patrocinado é liberado pelo dono depois do pagamento

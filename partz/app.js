@@ -2373,19 +2373,20 @@ VIEWS.descobrir = (_, u) => {
   <div class="feed-top"><span class="wordmark">DESCOBRIR</span>${canPost ? `<a class="btn sm primary" href="#postar-video">${ico('plus')} Postar</a>` : ''}</div>`,
     after: setupFeed };
 };
-let feedObs = null;
+let feedObs = null, feedNear = null;
 function setupFeed() {
   const feed = $('#feed'); if (!feed) return;
-  $$('video[data-vid]').forEach(async el => { const url = await getVideoURL(el.dataset.vid); if (url) { el.src = url; el.muted = ui.muted; } });
-  feedObs && feedObs.disconnect();
+  const load = async el => { if (el.dataset.loading) return; el.dataset.loading = '1'; const url = await getVideoURL(el.dataset.vid); if (url && el.isConnected) { el.src = url; el.muted = ui.muted; if (el.dataset.want) el.play().catch(() => {}); } };
+  feedObs && feedObs.disconnect(); feedNear && feedNear.disconnect();
+  if (ONLINE && 'IntersectionObserver' in window) { feedNear = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { const v = e.target.querySelector('video[data-vid]'); if (v) load(v); } }), { root: feed, rootMargin: '100% 0px' }); $$('.clip', feed).forEach(c => feedNear.observe(c)); }
+  else $$('video[data-vid]').forEach(load);
   if ('IntersectionObserver' in window) {
-    feedObs = new IntersectionObserver(es => es.forEach(e => { const v = e.target.querySelector('video'); if (!v) return; if (e.isIntersecting) { v.play().catch(() => {}); } else v.pause(); }), { root: feed, threshold: 0.6 });
+    feedObs = new IntersectionObserver(es => es.forEach(e => { const v = e.target.querySelector('video'); if (!v) return; if (e.isIntersecting) { v.dataset.want = '1'; v.play().catch(() => {}); } else { delete v.dataset.want; v.pause(); } }), { root: feed, threshold: 0.6 });
     $$('.clip', feed).forEach(c => feedObs.observe(c));
   }
 }
 VIEWS['postar-video'] = (_, u) => {
   if (!u.approved) return VIEWS.aguardando('', u);
-  if (ONLINE) return `<div class="view stack lg">${backBtn('descobrir', 'Descobrir')}<div class="pagehead"><h1>Postar vídeo</h1><p class="muted">O envio de vídeos para todo mundo ver chega na próxima versão. Até lá, mande o vídeo para o Partz pelo WhatsApp que a gente publica.</p></div><a class="btn good block" href="${waLink(CONFIG.PARTZ_WHATSAPP, 'Olá, Partz! Quero publicar um vídeo no Descobrir.')}" target="_blank" rel="noopener">${ico('chat')} Mandar vídeo pelo WhatsApp</a></div>`;
   return `<div class="view">
     ${backBtn('descobrir', 'Descobrir')}
     <div class="pagehead"><h1>Postar vídeo</h1><p class="muted">De 30 a 60 segundos. Mostre o produto funcionando: limpeza, antes e depois, instalação.</p></div>
@@ -2407,17 +2408,59 @@ async function submitVideo(form) {
   if (dur && dur > 61) return err(`O vídeo tem ${Math.round(dur)} s. O máximo é 60 s.`);
   if (dur && dur < 10) return err(`O vídeo tem ${Math.round(dur)} s. Grave pelo menos 30 s mostrando o produto.`);
   const id = uid('v');
+  let extra = {};
+  if (ONLINE) {
+    const prog = m => { const el = $('#v-dur'); if (el) el.textContent = m; };
+    let blob = file;
+    if (blob.size > VID_MAX) {
+      prog('Deixando o vídeo mais leve… leva mais ou menos o tempo do vídeo. Não feche esta tela.');
+      blob = await shrinkVideo(file, p => prog(`Deixando o vídeo mais leve… ${Math.round(p * 100)}%`)).catch(e => { console.warn(e); return null; });
+    }
+    if (!blob || blob.size > VID_MAX) { prog(''); return err(`Vídeo muito pesado para enviar${blob ? ` (${(blob.size / 1e6).toFixed(0)} MB)` : ''}. Grave de novo em 720p (iPhone: Ajustes → Câmera → Gravar Vídeo → 720p) ou com menos de 60 s.`); }
+    try { const n = await cloud.uploadVideo(id, blob, (i, n) => prog(`Enviando o vídeo… ${Math.round(i / n * 100)}%`)); extra = { mime: blob.type || 'video/mp4', chunks: n, size: blob.size }; }
+    catch (e) { prog(''); return err('Não deu para enviar o vídeo: ' + (e.code === 'permission-denied' ? 'seu cadastro precisa estar aprovado.' : 'confira a internet e tente de novo.')); }
+    prog('Vídeo enviado.');
+  }
   await putVideo(id, file);
   const s = u.role === 'lojista' ? storeById(u.storeId) : null;
-  DB.videos.push({ id, authorId: u.id, storeId: s ? s.id : null, mechanicId: u.role === 'mecanico' ? u.id : null, authorName: s ? s.name : u.workshop, productId: form.productId.value, hook: esc(form.hook.value.trim()), caption: form.caption.value.trim(), likes: 0, hue: 40, icon: '🎬', hasFile: true, createdAt: now() });
+  DB.videos.push({ id, authorId: u.id, storeId: s ? s.id : null, mechanicId: u.role === 'mecanico' ? u.id : null, authorName: s ? s.name : u.workshop, productId: form.productId.value, hook: esc(form.hook.value.trim()), caption: form.caption.value.trim(), likes: 0, hue: 40, icon: '🎬', hasFile: true, createdAt: now(), ...extra });
   save(); toast(`${ico('check')} Vídeo publicado`); go('descobrir');
 }
 function videoDuration(file) { return new Promise(res => { try { const v = document.createElement('video'); v.preload = 'metadata'; v.onloadedmetadata = () => { res(v.duration); URL.revokeObjectURL(v.src); }; v.onerror = () => res(0); v.src = URL.createObjectURL(file); } catch (e) { res(0); } }); }
 let idb = null;
 function openIDB() { return new Promise(res => { if (idb) return res(idb); try { const r = indexedDB.open('partz-media', 1); r.onupgradeneeded = () => r.result.createObjectStore('videos'); r.onsuccess = () => { idb = r.result; res(idb); }; r.onerror = () => res(null); } catch (e) { res(null); } }); }
 async function putVideo(id, blob) { vidCache[id] = URL.createObjectURL(blob); const d = await openIDB(); if (!d) return; try { d.transaction('videos', 'readwrite').objectStore('videos').put(blob, id); } catch (e) {} }
+/* Vídeos no modo online: até 12 MB vão direto; maiores são regravados em 540p antes de enviar. */
+const VID_MAX = 12e6;
+function shrinkVideo(file, onProgress) {
+  return new Promise((resolve, reject) => {
+    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return reject(new Error('sem MediaRecorder'));
+    const v = document.createElement('video'); v.playsInline = true; v.preload = 'auto';
+    const url = URL.createObjectURL(file); v.src = url;
+    v.onerror = () => reject(new Error('vídeo ilegível'));
+    v.onloadedmetadata = async () => {
+      const scale = Math.min(1, 540 / Math.min(v.videoWidth, v.videoHeight));
+      const w = Math.round(v.videoWidth * scale / 2) * 2, h = Math.round(v.videoHeight * scale / 2) * 2;
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d');
+      const stream = cv.captureStream(30);
+      try { const ac = new (window.AudioContext || window.webkitAudioContext)(); const src = ac.createMediaElementSource(v), dst = ac.createMediaStreamDestination(); src.connect(dst); dst.stream.getAudioTracks().forEach(t => stream.addTrack(t)); } catch (e) {}
+      const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+      const rec = new MediaRecorder(stream, { mimeType: type || undefined, videoBitsPerSecond: 1200000, audioBitsPerSecond: 64000 });
+      const parts = []; rec.ondataavailable = e => e.data && e.data.size && parts.push(e.data);
+      rec.onstop = () => { URL.revokeObjectURL(url); resolve(new Blob(parts, { type: (type || 'video/mp4').split(';')[0] })); };
+      const draw = () => { if (v.ended || v.paused) return; g.drawImage(v, 0, 0, w, h); onProgress && v.duration && onProgress(Math.min(1, v.currentTime / v.duration)); requestAnimationFrame(draw); };
+      v.onended = () => setTimeout(() => rec.state !== 'inactive' && rec.stop(), 200);
+      rec.start(1000);
+      try { await v.play(); draw(); } catch (e) { if (rec.state !== 'inactive') rec.stop(); reject(e); }
+    };
+  });
+}
 async function getVideoURL(id) {
   if (vidCache[id]) return vidCache[id];
+  const meta = DB.videos.find(x => x.id === id);
+  if (ONLINE && cloud && meta && meta.chunks) {
+    try { const b = await cloud.loadVideo(id, meta.mime); if (b) return (vidCache[id] = URL.createObjectURL(b)); } catch (e) { console.warn('[partz] vídeo', e); }
+  }
   const d = await openIDB(); if (!d) return null;
   return new Promise(res => { try { const r = d.transaction('videos').objectStore('videos').get(id); r.onsuccess = () => { if (r.result) { vidCache[id] = URL.createObjectURL(r.result); res(vidCache[id]); } else res(null); }; r.onerror = () => res(null); } catch (e) { res(null); } });
 }
@@ -2577,7 +2620,7 @@ const ACTIONS = {
     Object.assign(p, { name: $('#ap-name').value.trim() || p.name, priceMec: mec, priceCli: cli, tier: $('#ap-tier').value, inStock: $('#ap-stock').checked, hidden: $('#ap-hidden').checked, sponsored: $('#ap-sponsored').checked });
     save(); modal(''); render(); toast(`${ico('check')} Peça salva`);
   },
-  'video-del': el => { DB.videos = DB.videos.filter(v => v.id !== el.dataset.id); save(); render(); toast('Vídeo tirado do ar'); },
+  'video-del': el => { const id = el.dataset.id; DB.videos = DB.videos.filter(v => v.id !== id); save(); if (ONLINE && cloud) cloud.deleteVideo(id); render(); toast('Vídeo tirado do ar'); },
   'cfg-save': () => {
     const cfg = {}, err = $('#cfg-err');
     for (const [k, l, , , back] of CONFIG_FIELDS) {
