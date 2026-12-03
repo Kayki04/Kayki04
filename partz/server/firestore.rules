@@ -42,7 +42,7 @@ service cloud.firestore {
             && incoming().get('blocked', false) == false
             && (!('storeId' in incoming()) || ownsStore(incoming().storeId)));
       allow update: if isAdmin()
-        || (signedIn() && id == uid() && keeps(['id', 'role', 'approved', 'blocked', 'storeId', 'createdAt']));
+        || (signedIn() && id == uid() && keeps(['id', 'role', 'approved', 'approvedAt', 'blocked', 'storeId', 'createdAt']));
       allow delete: if isAdmin();
     }
     match /userPrivate/{id} {
@@ -64,7 +64,7 @@ service cloud.firestore {
       allow update: if isAdmin()
         // a própria loja: dados, horário, modo de entrega
         || (signedIn() && resource.data.ownerUid == uid()
-            && keeps(['ownerUid', 'approved', 'blocked', 'ratingSum', 'ratingCount', 'sponsorUntil']) && penaltiesOk())
+            && keeps(['ownerUid', 'approved', 'approvedAt', 'blocked', 'ratingSum', 'ratingCount', 'sponsorUntil']) && penaltiesOk())
         // motoboy registrando atraso na entrega
         || (role() == 'motoboy' && approved() && only(['lateLog', 'turboLate', 'turboLost']) && penaltiesOk())
         // cliente avaliando: soma uma nota de 1 a 5

@@ -12,6 +12,11 @@ const CONFIG = {
   PARTZ_WHATSAPP: '5521987368226',   // WhatsApp comercial do Partz: aprovações, dúvidas, senha esquecida
   FEE_OWN: 0.095,                    // taxa do Partz quando a loja entrega (ou o cliente retira)
   FEE_PARTZ: 0.135,                  // taxa do Partz quando a entrega é pelo motoboy do Partz
+  CARD_EXTRA: 0.01,                  // no cartão a loja paga +1% (o resto do custo do cartão o Partz paga)
+  PROMO_DAYS: 50,                    // loja nova: X dias sem taxa do Partz a partir da aprovação (paga só o custo do pagamento)
+  PIX_COST: 1.99,                    // custo do PIX na Asaas por venda (usado na promoção)
+  CARD_COST_PCT: 0.0299,             // custo do cartão na Asaas (usado na promoção)
+  CARD_COST_FIXED: 0.49,
   SPONSOR_DAILY: 5,                  // R$ por dia de Patrocinado
   TURBO_MAX_LATE: 3,                 // atrasos em entregas TURBO até perder o selo
   SPONSOR_MIN_RATING: 4.3,           // abaixo disso o Patrocinado fica suspenso
@@ -91,7 +96,14 @@ const RULES = {
   canSeePartnerPrice: u => !!(u && u.role === 'mecanico' && u.approved),
   priceFor: (p, u) => RULES.canSeePartnerPrice(u) ? p.priceMec : p.priceCli,
   feeRate: mode => mode === 'partz' ? CONFIG.FEE_PARTZ : CONFIG.FEE_OWN,
-  platformFee: (subtotal, mode) => round2(subtotal * RULES.feeRate(mode)),
+  /* Taxa do Partz no pedido. Loja nos primeiros PROMO_DAYS dias depois da aprovação: só o custo do pagamento (PIX ou cartão).
+     Depois: PIX taxa normal; cartão taxa normal + CARD_EXTRA. */
+  promoUntil: s => (s && s.approvedAt ? s.approvedAt + CONFIG.PROMO_DAYS * DAY : 0),
+  inPromo: (s, t = Date.now()) => t < RULES.promoUntil(s),
+  platformFee(subtotal, mode, pay = 'pix', store = null, deliveryFee = 0, t = Date.now()) {
+    if (RULES.inPromo(store, t)) return pay === 'cartao' ? round2((subtotal + deliveryFee) * CONFIG.CARD_COST_PCT + CONFIG.CARD_COST_FIXED) : CONFIG.PIX_COST;
+    return round2(subtotal * (RULES.feeRate(mode) + (pay === 'cartao' ? CONFIG.CARD_EXTRA : 0)));
+  },
   deliveryFee: (mode, distKm) => mode === 'partz' ? round2(CONFIG.DELIVERY_BASE + CONFIG.DELIVERY_PER_KM * distKm) : 0,
   effectiveTier: (p, s) => (p.tier === 'turbo' && s && s.turboLost) ? 'rapido' : p.tier,
   slowestTier: tiers => tiers.reduce((a, t) => TIER_ORDER.indexOf(t) > TIER_ORDER.indexOf(a) ? t : a, 'turbo'),
@@ -1013,7 +1025,7 @@ VIEWS.termos = () => {
     <div class="pagehead"><h1>Termos de uso e privacidade</h1><p class="muted small">Última atualização: dezembro de 2026</p></div>
     ${sec('1. O que é o Partz', ['O Partz é uma plataforma que liga quem precisa de autopeças (clientes e oficinas) a lojas de autopeças e a motoboys parceiros. O Partz não fabrica nem vende as peças: quem vende é a loja, que responde pelo produto, pela nota fiscal e pela garantia.'])}
     ${sec('2. Cadastro', ['Você precisa informar dados verdadeiros. A conta é pessoal e a senha é sua responsabilidade. Lojas, oficinas e motoboys passam por aprovação do Partz antes de vender, ver o Preço Parceiro ou fazer entregas. O Partz pode bloquear contas com uso indevido ou fraude.'])}
-    ${sec('3. Compras, pagamento e taxas', [`O pagamento é feito no app por PIX ou cartão, processado pela Asaas, parceira de pagamentos. O valor da loja é repassado a ela já descontada a taxa do Partz (${pct(CONFIG.FEE_OWN)} com entrega da loja ou retirada; ${pct(CONFIG.FEE_PARTZ)} com entrega pelo Partz). A taxa de entrega aparece antes de você pagar.`, `Se a loja não aceitar o pedido em ${CONFIG.ACCEPT_MIN} minutos, ele é cancelado e o valor volta para você.`])}
+    ${sec('3. Compras, pagamento e taxas', [`O pagamento é feito no app por PIX ou cartão, processado pela Asaas, parceira de pagamentos. O valor da loja é repassado a ela já descontada a taxa do Partz (${pct(CONFIG.FEE_OWN)} com entrega da loja ou retirada; ${pct(CONFIG.FEE_PARTZ)} com entrega pelo Partz; no cartão, mais ${pct(CONFIG.CARD_EXTRA)}). Lojas novas têm ${CONFIG.PROMO_DAYS} dias sem taxa do Partz a partir da aprovação, pagando só o custo do pagamento (PIX ou cartão). A taxa de entrega aparece antes de você pagar.`, `Se a loja não aceitar o pedido em ${CONFIG.ACCEPT_MIN} minutos, ele é cancelado e o valor volta para você.`])}
     ${sec('4. Trocas e devoluções', [`Se a peça não servir, você pode pedir a troca ou o dinheiro de volta em até ${CONFIG.RETURN_DAYS} dias depois de receber, pelo próprio pedido no app. A peça precisa voltar sem uso e na embalagem. Esse prazo não tira nenhum direito que o Código de Defesa do Consumidor já garante.`])}
     ${sec('5. Quais dados guardamos e por quê', ['Nome, CPF ou CNPJ, WhatsApp, endereço de entrega, veículos cadastrados e, se você permitir, sua localização. Usamos esses dados para criar sua conta, mostrar as peças certas para o seu veículo, calcular a entrega, processar o pagamento, emitir comprovantes e evitar fraude.', 'Lojas e oficinas também informam dados do negócio e, para receber, dados exigidos pela parceira de pagamentos.'])}
     ${sec('6. Com quem compartilhamos', ['Só o necessário para o pedido acontecer: a loja vê seu nome, telefone e endereço de entrega; o motoboy vê o endereço e o código de entrega; a Asaas recebe nome e CPF/CNPJ de quem paga. Os dados ficam guardados no Google Firebase. Não vendemos seus dados.', 'O Preço Parceiro (preço para oficinas) só é mostrado para oficinas aprovadas.'])}
@@ -1398,7 +1410,7 @@ function createOrder({ buyer, store, lines, address, pay, quoteId = null, pickup
   const o = {
     id: 'o' + seq, code: '#' + seq, buyerId: buyer.id, buyerName: buyer.role === 'mecanico' ? buyer.workshop : buyer.name, buyerRole: buyer.role, buyerPhone: buyer.whatsapp || '',
     storeId: store.id, items: lines.map(l => ({ pid: l.pid, name: l.name, qty: l.qty, unit: l.unit, icon: l.icon, hue: l.hue })),
-    subtotal, deliveryMode: mode, deliveryFee, dist, fee: RULES.platformFee(subtotal, mode), pay, status: 'novo', createdAt: t,
+    subtotal, deliveryMode: mode, deliveryFee, dist, fee: RULES.platformFee(subtotal, mode, pay, store, deliveryFee, t), pay, status: 'novo', createdAt: t,
     promisedMin: TIERS[tier].min, tier, address: { ...address }, courierId: null, history: [{ s: 'novo', t }], late: false, rated: 0, quoteId,
     deliveryCode: newCode(), installments: pay === 'cartao' ? Math.min(ui.inst || 1, installments(subtotal + deliveryFee)) : 1, total: round2(subtotal + deliveryFee)
   };
@@ -1750,10 +1762,12 @@ function lojaConfig(s, orders) {
     <div class="card stack"><p class="label">Horário de funcionamento</p>
       ${hrow('wk', 'Seg a sex')}${hrow('sat', 'Sábado')}${hrow('sun', 'Domingo')}
       <p class="small muted">Fora do horário a loja fecha sozinha na busca. O botão Aberta/Fechada no topo serve para fechar antes, num imprevisto.</p></div>
+    ${RULES.inPromo(s) ? `<div class="banner good">${ico('zap')}<div class="small"><b>Sem taxa do Partz até ${dateShort(RULES.promoUntil(s))}.</b> Nos primeiros ${CONFIG.PROMO_DAYS} dias você paga só o custo do pagamento: ${brl(CONFIG.PIX_COST)} por venda no PIX, ${pct(CONFIG.CARD_COST_PCT)} + ${brl(CONFIG.CARD_COST_FIXED)} no cartão.</div></div>`
+      : !s.approved ? `<div class="banner info">${ico('zap')}<div class="small">Quando a loja for aprovada, você ganha <b>${CONFIG.PROMO_DAYS} dias sem taxa do Partz</b>: paga só o custo do PIX ou do cartão.</div></div>` : ''}
     <div class="card stack"><p class="label">Como você entrega?</p>
       <div class="seg" role="radiogroup" style="grid-auto-flow:row">
-        <label><input type="radio" name="dmode" value="propria" ${s.deliveryMode === 'propria' ? 'checked' : ''} data-act-change="dmode"><span><b>Entrega própria</b><span class="small muted">Seu motoboy ou retirada no balcão · taxa Partz ${pct(CONFIG.FEE_OWN)}</span></span></label>
-        <label><input type="radio" name="dmode" value="partz" ${s.deliveryMode === 'partz' ? 'checked' : ''} data-act-change="dmode"><span><b>Entrega pelo Partz</b><span class="small muted">Motoboy parceiro · taxa Partz ${pct(CONFIG.FEE_PARTZ)} + entrega paga pelo cliente</span></span></label>
+        <label><input type="radio" name="dmode" value="propria" ${s.deliveryMode === 'propria' ? 'checked' : ''} data-act-change="dmode"><span><b>Entrega própria</b><span class="small muted">Seu motoboy ou retirada no balcão · taxa Partz ${pct(CONFIG.FEE_OWN)} no PIX, ${pct(CONFIG.FEE_OWN + CONFIG.CARD_EXTRA)} no cartão</span></span></label>
+        <label><input type="radio" name="dmode" value="partz" ${s.deliveryMode === 'partz' ? 'checked' : ''} data-act-change="dmode"><span><b>Entrega pelo Partz</b><span class="small muted">Motoboy parceiro · taxa Partz ${pct(CONFIG.FEE_PARTZ)} no PIX, ${pct(CONFIG.FEE_PARTZ + CONFIG.CARD_EXTRA)} no cartão + entrega paga pelo cliente</span></span></label>
       </div>
       <p class="small muted">Vale para os próximos pedidos. Na entrega pelo Partz o cliente paga ${brl(CONFIG.DELIVERY_BASE)} + ${brl(CONFIG.DELIVERY_PER_KM)} por km. O cliente também pode escolher retirar na loja.</p></div>
     <div class="card stack"><p class="label">Selo TURBO (30 min)</p>
@@ -2095,6 +2109,8 @@ const phoneOf = u => u.role === 'lojista' ? ((storeById(u.storeId) || {}).whatsa
 const CONFIG_FIELDS = [
   ['FEE_OWN', 'Taxa do Partz: loja entrega ou cliente retira', '%', v => round2(v * 100), v => v / 100],
   ['FEE_PARTZ', 'Taxa do Partz: entrega pelo motoboy do Partz', '%', v => round2(v * 100), v => v / 100],
+  ['CARD_EXTRA', 'A mais no cartão (a loja paga)', '%', v => round2(v * 100), v => v / 100],
+  ['PROMO_DAYS', 'Loja nova: dias sem taxa do Partz depois da aprovação', 'dias'],
   ['SPONSOR_DAILY', 'Patrocinado: preço por dia', 'R$'],
   ['DELIVERY_BASE', 'Entrega Partz: valor fixo', 'R$'],
   ['DELIVERY_PER_KM', 'Entrega Partz: por km', 'R$'],
@@ -3059,7 +3075,7 @@ const ACTIONS = {
   },
   'run-pickup': el => { const o = DB.orders.find(x => x.id === el.dataset.id); setStatus(o, 'em_rota'); save(); notifyOrder(o.id); render(); },
   'run-deliver': el => finishDelivery(el.dataset.id),
-  approve: el => { const u = userById(el.dataset.id); u.approved = true; if (u.role === 'lojista') storeById(u.storeId).approved = true; save(); render(); toast(`${ico('check')} Aprovado. Avise pelo WhatsApp.`); },
+  approve: el => { const u = userById(el.dataset.id); u.approved = true; u.approvedAt = u.approvedAt || now(); if (u.role === 'lojista') { const st = storeById(u.storeId); st.approved = true; st.approvedAt = st.approvedAt || now(); } save(); render(); toast(`${ico('check')} Aprovado. Avise pelo WhatsApp.`); },
   reject: el => { const u = userById(el.dataset.id); if (u.role === 'lojista') DB.stores = DB.stores.filter(s => s.id !== u.storeId); DB.users = DB.users.filter(x => x !== u); save(); render(); },
   'sim-late': el => {
     const s = storeById(el.dataset.id); s.lateLog = (s.lateLog || []).concat(now()); s.turboLate = (s.turboLate || 0) + 1;

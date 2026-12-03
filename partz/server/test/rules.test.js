@@ -183,3 +183,8 @@ test('avisos: cada um guarda o endereço de aviso do próprio aparelho; ninguém
   await assertFails(deleteDoc(d(as('cli'), 'pushTokens/abc')));
   await assertSucceeds(deleteDoc(d(as('loj'), 'pushTokens/abc')));
 });
+
+test('promoção: a loja não muda a própria data de aprovação (não estica os dias de taxa zero)', async () => {
+  await assertFails(updateDoc(d(as('loj'), 'stores/s1'), { approvedAt: 9e12 }));
+  await assertSucceeds(updateDoc(d(as('dono', OWNER), 'stores/s1'), { approvedAt: 1 }));
+});

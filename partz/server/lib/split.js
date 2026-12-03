@@ -47,7 +47,7 @@ function fit(shares, total, fee, cfg) {
 function orderSplit(order, storeWalletId, cfg) {
   const subtotal = r2(order.subtotal), deliveryFee = r2(order.deliveryFee || 0);
   const total = r2(subtotal + deliveryFee);
-  const partzFee = r2(subtotal * feeRate(order.deliveryMode, cfg));
+  const partzFee = order.fee !== undefined ? r2(order.fee) : r2(subtotal * feeRate(order.deliveryMode, cfg));
   const fee = gatewayFee(order.pay, total, cfg);
   const r = fit([{ walletId: storeWalletId, fixedValue: r2(subtotal - partzFee) }], total, fee, cfg);
   return { total, partzFee, gatewayFee: fee, courierOwed: order.deliveryMode === 'partz' ? deliveryFee : 0, ...r };
@@ -61,7 +61,7 @@ function quoteSplit({ parts, mechanicWalletId, mechanicShare, pay }, cfg) {
   const byWallet = new Map();
   let total = 0, partzFee = 0, courierOwed = 0;
   for (const p of parts) {
-    const amount = r2(p.amount), fee = r2(amount * feeRate(p.deliveryMode, cfg));
+    const amount = r2(p.amount), fee = p.fee !== undefined ? r2(p.fee) : r2(amount * feeRate(p.deliveryMode, cfg));
     partzFee = r2(partzFee + fee);
     total = r2(total + amount + (p.deliveryFee || 0));
     if (p.deliveryMode === 'partz') courierOwed = r2(courierOwed + (p.deliveryFee || 0));

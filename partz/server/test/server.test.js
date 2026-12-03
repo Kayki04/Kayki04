@@ -236,3 +236,33 @@ test('erro da Asaas vira mensagem legível', async () => {
   const c = asaasClient({ apiKey: 'k', fetchImpl: async () => ({ ok: false, status: 400, text: async () => '{"errors":[{"code":"invalid_value","description":"O valor deve ser maior que zero."}]}' }) });
   await assert.rejects(c.createPayment({}), /O valor deve ser maior que zero/);
 });
+
+/* ---------- taxas: cartão +1%, loja nova com 50 dias de taxa zero ---------- */
+const { platformFee } = require('../lib/pricing');
+const DAYMS = 86400000, T0 = Date.parse('2026-12-02T12:00:00Z');
+test('taxa: PIX 9,5%; cartão 10,5%; loja nova nos 50 dias paga só o custo do PIX ou do cartão', () => {
+  const c = { ...cfg, cardExtra: 0.01, promoDays: 50 };
+  assert.equal(platformFee(100, 'propria', c, 'pix', { approvedAt: T0 - 60 * DAYMS }, 0, T0), 9.5);
+  assert.equal(platformFee(100, 'propria', c, 'cartao', { approvedAt: T0 - 60 * DAYMS }, 0, T0), 10.5);
+  assert.equal(platformFee(100, 'propria', c, 'pix', { approvedAt: T0 - 10 * DAYMS }, 0, T0), 1.99);
+  assert.equal(platformFee(100, 'propria', c, 'cartao', { approvedAt: T0 - 10 * DAYMS }, 0, T0), 3.48); // 2,99% + 0,49
+  assert.equal(platformFee(100, 'propria', c, 'pix', {}, 0, T0), 9.5); // loja sem data de aprovação: taxa normal
+});
+test('promoção no PIX: a loja recebe o valor menos só o custo do PIX; o Partz não fica com nada', async () => {
+  const seed = seedBase(); seed.stores.s1.approvedAt = Date.parse('2026-11-20T12:00:00Z'); seed.stores.s1.deliveryMode = 'propria';
+  const { h, asaas, db } = H(seed);
+  const r = await h.createOrderCharge(CLI, { orderId: 'o1', method: 'pix' });
+  assert.equal(r.total, 139);
+  assert.equal(db.data.orders.o1.fee, 1.99);
+  assert.deepEqual(asaas.calls.find(c => c.name === 'createPayment').args.split, [{ walletId: 'wal_loja', fixedValue: 137.01 }]);
+  assert.equal(db.data.charges.o1.topUp, 0);
+  await h.webhook({ 'asaas-access-token': cfg.webhookToken }, { id: 'evt_p', event: 'PAYMENT_RECEIVED', payment: { id: 'pay_p', externalReference: 'o1', billingType: 'PIX' } });
+  assert.equal(asaas.calls.filter(c => c.name === 'transferToWallet').length, 0);
+});
+test('fora da promoção, no cartão a loja paga 10,5%', async () => {
+  const seed = seedBase(); seed.stores.s1.approvedAt = Date.parse('2026-09-01T12:00:00Z'); seed.stores.s1.deliveryMode = 'propria';
+  const { h, db } = H(seed);
+  await h.createOrderCharge(CLI, { orderId: 'o1', method: 'cartao' });
+  assert.equal(db.data.orders.o1.fee, 14.6); // 139 × 10,5%
+  assert.equal(db.data.charges.o1.topUp, 0);
+});

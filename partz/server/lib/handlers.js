@@ -112,7 +112,7 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
   }
 
   /** Recalcula o pedido com os preços do banco (o celular pode ter mandado valores errados ou adulterados). */
-  async function priceOrder(o, buyer) {
+  async function priceOrder(o, buyer, pay = 'pix') {
     const store = await db.get('stores', o.storeId);
     need(store && store.approved && !store.blocked, 409, 'Loja indisponível.');
     const partner = canSeePartnerPrice(buyer);
@@ -131,7 +131,7 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
     const subtotal = r2(items.reduce((a, i) => a + i.unit * i.qty, 0));
     const mode = o.deliveryMode === 'retirada' ? 'retirada' : (store.deliveryMode === 'propria' ? 'propria' : 'partz');
     const fee = deliveryFee(mode, mode === 'retirada' ? 0 : dist(store, o.address), cfg);
-    return { items, subtotal, deliveryMode: mode, deliveryFee: fee, fee: platformFee(subtotal, mode, cfg), total: r2(subtotal + fee) };
+    return { items, subtotal, deliveryMode: mode, deliveryFee: fee, fee: platformFee(subtotal, mode, cfg, pay, store, fee, now()), total: r2(subtotal + fee) };
   }
 
   /** O pedido é lido do banco e o preço recalculado aqui: nunca vem do celular. */
@@ -142,7 +142,7 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
     need((o.buyerId || o.buyerUid) === user.uid, 403, 'Este pedido não é seu.');
     need(o.status === 'aguardando_pagamento', 409, 'Este pedido não está esperando pagamento.');
     const buyer = { ...(await db.get('users', user.uid) || {}), role: user.role, approved: user.approved, blocked: user.blocked };
-    const priced = await priceOrder(o, buyer);
+    const priced = await priceOrder(o, buyer, method);
     const old = await db.get('charges', orderId);
     if (old && old.paymentId && old.method === method && Math.abs(old.total - priced.total) < 0.01) {
       // Mesmo pedido aberto de novo (ex.: recarregou a página): devolve a mesma cobrança, sem criar outra.
@@ -151,8 +151,13 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
       return again;
     }
     await db.update('orders', orderId, { ...priced, pay: method });
-    const s = orderSplit({ subtotal: priced.subtotal, deliveryFee: priced.deliveryFee, deliveryMode: priced.deliveryMode, pay: method }, await storeWallet(o.storeId), cfg);
-    return charge({ ref: orderId, method, total: s.total, split: s.split, customer: await customerFor(user), description: `Partz pedido ${o.code || orderId}`, extra: { kind: 'order', partzFee: s.partzFee, courierOwed: s.courierOwed, gatewayFee: s.gatewayFee, warnings: s.warnings } });
+    const wallet = await storeWallet(o.storeId);
+    const s = orderSplit({ subtotal: priced.subtotal, deliveryFee: priced.deliveryFee, deliveryMode: priced.deliveryMode, pay: method, fee: priced.fee }, wallet, cfg);
+    // Se a parte do Partz não cobre a taxa da Asaas (ex.: promoção com taxa zero), a divisão corta da loja;
+    // o Partz devolve esse valor à loja do próprio saldo quando o pagamento cair (webhook).
+    const cut = r2(priced.subtotal - priced.fee - ((s.split[0] || {}).fixedValue || 0));
+    const topUp = cfg.gatewayFeePayer !== 'loja' && cut > 0 ? cut : 0;
+    return charge({ ref: orderId, method, total: s.total, split: s.split, customer: await customerFor(user), description: `Partz pedido ${o.code || orderId}`, extra: { kind: 'order', partzFee: s.partzFee, courierOwed: s.courierOwed, gatewayFee: s.gatewayFee, warnings: s.warnings, storeWallet: wallet, topUp } });
   }
 
   /** Orçamento da oficina recalculado com o preço parceiro atual de cada peça. */
@@ -193,7 +198,7 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
     need(Math.abs(pq.total - Number(q.total)) < 0.01, 409, 'Os preços das peças mudaram. Peça um link novo à oficina.');
     const mechWallet = pq.mechanicShare > 0 ? (await walletOf(q.mechanicId)).walletId : null;
     const parts = [];
-    for (const st of pq.stores) parts.push({ storeWalletId: (await walletOf(st.store.ownerUid)).walletId, amount: st.amount, deliveryMode: st.deliveryMode, deliveryFee: st.deliveryFee });
+    for (const st of pq.stores) parts.push({ storeWalletId: (await walletOf(st.store.ownerUid)).walletId, amount: st.amount, deliveryMode: st.deliveryMode, deliveryFee: st.deliveryFee, fee: platformFee(st.amount, st.deliveryMode, cfg, method, st.store, st.deliveryFee, now()) });
     const s = quoteSplit({ parts, mechanicWalletId: mechWallet, mechanicShare: pq.mechanicShare, pay: method }, cfg);
     const c = await asaas.createCustomer({ name: String(name).trim(), cpfCnpj: digits(cpfCnpj), externalReference: `quote:${quoteId}` });
     return charge({ ref: `quote_${quoteId}`, method, total: s.total, split: s.split, customer: c.id, description: `Orçamento ${pq.mech.workshop || ''}`.trim(), extra: { kind: 'quote', quoteId, partzFee: s.partzFee, courierOwed: s.courierOwed, gatewayFee: s.gatewayFee, warnings: s.warnings } });
@@ -211,7 +216,7 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
       await db.set('orders', id, {
         id, code: '#' + String(t).slice(-6), buyerId: q.mechanicId, buyerName: mech.workshop || mech.name || '', buyerRole: 'mecanico', buyerPhone: '',
         storeId: st.storeId, items: st.lines.map(({ tier: _t, ...l }) => l), subtotal, deliveryMode: st.deliveryMode, deliveryFee: st.deliveryFee,
-        dist: r2(dist(st.store, address)), fee: platformFee(subtotal, st.deliveryMode, cfg), pay, status: 'novo', createdAt: t, paidAt: t,
+        dist: r2(dist(st.store, address)), fee: platformFee(subtotal, st.deliveryMode, cfg, pay, st.store, st.deliveryFee, t), pay, status: 'novo', createdAt: t, paidAt: t,
         promisedMin: TIER_MIN[tier], tier, address, courierId: null, history: [{ s: 'novo', t }], late: false, rated: 0, quoteId,
         deliveryCode: newCode(), installments: 1, total: r2(subtotal + st.deliveryFee)
       });
@@ -236,6 +241,11 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
       if (cur && !isQuote && cur.status === 'aguardando_pagamento') {
         // o relógio da loja (aceitar em X minutos) e o prazo de entrega contam a partir do pagamento
         await db.update(col, id, { status: 'novo', paidAt: t, createdAt: t, orderedAt: cur.createdAt || t, paymentId: p.id, pay, history: [...(cur.history || []), { s: 'novo', t }] });
+        const ch = await db.get('charges', ref);
+        if (ch && ch.topUp > 0 && ch.storeWallet && !ch.topUpId) {
+          try { const tr = await asaas.transferToWallet({ walletId: ch.storeWallet, value: r2(ch.topUp), description: `Partz paga a taxa do pagamento ${cur.code || id}` }); await db.update('charges', ref, { topUpId: tr.id }); }
+          catch (e) { await db.update('charges', ref, { topUpError: String(e.message || e).slice(0, 200) }); }
+        }
       }
       if (cur && isQuote && cur.status === 'aberto') {
         const orderIds = await quoteOrders(id, cur, pay);

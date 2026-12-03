@@ -12,7 +12,14 @@ function km(a, b) {
 const hasPos = p => p && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng));
 const dist = (a, b) => (hasPos(a) && hasPos(b) ? km({ lat: +a.lat, lng: +a.lng }, { lat: +b.lat, lng: +b.lng }) : 0);
 const deliveryFee = (mode, d, cfg) => (mode === 'partz' ? r2(cfg.deliveryBase + cfg.deliveryPerKm * d) : 0);
-const platformFee = (subtotal, mode, cfg) => r2(subtotal * feeRate(mode, cfg));
+const DAY = 86400000;
+/* Igual a RULES.platformFee do app: loja nos primeiros promoDays dias depois da aprovação paga só o custo do
+   pagamento (PIX ou cartão); depois, taxa normal (+ cardExtra no cartão). */
+const inPromo = (store, cfg, t = Date.now()) => !!(store && store.approvedAt && t < store.approvedAt + (cfg.promoDays ?? 50) * DAY);
+function platformFee(subtotal, mode, cfg, pay = 'pix', store = null, delivery = 0, t = Date.now()) {
+  if (inPromo(store, cfg, t)) return pay === 'cartao' ? r2((subtotal + delivery) * cfg.asaasCardPct + cfg.asaasCardFixed) : r2(cfg.asaasPixFixed);
+  return r2(subtotal * (feeRate(mode, cfg) + (pay === 'cartao' ? (cfg.cardExtra ?? 0.01) : 0)));
+}
 const canSeePartnerPrice = u => !!(u && u.role === 'mecanico' && u.approved && !u.blocked);
 
-module.exports = { km, dist, deliveryFee, platformFee, canSeePartnerPrice };
+module.exports = { km, dist, deliveryFee, platformFee, inPromo, canSeePartnerPrice };
