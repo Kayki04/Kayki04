@@ -33,7 +33,7 @@ O Firebase fica no plano grátis (Spark) só com **banco de dados e login**. O s
 4. **Render:** entre em render.com com o GitHub → **New → Blueprint** → escolha o repositório `Kayki04`. Ele lê o `render.yaml` e pede 3 valores:
    - `ASAAS_API_KEY`: a chave do sandbox;
    - `FIREBASE_SERVICE_ACCOUNT`: abra o `.json` e cole o conteúdo inteiro;
-   - `ALLOWED_ORIGINS`: o endereço do site, por exemplo `https://ipartz.web.app`.
+   - `ALLOWED_ORIGINS`: o endereço do site, por exemplo `https://ipartz.kaykirodrigues2k.workers.dev`.
    As senhas `ASAAS_WEBHOOK_TOKEN` e `PARTZ_SECRET_KEY` o Render gera sozinho.
 5. **Teste:** abra `https://partz-server.onrender.com/health` (o endereço exato aparece no Render). Deve mostrar `"ok":true` e `"asaas":"sandbox"`.
 6. **Webhook na Asaas:** em **Integrações → Webhooks**, URL `https://SEU-ENDERECO.onrender.com/asaas/webhook`, token = o valor de `ASAAS_WEBHOOK_TOKEN` (no Render, em **Environment**, botão de olho), eventos de **Cobranças**.

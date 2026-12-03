@@ -9,7 +9,7 @@
 const CONFIG = {
   SHOW_DEMO: true,                   // lista de perfis de demonstração (desligar no lançamento)
   OWNER_PHONE: '21959240452',        // quem entra com este WhatsApp vai direto para o painel do dono
-  PARTZ_WHATSAPP: '5511900000000',   // número do Partz que recebe os pedidos de aprovação
+  PARTZ_WHATSAPP: '5521987368226',   // WhatsApp comercial do Partz: aprovações, dúvidas, senha esquecida
   FEE_OWN: 0.095,                    // taxa do Partz quando a loja entrega (ou o cliente retira)
   FEE_PARTZ: 0.135,                  // taxa do Partz quando a entrega é pelo motoboy do Partz
   SPONSOR_DAILY: 5,                  // R$ por dia de Patrocinado
@@ -27,7 +27,10 @@ const CONFIG = {
   REQUEST_RADIUS_KM: 8,              // lojas que recebem a cotação por foto
   DELIVERY_BASE: 6.9,                // taxa de entrega Partz: base + por km
   DELIVERY_PER_KM: 1.5,
-  CENTER: { lat: -23.5614, lng: -46.6559, label: 'Av. Paulista, 1578 · Bela Vista' }
+  // Endereço inicial antes de a pessoa informar o dela. Online começa no Rio; a demonstração usa lojas de exemplo em SP.
+  CENTER: (window.PARTZ_FIREBASE && window.PARTZ_FIREBASE.apiKey)
+    ? { lat: -22.9068, lng: -43.1729, label: 'Centro · Rio de Janeiro' }
+    : { lat: -23.5614, lng: -46.6559, label: 'Av. Paulista, 1578 · Bela Vista' }
 };
 const TIERS = {
   turbo:  { label: 'TURBO',  min: 30, eta: '30 min', cls: 't-turbo' },
@@ -756,7 +759,7 @@ function addToCart(pid, qty, after) {
 
 
 /* ============================ ROTAS ============================ */
-const ROUTES = ['boas-vindas', 'entrar', 'cadastro', 'inicio', 'produto', 'carrinho', 'pagamento', 'pedidos', 'pedido', 'descobrir', 'postar-video', 'conta', 'loja-produto', 'loja', 'oficina', 'orcamento-novo', 'orcamento', 'pagar', 'motoboy', 'corrida', 'admin', 'aguardando', 'garagem', 'demo', 'cotacao-nova', 'cotacao', 'vitrine', 'carteira'];
+const ROUTES = ['boas-vindas', 'entrar', 'cadastro', 'inicio', 'produto', 'carrinho', 'pagamento', 'pedidos', 'pedido', 'descobrir', 'postar-video', 'conta', 'loja-produto', 'loja', 'oficina', 'orcamento-novo', 'orcamento', 'pagar', 'motoboy', 'corrida', 'admin', 'aguardando', 'garagem', 'demo', 'cotacao-nova', 'cotacao', 'vitrine', 'carteira', 'termos'];
 const SORTED_ROUTES = ROUTES.slice().sort((a, b) => b.length - a.length);
 function parseHash() {
   const h = decodeURIComponent(location.hash.slice(1));
@@ -773,7 +776,7 @@ function homeFor(u) {
   if (!u) return ui.guest ? 'inicio' : 'boas-vindas';
   return { cliente: 'inicio', mecanico: 'inicio', lojista: 'loja', motoboy: 'motoboy', admin: 'admin' }[u.role] || 'inicio';
 }
-const PUBLIC = new Set(['boas-vindas', 'entrar', 'demo', 'vitrine', 'cadastro', 'carrinho', 'pagar', 'descobrir', 'produto', 'inicio']);
+const PUBLIC = new Set(['termos', 'boas-vindas', 'entrar', 'demo', 'vitrine', 'cadastro', 'carrinho', 'pagar', 'descobrir', 'produto', 'inicio']);
 const ROLE_ONLY = { loja: ['lojista'], 'loja-produto': ['lojista'], oficina: ['mecanico'], 'orcamento-novo': ['mecanico'], orcamento: ['mecanico'], motoboy: ['motoboy'], corrida: ['motoboy'], admin: ['admin'], 'postar-video': ['lojista', 'mecanico'], garagem: ['cliente', 'mecanico', 'admin'], carteira: ['lojista', 'mecanico', 'motoboy'], 'cotacao-nova': ['cliente', 'mecanico', 'admin'], cotacao: ['cliente', 'mecanico', 'admin'] };
 
 function navFor(u, r) {
@@ -997,6 +1000,23 @@ VIEWS.vitrine = (id, u) => {
 
 
 /* ---------- Boas-vindas ---------- */
+/* ---------- Termos de uso e privacidade (texto base; revisar com advogado antes de crescer) ---------- */
+VIEWS.termos = () => {
+  const wa = `<a class="link" href="${waLink(CONFIG.PARTZ_WHATSAPP, 'Olá, Partz! Sobre meus dados no app:')}" target="_blank" rel="noopener">WhatsApp do Partz</a>`;
+  const sec = (t, ps) => `<section class="stack" style="gap:6px"><h2>${t}</h2>${ps.map(x => `<p>${x}</p>`).join('')}</section>`;
+  return { noNav: true, html: `<div class="view stack lg">
+    ${backBtn(me() ? 'conta' : 'boas-vindas')}
+    <div class="pagehead"><h1>Termos de uso e privacidade</h1><p class="muted small">Última atualização: dezembro de 2026</p></div>
+    ${sec('1. O que é o Partz', ['O Partz é uma plataforma que liga quem precisa de autopeças (clientes e oficinas) a lojas de autopeças e a motoboys parceiros. O Partz não fabrica nem vende as peças: quem vende é a loja, que responde pelo produto, pela nota fiscal e pela garantia.'])}
+    ${sec('2. Cadastro', ['Você precisa informar dados verdadeiros. A conta é pessoal e a senha é sua responsabilidade. Lojas, oficinas e motoboys passam por aprovação do Partz antes de vender, ver o Preço Parceiro ou fazer entregas. O Partz pode bloquear contas com uso indevido ou fraude.'])}
+    ${sec('3. Compras, pagamento e taxas', [`O pagamento é feito no app por PIX ou cartão, processado pela Asaas, parceira de pagamentos. O valor da loja é repassado a ela já descontada a taxa do Partz (${pct(CONFIG.FEE_OWN)} com entrega da loja ou retirada; ${pct(CONFIG.FEE_PARTZ)} com entrega pelo Partz). A taxa de entrega aparece antes de você pagar.`, `Se a loja não aceitar o pedido em ${CONFIG.ACCEPT_MIN} minutos, ele é cancelado e o valor volta para você.`])}
+    ${sec('4. Trocas e devoluções', [`Se a peça não servir, você pode pedir a troca ou o dinheiro de volta em até ${CONFIG.RETURN_DAYS} dias depois de receber, pelo próprio pedido no app. A peça precisa voltar sem uso e na embalagem. Esse prazo não tira nenhum direito que o Código de Defesa do Consumidor já garante.`])}
+    ${sec('5. Quais dados guardamos e por quê', ['Nome, CPF ou CNPJ, WhatsApp, endereço de entrega, veículos cadastrados e, se você permitir, sua localização. Usamos esses dados para criar sua conta, mostrar as peças certas para o seu veículo, calcular a entrega, processar o pagamento, emitir comprovantes e evitar fraude.', 'Lojas e oficinas também informam dados do negócio e, para receber, dados exigidos pela parceira de pagamentos.'])}
+    ${sec('6. Com quem compartilhamos', ['Só o necessário para o pedido acontecer: a loja vê seu nome, telefone e endereço de entrega; o motoboy vê o endereço e o código de entrega; a Asaas recebe nome e CPF/CNPJ de quem paga. Os dados ficam guardados no Google Firebase. Não vendemos seus dados.', 'O Preço Parceiro (preço para oficinas) só é mostrado para oficinas aprovadas.'])}
+    ${sec('7. Seus direitos', [`Pela Lei Geral de Proteção de Dados (LGPD), você pode pedir para ver, corrigir ou apagar seus dados, ou cancelar sua conta, pelo ${wa}. Alguns dados de pedidos e pagamentos precisam ser guardados pelo prazo que a lei exige.`])}
+    ${sec('8. Contato', [`Dúvidas, reclamações ou pedidos sobre seus dados: ${wa}.`])}
+  </div>` };
+};
 VIEWS['boas-vindas'] = () => ({
   noTop: true, noNav: true,
   html: `<section class="welcome">
@@ -1016,6 +1036,7 @@ VIEWS['boas-vindas'] = () => ({
       <a class="role" href="#cadastro-lojista"><span class="ic">${ico('store')}</span><span class="stack" style="gap:2px"><h3>Sou lojista</h3><p>Venda para quem está perto, com entrega.</p></span><span class="go">${ico('chev')}</span></a>
       <p class="small muted">Faz entregas de moto? <a class="link" href="#cadastro-motoboy">Seja motoboy parceiro</a></p>
       ${CONFIG.SHOW_DEMO ? '<p class="small muted">Quer só testar? <a class="link" href="#demo">Entrar com um perfil de demonstração</a></p>' : ''}
+      <p class="small muted"><a class="link" href="#termos">Termos de uso e privacidade</a> · <a class="link" href="${waLink(CONFIG.PARTZ_WHATSAPP, 'Olá, Partz!')}" target="_blank" rel="noopener">Fale com o Partz</a></p>
     </div>
   </section>`
 });
@@ -1059,7 +1080,7 @@ VIEWS.cadastro = type => {
   return { noNav: true, html: `<div class="view">
     ${backBtn('boas-vindas')}
     <div class="pagehead"><h1>${f.t}</h1><p class="muted">${f.sub}</p></div>
-    <form class="stack lg" data-form="signup" data-type="${esc(type)}" novalidate>${f.body}<p class="err-msg" id="form-err" role="alert"></p><button class="btn primary block" type="submit">Criar cadastro</button></form>
+    <form class="stack lg" data-form="signup" data-type="${esc(type)}" novalidate>${f.body}<p class="err-msg" id="form-err" role="alert"></p><button class="btn primary block" type="submit">Criar cadastro</button><p class="small muted" style="text-align:center">Ao criar o cadastro você concorda com os <a class="link" href="#termos">Termos de uso e a Política de privacidade</a>.</p></form>
   </div>` };
 };
 
@@ -2252,6 +2273,7 @@ VIEWS.conta = (_, u) => {
       ${row(`${ico('info')}<span class="grow">Rever as dicas das telas</span>`, 'data-act="tips-reset"')}
       ${u.role === 'admin' ? row(`${ico('shield')}<span class="grow">Painel do dono</span>`, 'href="#admin"') : ''}
       ${CONFIG.SHOW_DEMO && u.role !== 'admin' ? row(`${ico('user')}<span class="grow">Trocar de perfil (demonstração)</span>`, 'href="#demo"') : ''}
+      <a class="menurow" href="#termos">${ico('info')}<span class="grow">Termos e privacidade</span>${ico('chev')}</a>
       <button class="menurow" style="color:var(--bad)" data-act="logout">${ico('x')}<span class="grow">Sair</span></button>
     </div>
     <p class="small muted" style="text-align:center">Partz · protótipo ${demoFlag}<br>Dados salvos só neste aparelho.</p>
