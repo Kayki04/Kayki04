@@ -7,7 +7,10 @@ const BASE = { sandbox: 'https://api-sandbox.asaas.com/v3', production: 'https:/
 
 class AsaasError extends Error {
   constructor(status, data) {
-    const msg = (data && Array.isArray(data.errors) && data.errors.map(e => e.description).join('; ')) || `HTTP ${status}`;
+    const msg = (data && Array.isArray(data.errors) && data.errors.map(e => e.description).join('; '))
+      || (status === 401 ? 'chave da Asaas inválida ou desativada'
+        : status === 403 ? 'a Asaas não permitiu esta operação nesta conta (para criar a carteira das lojas a conta precisa ser CNPJ, aprovada e com subcontas liberadas pela Asaas)'
+        : `HTTP ${status}`);
     super(`Asaas: ${msg}`); this.status = status; this.data = data;
   }
 }
