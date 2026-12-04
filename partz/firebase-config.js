@@ -27,4 +27,4 @@ window.PARTZ_API = window.PARTZ_API || '';
 
 /* Chave pública dos avisos (Firebase → Configurações do projeto → Cloud Messaging → Certificados push da Web).
  * Não é segredo. Vazia = botão "Ativar avisos" explica que ainda não está ligado. */
-window.PARTZ_VAPID = window.PARTZ_VAPID || '';
+window.PARTZ_VAPID = window.PARTZ_VAPID || 'BEnbW4s9tR0WvUU_0IbRFSoDD4Zv6bhKTihhDhDFrvS4fqGwOR4EtG_HPQYFfRjjRL-Jg7lYFPI50DrQfLhdM3w';
