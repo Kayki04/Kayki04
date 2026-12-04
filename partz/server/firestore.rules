@@ -169,6 +169,14 @@ service cloud.firestore {
       allow create, update: if signedIn() && incoming().uid == uid();
       allow delete: if signedIn() && resource.data.uid == uid();
     }
+    // Patrocinado: todo mundo lê (para montar a busca); a loja pede, só o dono ou o servidor coloca no ar.
+    match /ads/{id} {
+      allow read: if true;
+      allow create: if role() == 'lojista' && approved() && incoming().storeId == myStore() && incoming().status == 'pendente'
+        && !('startAt' in incoming()) && !('paidAt' in incoming());
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (role() == 'lojista' && resource.data.storeId == myStore() && resource.data.status == 'pendente');
+    }
     match /sponsorBuys/{id} {
       allow read: if isAdmin() || (role() == 'lojista' && resource.data.storeId == myStore());
       allow create: if isAdmin();   // o Patrocinado é liberado pelo dono depois do pagamento

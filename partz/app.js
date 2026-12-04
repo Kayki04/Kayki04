@@ -17,7 +17,10 @@ const CONFIG = {
   PIX_COST: 1.99,                    // custo do PIX na Asaas por venda (usado na promoção)
   CARD_COST_PCT: 0.0299,             // custo do cartão na Asaas (usado na promoção)
   CARD_COST_FIXED: 0.49,
-  SPONSOR_DAILY: 5,                  // R$ por dia de Patrocinado
+  SPONSOR_DAILY: 5,                  // (antigo) R$ por dia do Patrocinado da loja inteira
+  ADS_PRODUCT_DAY: 2,                // Patrocinado de um produto: R$ por dia (no bairro)
+  ADS_STORE_DAY: 4,                  // Patrocinado da loja inteira: R$ por dia (no bairro)
+  SPONSOR_MIN_REVIEWS: 5,            // a nota mínima só vale a partir de X avaliações (loja nova não é punida)
   TURBO_MAX_LATE: 3,                 // atrasos em entregas TURBO até perder o selo
   SPONSOR_MIN_RATING: 4.3,           // abaixo disso o Patrocinado fica suspenso
   SPONSOR_LATE_WINDOW_DAYS: 7,       // atraso nesses dias suspende o Patrocinado
@@ -109,7 +112,19 @@ const RULES = {
   slowestTier: tiers => tiers.reduce((a, t) => TIER_ORDER.indexOf(t) > TIER_ORDER.indexOf(a) ? t : a, 'turbo'),
   rating: s => s.ratingCount ? s.ratingSum / s.ratingCount : 0,
   sponsorStatus(s, t = Date.now()) {
-    if (!s.sponsorUntil || s.sponsorUntil < t) return { active: false, eligible: false, reason: 'Sem plano ativo' };
+    const q = RULES.sponsorQuality(s, t);
+    if (!s.sponsorUntil || s.sponsorUntil < t) return { active: false, eligible: false, ok: q.ok, reason: q.ok ? 'Sem plano ativo' : q.reason };
+    return { active: true, eligible: q.ok, ok: q.ok, reason: q.reason };
+  },
+  /* Regras de qualidade para aparecer em 1º (vale para todo patrocínio). */
+  sponsorQuality(s, t = Date.now()) {
+    const r = RULES.rating(s);
+    if ((s.ratingCount || 0) >= CONFIG.SPONSOR_MIN_REVIEWS && r < CONFIG.SPONSOR_MIN_RATING) return { ok: false, reason: `Avaliação ${fmtRating(r)} abaixo de ${fmtRating(CONFIG.SPONSOR_MIN_RATING)}` };
+    const late = (s.lateLog || []).filter(x => x > t - CONFIG.SPONSOR_LATE_WINDOW_DAYS * DAY).length;
+    if (late) return { ok: false, reason: `${late} entrega(s) atrasada(s) nos últimos ${CONFIG.SPONSOR_LATE_WINDOW_DAYS} dias` };
+    return { ok: true, reason: '' };
+  },
+  _oldSponsor(s, t = Date.now()) {
     const r = RULES.rating(s);
     if (r < CONFIG.SPONSOR_MIN_RATING) return { active: true, eligible: false, reason: `Avaliação ${fmtRating(r)} abaixo de ${fmtRating(CONFIG.SPONSOR_MIN_RATING)}` };
     const recentLate = (s.lateLog || []).filter(x => x > t - CONFIG.SPONSOR_LATE_WINDOW_DAYS * DAY).length;
@@ -441,7 +456,7 @@ const KEY = 'partz:db:v2';
 /* Modo online: firebase-config.js preenchido. Os dados vêm do Firebase e o login tem senha. */
 const ONLINE = !!(window.PARTZ_FIREBASE && window.PARTZ_FIREBASE.apiKey);
 let cloud = null, cloudReady = !ONLINE, cloudErr = '', authMsg = e => (e && e.message) || 'Não deu certo agora.';
-const emptyDB = () => ({ v: 2, seq: 1, stores: [], products: [], users: [], orders: [], videos: [], quotes: [], requests: [], reviews: [], templates: [], withdrawals: [], sponsorBuys: [], likes: {}, created: now(), extra: {}, config: {} });
+const emptyDB = () => ({ v: 2, seq: 1, stores: [], products: [], users: [], orders: [], videos: [], quotes: [], requests: [], reviews: [], templates: [], withdrawals: [], sponsorBuys: [], ads: [], likes: {}, created: now(), extra: {}, config: {} });
 const localLikes = () => { try { return JSON.parse(safe.get('partz:likes') || '{}'); } catch (e) { return {}; } };
 let DB = loadDB();
 delete DB.config.FEE_RATE;
@@ -450,7 +465,7 @@ if (ONLINE) CONFIG.SHOW_DEMO = false;
 function loadDB() { if (ONLINE) return migrate({ ...emptyDB(), likes: localLikes() }); let d = null; const raw = safe.get(KEY); if (raw) { try { d = JSON.parse(raw); } catch (e) {} } return migrate(d || seed()); }
 function migrate(d) { d.extra = d.extra || {}; d.extra.vb = d.extra.vb || {}; d.extra.vm = d.extra.vm || {};
   if (d.extra.brands) { d.extra.vb.Carro = [...new Set([...(d.extra.vb.Carro || []), ...d.extra.brands])]; Object.entries(d.extra.models || {}).forEach(([b, ms]) => { d.extra.vm['Carro|' + b] = [...new Set([...(d.extra.vm['Carro|' + b] || []), ...ms])]; }); delete d.extra.brands; delete d.extra.models; }
-  (d.users || []).forEach(u => { if (u.plate && !u.cars) u.cars = []; delete u.plate; (u.cars || []).forEach(c => { c.type = c.type || 'Carro'; delete c.plate; }); }); d.extra.cats = d.extra.cats || []; delete d.plates; d.requests = d.requests || []; d.reviews = d.reviews || []; d.templates = d.templates || []; d.withdrawals = d.withdrawals || []; d.owner = d.owner || {}; d.config = d.config || {};
+  (d.users || []).forEach(u => { if (u.plate && !u.cars) u.cars = []; delete u.plate; (u.cars || []).forEach(c => { c.type = c.type || 'Carro'; delete c.plate; }); }); d.extra.cats = d.extra.cats || []; delete d.plates; d.requests = d.requests || []; d.ads = d.ads || []; d.reviews = d.reviews || []; d.templates = d.templates || []; d.withdrawals = d.withdrawals || []; d.owner = d.owner || {}; d.config = d.config || {};
   d.orders.forEach(o => { if (!o.deliveryCode) o.deliveryCode = newCode(); }); return d; }
 let bc = null; try { bc = new BroadcastChannel('partz'); } catch (e) {}
 function save() {
@@ -655,7 +670,7 @@ function offersFor({ car, q, cat, onlyStore, words } = {}) {
     if (wn.length && !wn.some(w => hay.includes(w))) continue;
     if (!RULES.compatible(p, car)) continue;
     const sp = RULES.sponsorStatus(s), open = storeIsOpen(s);
-    out.push({ p, s, dist: km(ui.address, s), rating: RULES.rating(s), open, inStock: p.inStock && open ? 1 : 0, sponsored: (p.sponsored && sp.eligible) ? 1 : 0, tier: RULES.effectiveTier(p, s), price: RULES.priceFor(p, u) });
+    out.push({ p, s, dist: km(ui.address, s), rating: RULES.rating(s), open, inStock: p.inStock && open ? 1 : 0, sponsored: ((p.sponsored && sp.eligible) || (sp.ok && adFor(p, s))) ? 1 : 0, tier: RULES.effectiveTier(p, s), price: RULES.priceFor(p, u) });
   }
   return RULES.sortOffers(out);
 }
@@ -1498,6 +1513,14 @@ function iosInstallModal() {
     <ol class="stack" style="gap:6px;padding-left:20px"><li>Toque no botão <b>Compartilhar</b> do Safari (o quadrado com a seta para cima).</li><li>Escolha <b>Adicionar à Tela de Início</b> e toque em <b>Adicionar</b>.</li><li>Abra o Partz pelo ícone novo, entre na sua conta e toque em <b>Ativar avisos</b>.</li></ol>
     <button class="btn primary block" data-act="modal-close">Entendi</button>`);
 }
+/* Patrocinado pago pelo servidor (Asaas): gera o PIX; quando cai, o servidor coloca no ar. */
+async function payAd(id) {
+  try {
+    toast('Gerando o PIX…', '', 2000);
+    const r = await cloud.call('/patrocinio/cobranca', { body: { adId: id, method: 'pix' } });
+    modal(`<div class="stack" style="align-items:center;text-align:center"><h3>PIX de ${brl(r.total)}</h3><img class="qr" src="data:image/png;base64,${esc(r.pix.encodedImage)}" alt="QR Code PIX" style="width:220px;height:220px"><p class="code" style="width:100%">${esc(r.pix.payload)}</p><button class="btn primary block" data-act="copy" data-text="${esc(r.pix.payload)}">${ico('copy')} Copiar PIX copia e cola</button><p class="small muted">Assim que o PIX cair, o patrocínio entra no ar sozinho.</p></div>`);
+  } catch (e) { toast('Não deu para gerar o PIX: ' + esc(e.message), '', 5000); }
+}
 function feesOwed(orders) {
   const L = orders.filter(o => o.payDirect && o.paidAt && o.status !== 'recusado' && !o.feeSettled);
   return { n: L.length, total: round2(L.reduce((a, o) => a + (o.fee || 0) + (o.deliveryMode === 'partz' ? (o.deliveryFee || 0) : 0), 0)) };
@@ -1717,27 +1740,59 @@ function lojaProdutos(s) {
     : `<div class="empty"><h3>${prods.length ? 'Nada com esse nome' : 'Nenhuma peça cadastrada'}</h3><p>${prods.length ? '' : 'Cadastre a primeira ou importe uma planilha com várias de uma vez.'}</p></div>`}</div>
   </div>`;
 }
+/* ---------- Patrocinado: a loja paga para aparecer em 1º (loja inteira ou um produto, por região, categoria e tempo) ---------- */
+const AD_REACH = [['bairro', 'No bairro', 3, 1], ['regiao', 'Na região', 8, 1.6], ['cidade', 'Na cidade toda', 30, 2.5]];
+const AD_DAYS = [[1, 0], [7, 0.1], [15, 0.2], [30, 0.3]];
+const adReach = k => AD_REACH.find(r => r[0] === k) || AD_REACH[0];
+/** Preço do patrocínio (o servidor usa a mesma conta em server/lib/pricing.js). */
+function adPrice({ kind, reach, cat, days }) {
+  const base = kind === 'produto' ? CONFIG.ADS_PRODUCT_DAY : CONFIG.ADS_STORE_DAY;
+  const disc = (AD_DAYS.find(d => d[0] === +days) || [0, 0])[1];
+  const perDay = base * adReach(reach)[3] * (kind === 'loja' && cat ? 0.6 : 1);
+  return { perDay: round2(perDay * (1 - disc)), total: round2(perDay * +days * (1 - disc)), disc };
+}
+const adLive = (a, t = now()) => a.status === 'ativo' && a.startAt <= t && t < a.endAt;
+/** O produto está patrocinado para quem está neste endereço? */
+function adFor(p, s, where = ui.address) {
+  return (DB.ads || []).find(a => adLive(a) && a.storeId === s.id && (a.kind === 'produto' ? a.productId === p.id : (!a.cat || a.cat === p.cat)) && km(where, s) <= adReach(a.reach)[2]);
+}
+const AD_STATUS = { pendente: ['warn', 'Aguardando pagamento'], ativo: ['good', 'No ar'], fim: ['neutral', 'Encerrado'], recusado: ['bad', 'Recusado'] };
+const adState = a => (a.status === 'ativo' && now() >= a.endAt ? 'fim' : a.status);
+const adWhat = a => a.kind === 'produto' ? ((productById(a.productId) || {}).name || 'Produto') : `Loja inteira${a.cat ? ' · ' + a.cat : ''}`;
 function lojaDestaque(s) {
-  const sp = RULES.sponsorStatus(s);
-  const days = sp.active ? Math.ceil((s.sponsorUntil - now()) / DAY) : 0;
-  const nSp = DB.products.filter(p => p.storeId === s.id && p.sponsored).length;
+  const sp = RULES.sponsorStatus(s), prods = DB.products.filter(p => p.storeId === s.id && !p.hidden);
+  const a = ui.ad = ui.ad || { kind: 'produto', productId: (prods[0] || {}).id || '', reach: 'bairro', cat: '', days: 7 };
+  const price = adPrice(a), mine = (DB.ads || []).filter(x => x.storeId === s.id).sort((x, y) => y.createdAt - x.createdAt);
+  const opt = (key, val, label, sub = '') => `<button class="chip ${String(a[key]) === String(val) ? 'on' : ''}" data-act="ad-set" data-k="${key}" data-v="${esc(val)}" aria-pressed="${String(a[key]) === String(val)}">${label}${sub ? `<span class="tiny muted" style="display:block">${sub}</span>` : ''}</button>`;
+  const cats = [...new Set(prods.map(p => p.cat))];
   return `<div class="stack lg">
+    <div class="card stack" style="gap:6px"><h2>Apareça em 1º na busca</h2>
+      <p class="small">Quem procura peça perto de você vê o seu anúncio <b>antes de todo mundo</b>, com a etiqueta “Patrocinado”. Você escolhe o que destacar, onde e por quanto tempo.</p>
+      ${sp.ok ? '' : `<div class="banner warn">${ico('warn')}<div class="small"><b>Destaque pausado:</b> ${esc(sp.reason)}. Volta sozinho quando a regra for atendida.</div></div>`}</div>
     <div class="card stack">
-      <div class="row between"><h2>Patrocinado</h2>${sp.eligible ? '<span class="pill good">No ar</span>' : sp.active ? '<span class="pill warn">Pausado</span>' : '<span class="pill neutral">Desligado</span>'}</div>
-      <p>Seus produtos marcados como Patrocinado aparecem na <b>posição 1</b> da busca com a tag “Patrocinado”.</p>
-      <p class="eta num">${brl(CONFIG.SPONSOR_DAILY)}<span class="small muted" style="font-family:var(--f-body);font-weight:500"> / dia</span></p>
-      ${sp.active ? `<p class="small">Plano ativo por mais <b>${days} dia(s)</b>, até ${dateShort(s.sponsorUntil)}. ${nSp} produto(s) marcados.</p>` : ''}
-      ${sp.active && !sp.eligible ? `<div class="banner warn">${ico('warn')}<div><b>Destaque suspenso:</b> ${esc(sp.reason)}. Os dias continuam contando; volta sozinho quando a regra for atendida.</div></div>` : ''}
-      ${nSp ? '' : `<div class="banner info">${ico('info')}<div>Marque “Patrocinado: Sim” nos produtos que você quer destacar.</div></div>`}
+      <p class="label">1. O que destacar</p>
+      <div class="row wrap" style="gap:6px">${opt('kind', 'produto', 'Um produto', `a partir de ${brl(CONFIG.ADS_PRODUCT_DAY)}/dia`)}${opt('kind', 'loja', 'A loja inteira', `a partir de ${brl(CONFIG.ADS_STORE_DAY)}/dia`)}</div>
+      ${a.kind === 'produto' ? (prods.length ? `<select class="input" data-act-change="ad-product" aria-label="Produto">${prods.map(p => `<option value="${p.id}" ${p.id === a.productId ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>` : '<p class="small muted">Cadastre um produto primeiro.</p>')
+      : `<p class="small muted">Todos os seus produtos sobem para o topo. Quer gastar menos? Escolha uma categoria só:</p><div class="row wrap" style="gap:6px">${opt('cat', '', 'Todas')}${cats.map(c => opt('cat', c, esc(c))).join('')}</div>`}
+      <p class="label">2. Onde aparecer</p>
+      <div class="row wrap" style="gap:6px">${AD_REACH.map(r => opt('reach', r[0], r[1], `até ${r[2]} km da loja`)).join('')}</div>
+      <p class="label">3. Por quanto tempo</p>
+      <div class="row wrap" style="gap:6px">${AD_DAYS.map(([d, x]) => opt('days', d, `${d} dia${d > 1 ? 's' : ''}`, x ? `${Math.round(x * 100)}% off` : '')).join('')}</div>
+      <div class="kv total"><span>Total</span><span class="num">${brl(price.total)}</span></div>
+      <p class="small muted" style="text-align:right">${brl(price.perDay)} por dia${price.disc ? ` · desconto de ${Math.round(price.disc * 100)}%` : ''}</p>
+      <button class="btn primary block xl" data-act="ad-buy" ${a.kind === 'produto' && !a.productId ? 'disabled' : ''}>${ico('zap')} Patrocinar por ${brl(price.total)}</button>
+      <p class="small muted">Começa assim que o pagamento for confirmado. Pago à parte da taxa sobre as vendas.</p>
     </div>
-    <div class="stack"><p class="label">Comprar dias</p>
-      <div class="grid2">${[1, 7, 15, 30].map(d => `<button class="btn ghost" style="flex-direction:column;min-height:72px;gap:0" data-act="sponsor-buy" data-days="${d}"><span>${d} dia${d > 1 ? 's' : ''}</span><span class="small muted num" style="font-family:var(--f-body);text-transform:none;letter-spacing:0">${brl(d * CONFIG.SPONSOR_DAILY)}</span></button>`).join('')}</div></div>
+    ${mine.length ? `<section class="stack" style="gap:8px"><p class="label">Seus patrocínios</p>${mine.map(x => { const st = adState(x), [c, l] = AD_STATUS[st] || AD_STATUS.pendente; return `<div class="card flat stack" style="gap:4px"><div class="row between"><b>${esc(adWhat(x))}</b><span class="pill ${c}">${l}</span></div>
+      <span class="small muted">${adReach(x.reach)[1]} · ${x.days} dia(s) · ${brl(x.value)}${st === 'ativo' ? ` · até ${dateShort(x.endAt)}` : ''}</span>
+      ${st === 'pendente' ? `<div class="row" style="gap:8px">${ONLINE && cloud && cloud.hasApi ? `<button class="btn sm primary" data-act="ad-pay" data-id="${x.id}">${ico('pix')} Pagar</button>` : `<a class="btn sm good" href="${waLink(CONFIG.PARTZ_WHATSAPP, adMsg(x, s))}" target="_blank" rel="noopener">${ico('chat')} Pagar pelo WhatsApp</a>`}<button class="link small" data-act="ad-cancel" data-id="${x.id}">Cancelar</button></div>` : ''}</div>`; }).join('')}</section>` : ''}
     <div class="card flat stack" style="gap:6px"><p class="label">Regras do destaque</p>
-      <p class="small">• Avaliação da loja abaixo de ${fmtRating(CONFIG.SPONSOR_MIN_RATING)} pausa o destaque.</p>
-      <p class="small">• Qualquer entrega atrasada nos últimos ${CONFIG.SPONSOR_LATE_WINDOW_DAYS} dias pausa o destaque.</p>
-      <p class="small">• Cobrado à parte da taxa sobre as vendas (${pct(CONFIG.FEE_OWN)} com entrega própria, ${pct(CONFIG.FEE_PARTZ)} com entrega pelo Partz).</p></div>
+      <p class="small">• Com ${CONFIG.SPONSOR_MIN_REVIEWS} avaliações ou mais, nota abaixo de ${fmtRating(CONFIG.SPONSOR_MIN_RATING)} pausa o destaque.</p>
+      <p class="small">• Entrega atrasada nos últimos ${CONFIG.SPONSOR_LATE_WINDOW_DAYS} dias pausa o destaque.</p>
+      <p class="small">• Produto sem estoque ou loja fechada não aparece em 1º.</p></div>
   </div>`;
 }
+const adMsg = (x, s) => `Olá, Partz! Quero patrocinar na loja ${s.name}: ${adWhat(x)}, ${adReach(x.reach)[1].toLowerCase()}, por ${x.days} dia(s). Valor ${brl(x.value)}. Código ${x.id}.`;
 function lojaVideos(s) {
   const vids = DB.videos.filter(v => v.storeId === s.id);
   return `<div class="stack">
@@ -1820,8 +1875,8 @@ VIEWS['loja-produto'] = id => {
       <div class="field"><span>Estoque</span><div class="seg"><label><input type="radio" name="inStock" value="1" ${v.inStock ? 'checked' : ''}><span>Sim</span></label><label><input type="radio" name="inStock" value="0" ${v.inStock ? '' : 'checked'}><span>Não</span></label></div></div>
       <div class="field"><span>Tempo de entrega</span><div class="seg">${TIER_ORDER.map(t => `<label><input type="radio" name="tier" value="${t}" ${v.tier === t ? 'checked' : ''} ${t === 'turbo' && s.turboLost ? 'disabled' : ''}><span><b>${TIERS[t].eta}</b><span class="tiny">${TIERS[t].label}</span></span></label>`).join('')}</div>
         ${s.turboLost ? '<small>TURBO bloqueado: a loja atrasou 3 entregas de 30 min.</small>' : '<small>TURBO: se atrasar 3 vezes, a loja perde o selo.</small>'}</div>
-      <div class="field"><span>Patrocinado</span><div class="seg"><label><input type="radio" name="sponsored" value="1" ${v.sponsored ? 'checked' : ''}><span>Sim</span></label><label><input type="radio" name="sponsored" value="0" ${v.sponsored ? '' : 'checked'}><span>Não</span></label></div>
-        <small>${sp.eligible ? 'Seu plano está ativo: aparece na posição 1.' : sp.active ? 'Plano pausado: ' + esc(sp.reason) + '.' : `Precisa de plano ativo (${brl(CONFIG.SPONSOR_DAILY)}/dia) na aba Patrocinado.`}</small></div>
+      <input type="hidden" name="sponsored" value="${v.sponsored ? '1' : '0'}">
+      <div class="banner info">${ico('zap')}<div class="small">Quer este produto em 1º na busca? Depois de salvar, vá na aba <b>Patrocinado</b> (a partir de ${brl(CONFIG.ADS_PRODUCT_DAY)}/dia).</div></div>
       <p class="err-msg" id="form-err" role="alert"></p>
       <button class="btn primary block" type="submit">${p ? 'Salvar' : 'Publicar peça'}</button>
       ${p ? `<button type="button" class="btn ghost block" data-act="product-dup" data-id="${p.id}">Duplicar peça (para outro carro, por exemplo)</button><button type="button" class="btn danger block" data-act="product-del" data-id="${p.id}">Excluir peça</button>` : ''}
@@ -2111,7 +2166,8 @@ const CONFIG_FIELDS = [
   ['FEE_PARTZ', 'Taxa do Partz: entrega pelo motoboy do Partz', '%', v => round2(v * 100), v => v / 100],
   ['CARD_EXTRA', 'A mais no cartão (a loja paga)', '%', v => round2(v * 100), v => v / 100],
   ['PROMO_DAYS', 'Loja nova: dias sem taxa do Partz depois da aprovação', 'dias'],
-  ['SPONSOR_DAILY', 'Patrocinado: preço por dia', 'R$'],
+  ['ADS_PRODUCT_DAY', 'Patrocinado de um produto: R$ por dia (bairro)', 'R$'],
+  ['ADS_STORE_DAY', 'Patrocinado da loja inteira: R$ por dia (bairro)', 'R$'],
   ['DELIVERY_BASE', 'Entrega Partz: valor fixo', 'R$'],
   ['DELIVERY_PER_KM', 'Entrega Partz: por km', 'R$'],
   ['COURIER_RADIUS_KM', 'Raio em que o motoboy vê entregas', 'km'],
@@ -2222,10 +2278,13 @@ VIEWS.admin = () => {
     const attn = [[pend.length, 'cadastro(s) para aprovar', 'aprovacoes'], [active.filter(o => o.status === 'novo').length, 'pedido(s) esperando a loja aceitar', 'pedidos'], [waitingCourier.length, 'pedido(s) sem motoboy há mais de 5 min', 'pedidos'], [rets.length, 'pedido(s) de troca', 'pedidos'], [reqs.length, 'cotação(ões) por foto sem resposta', 'pedidos']].filter(x => x[0]);
     body = `<div class="stack" style="gap:8px"><p class="label">Ver o app como</p><div class="asgrid">${asCards}</div><p class="small muted">Você entra no app exatamente como essa pessoa vê, pode mexer em tudo, e volta pelo botão amarelo.</p></div>
       ${ONLINE ? (() => { const by = {}; DB.stores.forEach(st => { const w = feesOwed(DB.orders.filter(o => o.storeId === st.id)); if (w.total) by[st.id] = { st, ...w }; }); const L = Object.values(by); return L.length ? `<div class="card stack" style="gap:8px"><p class="label">Taxas a receber das lojas (pagamento direto)</p>${L.map(x => `<div class="row between"><span><b>${esc(x.st.name)}</b><br><span class="small muted">${x.n} pedido(s) · <a class="link" href="${waLink(x.st.whatsapp, `Olá! Aqui é do Partz. A taxa dos pedidos pagos direto para a loja ficou em ${brl(x.total)}.`)}" target="_blank" rel="noopener">cobrar no WhatsApp</a></span></span><span class="stack" style="gap:4px;align-items:flex-end"><b class="num">${brl(x.total)}</b><button class="btn sm" data-act="fees-settle" data-id="${x.st.id}">Recebi</button></span></div>`).join('')}</div>` : ''; })() : ''}
+      ${(() => { const P = (DB.ads || []).filter(a => a.status === 'pendente'), A = (DB.ads || []).filter(a => adLive(a)); return P.length || A.length ? `<div class="card stack" style="gap:8px"><p class="label">Patrocinado</p>
+        ${P.map(a => { const st = storeById(a.storeId) || {}; return `<div class="stack" style="gap:4px"><div class="row between"><span><b>${esc(st.name || '')}</b><br><span class="small muted">${esc(adWhat(a))} · ${adReach(a.reach)[1]} · ${a.days} dia(s)</span></span><b class="num">${brl(a.value)}</b></div><div class="row" style="gap:8px"><button class="btn sm good" data-act="ad-approve" data-id="${a.id}">${ico('check')} Recebi, colocar no ar</button><button class="link small" data-act="ad-refuse" data-id="${a.id}">Recusar</button></div></div>`; }).join('')}
+        ${A.length ? `<p class="small muted">${A.length} patrocínio(s) no ar agora · ${brl(A.reduce((x, a) => x + a.value, 0))}</p>` : ''}</div>` : ''; })()}
       ${attn.length ? `<div class="card stack" style="gap:6px;border-left:5px solid var(--warn)"><p class="label">Precisa de atenção</p>${attn.map(([n, t, tb]) => `<button class="link" style="text-align:left" data-act="admin-tab" data-tab="${tb}"><b class="num">${n}</b> ${t}</button>`).join('')}</div>` : `<div class="banner good">${ico('check')}<div class="small">Nada precisando de atenção agora.</div></div>`}
       <div class="stats">
         <div class="card stat"><span class="small muted">Vendas hoje</span><b class="num">${brl(today.reduce((a, o) => a + o.subtotal, 0))}</b><span class="tiny muted">${today.length} pedido(s)</span></div>
-        <div class="card stat"><span class="small muted">Receita Partz (total)</span><b class="num" style="color:var(--good)">${brl(paid.reduce((a, o) => a + o.fee, 0) + DB.sponsorBuys.reduce((a, b) => a + b.value, 0))}</b><span class="tiny muted">taxa + patrocinado</span></div>
+        <div class="card stat"><span class="small muted">Receita Partz (total)</span><b class="num" style="color:var(--good)">${brl(paid.reduce((a, o) => a + o.fee, 0) + (DB.ads || []).filter(a => a.paidAt).reduce((a, b) => a + b.value, 0) + DB.sponsorBuys.reduce((a, b) => a + b.value, 0))}</b><span class="tiny muted">taxa + patrocinado</span></div>
         <div class="card stat"><span class="small muted">Em andamento</span><b class="num">${active.length}</b></div>
         <div class="card stat"><span class="small muted">Pessoas cadastradas</span><b class="num">${DB.users.filter(u => u.role !== 'admin').length}</b><span class="tiny muted">${DB.stores.filter(s => s.approved).length} lojas</span></div></div>
       <div class="stack" style="gap:8px"><p class="label">Pedidos em andamento</p>${active.length ? active.sort((a, b) => b.createdAt - a.createdAt).map(adminOrderRow).join('') : '<p class="small muted">Nenhum agora.</p>'}</div>`;
@@ -2965,6 +3024,25 @@ const ACTIONS = {
   'cart-qty': el => { const l = ui.cart.find(c => c.pid === el.dataset.id); if (!l) return; l.qty += +el.dataset.d; if (l.qty <= 0) ui.cart = ui.cart.filter(c => c !== l); saveCart(); render(); },
   checkout: () => go('pagamento'),
   'pay-online': () => payOnline(),
+  'ad-set': el => { const k = el.dataset.k; ui.ad[k] = k === 'days' ? +el.dataset.v : el.dataset.v; if (k === 'kind') ui.ad.cat = ''; const y = window.scrollY; render(); window.scrollTo(0, y); },
+  'ad-buy': async el => {
+    const s = myStore(), a = ui.ad; if (!s || !a) return;
+    if (!s.approved) return toast('O Patrocinado libera depois que a loja for aprovada.');
+    const t = now(), p = adPrice(a);
+    const ad = { id: uid('ad'), storeId: s.id, kind: a.kind, productId: a.kind === 'produto' ? a.productId : '', cat: a.kind === 'loja' ? (a.cat || '') : '', reach: a.reach, days: +a.days, value: p.total, status: 'pendente', createdAt: t };
+    if (!ONLINE) return modal(`<h3>Patrocinar</h3><p>${esc(adWhat(ad))} · ${adReach(ad.reach)[1].toLowerCase()} · ${ad.days} dia(s)</p><p class="eta num">${brl(ad.value)}</p><p class="small muted">Pagamento via PIX ${demoFlag}</p><button class="btn primary block" data-act="ad-demo-pay" data-json="${esc(JSON.stringify(ad))}">Pagar (simular)</button><button class="btn ghost block" data-act="modal-close">Cancelar</button>`);
+    DB.ads.push(ad); el.disabled = true;
+    const r = await save(); el.disabled = false;
+    if (r && r.failed) return;
+    if (cloud && cloud.hasApi) return payAd(ad.id);
+    render();
+    modal(`<h3>Quase lá</h3><p>Seu patrocínio de <b class="num">${brl(ad.value)}</b> foi registrado. Pague pelo WhatsApp do Partz: assim que o pagamento for confirmado, ele entra no ar.</p><a class="btn good block" href="${waLink(CONFIG.PARTZ_WHATSAPP, adMsg(ad, s))}" target="_blank" rel="noopener">${ico('chat')} Pagar pelo WhatsApp</a><button class="btn ghost block" data-act="modal-close">Depois</button>`);
+  },
+  'ad-demo-pay': el => { const ad = JSON.parse(el.dataset.json), t = now(); Object.assign(ad, { status: 'ativo', startAt: t, endAt: t + ad.days * DAY, paidAt: t }); DB.ads.push(ad); save(); modal(''); render(); toast(`${ico('check')} Patrocinado no ar até ${dateShort(ad.endAt)}`); },
+  'ad-pay': el => payAd(el.dataset.id),
+  'ad-cancel': el => { DB.ads = DB.ads.filter(x => !(x.id === el.dataset.id && x.status === 'pendente')); save(); render(); },
+  'ad-approve': el => { const x = DB.ads.find(a => a.id === el.dataset.id); if (!x) return; const t = now(); Object.assign(x, { status: 'ativo', startAt: t, endAt: t + x.days * DAY, paidAt: t, paidManual: true }); save(); render(); toast(`${ico('check')} Patrocínio no ar até ${dateShort(x.endAt)}`); },
+  'ad-refuse': el => { const x = DB.ads.find(a => a.id === el.dataset.id); if (!x) return; x.status = 'recusado'; save(); render(); },
   'buyer-paid': el => { const o = DB.orders.find(x => x.id === el.dataset.id); if (!o) return; o.buyerSaidPaid = now(); save(); render(); notifyOrder(o.id); toast(`${ico('check')} Avisamos a loja. Ela confirma assim que o PIX cair.`, '', 4500); },
   'store-paid': el => { const o = DB.orders.find(x => x.id === el.dataset.id); if (!o || o.status !== 'aguardando_pagamento') return; const t = now(); Object.assign(o, { paidAt: t, orderedAt: o.createdAt, createdAt: t, paidManual: true }); setStatus(o, 'novo'); setStatus(o, 'preparando'); save(); render(); notifyOrder(o.id); toast(`${ico('check')} Pagamento confirmado. Pode separar a peça.`); },
   'store-pix-save': () => { const v = $('#store-pix').value.trim(); if (v.length < 5) return toast('Digite uma chave PIX válida.'); myStore().pixKey = v; save(); render(); toast(`${ico('check')} Chave PIX salva`); },
@@ -3211,6 +3289,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   const el = e.target, act = el.dataset.actChange;
   if (act === 'pay') { ui.payMethod = el.value; }
+  if (act === 'ad-product' && ui.ad) ui.ad.productId = el.value;
   if (act === 'inst') ui.inst = +el.value;
   if (act === 'fulfil') { ui.fulfil = el.value; render(); }
   if (el.name === 'c_type') setComboValue(el.id.slice(0, -1) + 'b', '', '');

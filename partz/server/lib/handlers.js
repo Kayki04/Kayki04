@@ -5,7 +5,7 @@
  *   db: get(col, id) / set(col, id, data) / update(col, id, patch)   (Firestore em produção, memória nos testes)
  *   asaas: cliente de lib/asaas.js com a chave da conta principal do Partz */
 const { orderSplit, quoteSplit, r2 } = require('./split');
-const { dist, deliveryFee, platformFee, canSeePartnerPrice } = require('./pricing');
+const { dist, deliveryFee, platformFee, adPrice, canSeePartnerPrice } = require('./pricing');
 const { seal, open } = require('./secret-box');
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
@@ -86,6 +86,7 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
   async function customerFor(user) {
     const u = { ...(await db.get('users', user.uid) || {}), ...(await db.get('userPrivate', user.uid) || {}) };
     if (u.asaasCustomerId) return u.asaasCustomerId;
+    if (u.role === 'lojista' && u.storeId && !digits(u.cpf || u.doc)) { const st = await db.get('stores', u.storeId) || {}; u.cpfCnpj = st.cnpj; u.name = st.name || u.name; u.whatsapp = u.whatsapp || st.whatsapp; }
     need(u.name && [11, 14].includes(digits(u.cpfCnpj || u.cpf || u.doc).length), 400, 'Complete nome e CPF no cadastro para pagar.');
     const c = await asaas.createCustomer({ name: u.name, cpfCnpj: digits(u.cpfCnpj || u.cpf || u.doc), mobilePhone: digits(u.whatsapp) || undefined, externalReference: user.uid });
     await db.update('userPrivate', user.uid, { asaasCustomerId: c.id });
@@ -107,8 +108,24 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
     });
     const out = { paymentId: p.id, status: p.status, invoiceUrl: p.invoiceUrl, total };
     if (method !== 'cartao') out.pix = await pixOf(p.id);
-    await db.set('charges', ref, { paymentId: p.id, method, total, split, status: p.status, invoiceUrl: p.invoiceUrl || null, createdAt: now(), ...extra });
+    await db.set('charges', ref, { paymentId: p.id, method, total, split: split || null, status: p.status, invoiceUrl: p.invoiceUrl || null, createdAt: now(), ...extra });
     return out;
+  }
+
+  /** Patrocinado: a loja paga o Partz (sem divisão). O preço é recalculado aqui. */
+  async function createAdCharge(user, { adId, method = 'pix' } = {}) {
+    need(['pix', 'cartao'].includes(method), 400, 'Forma de pagamento inválida.');
+    const a = await db.get('ads', adId);
+    need(a, 404, 'Patrocínio não encontrado.');
+    const st = await db.get('stores', a.storeId);
+    need(user.role === 'lojista' && st && st.ownerUid === user.uid, 403, 'Este patrocínio não é da sua loja.');
+    need(a.status === 'pendente', 409, 'Este patrocínio já foi pago ou cancelado.');
+    const total = adPrice(a, cfg);
+    need(total > 0, 400, 'Patrocínio inválido.');
+    if (Math.abs(total - Number(a.value)) >= 0.01) await db.update('ads', adId, { value: total });
+    const old = await db.get('charges', `ad_${adId}`);
+    if (old && old.paymentId && old.method === method) { const again = { paymentId: old.paymentId, reused: true, total: old.total }; if (method === 'pix') again.pix = await pixOf(old.paymentId); return again; }
+    return charge({ ref: `ad_${adId}`, method, total, split: undefined, customer: await customerFor(user), description: `Partz Patrocinado (${a.days} dias)`, extra: { kind: 'ad', adId } });
   }
 
   /** Recalcula o pedido com os preços do banco (o celular pode ter mandado valores errados ou adulterados). */
@@ -234,6 +251,14 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
     if (await db.get('webhookEvents', evId)) return { duplicate: true };
     await db.set('webhookEvents', evId, { event: ev, paymentId: p.id, at: now() });
     const ref = p.externalReference;
+    if (ref.startsWith('ad_')) {
+      const adId = ref.slice(3), a = await db.get('ads', adId), t = now();
+      if ((ev === 'PAYMENT_CONFIRMED' || ev === 'PAYMENT_RECEIVED') && a && a.status === 'pendente') {
+        await db.update('ads', adId, { status: 'ativo', startAt: t, endAt: t + Number(a.days) * 86400000, paidAt: t, paymentId: p.id });
+        await db.update('charges', ref, { status: p.status || ev });
+      }
+      return { ok: true };
+    }
     const isQuote = ref.startsWith('quote_');
     const col = isQuote ? 'quotes' : 'orders', id = isQuote ? ref.slice(6) : ref;
     if (ev === 'PAYMENT_CONFIRMED' || ev === 'PAYMENT_RECEIVED') {
@@ -291,7 +316,7 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
     return { ok: true, status: r.status };
   }
 
-  return { createWallet, setPix, balance, withdraw, createOrderCharge, createQuoteCharge, webhook, orderDelivered, refund };
+  return { createWallet, setPix, balance, withdraw, createOrderCharge, createQuoteCharge, createAdCharge, webhook, orderDelivered, refund };
 }
 
 module.exports = { makeHandlers, HttpError, PIX_TYPES };

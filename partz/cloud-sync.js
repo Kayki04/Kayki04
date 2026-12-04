@@ -6,7 +6,7 @@
  *   users.cpf, pix...  -> userPrivate/{id}     (só a própria pessoa e o dono leem)            */
 (function (root) {
   'use strict';
-  const LISTS = ['stores', 'products', 'users', 'orders', 'videos', 'quotes', 'requests', 'reviews', 'templates', 'withdrawals', 'sponsorBuys'];
+  const LISTS = ['stores', 'products', 'users', 'orders', 'videos', 'quotes', 'requests', 'reviews', 'templates', 'withdrawals', 'sponsorBuys', 'ads'];
   const PRIVATE = {
     products: { coll: 'partnerPrices', fields: ['priceMec'], keep: ['storeId'] },
     users: { coll: 'userPrivate', fields: ['cpf', 'doc', 'pix', 'cars', 'addresses', 'facade', 'whatsapp'], keep: [] }
@@ -95,7 +95,7 @@
   /** Quais consultas cada pessoa faz no banco (as regras só deixam ler o que é dela). */
   function queriesFor(user) {
     const Q = [
-      { coll: 'stores' }, { coll: 'products' }, { coll: 'videos' }, { coll: 'reviews' }, { coll: 'config' }
+      { coll: 'stores' }, { coll: 'products' }, { coll: 'videos' }, { coll: 'reviews' }, { coll: 'config' }, { coll: 'ads' }
     ];
     if (!user) return Q;
     const uid = user.id, role = user.role;

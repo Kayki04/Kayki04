@@ -20,6 +20,14 @@ function platformFee(subtotal, mode, cfg, pay = 'pix', store = null, delivery = 
   if (inPromo(store, cfg, t)) return pay === 'cartao' ? r2((subtotal + delivery) * cfg.asaasCardPct + cfg.asaasCardFixed) : r2(cfg.asaasPixFixed);
   return r2(subtotal * (feeRate(mode, cfg) + (pay === 'cartao' ? (cfg.cardExtra ?? 0.01) : 0)));
 }
+/* Patrocinado: mesma conta do app (adPrice em app.js). */
+const AD_REACH = { bairro: 1, regiao: 1.6, cidade: 2.5 }, AD_DISC = { 1: 0, 7: 0.1, 15: 0.2, 30: 0.3 };
+function adPrice({ kind, reach, cat, days }, cfg) {
+  if (!(reach in AD_REACH) || !(String(days) in AD_DISC) || !['loja', 'produto'].includes(kind)) return null;
+  const base = kind === 'produto' ? (cfg.adsProductDay ?? 2) : (cfg.adsStoreDay ?? 4);
+  const perDay = base * AD_REACH[reach] * (kind === 'loja' && cat ? 0.6 : 1);
+  return r2(perDay * Number(days) * (1 - AD_DISC[days]));
+}
 const canSeePartnerPrice = u => !!(u && u.role === 'mecanico' && u.approved && !u.blocked);
 
-module.exports = { km, dist, deliveryFee, platformFee, inPromo, canSeePartnerPrice };
+module.exports = { km, dist, deliveryFee, platformFee, inPromo, adPrice, canSeePartnerPrice };

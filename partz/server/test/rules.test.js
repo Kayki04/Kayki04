@@ -188,3 +188,14 @@ test('promoção: a loja não muda a própria data de aprovação (não estica o
   await assertFails(updateDoc(d(as('loj'), 'stores/s1'), { approvedAt: 9e12 }));
   await assertSucceeds(updateDoc(d(as('dono', OWNER), 'stores/s1'), { approvedAt: 1 }));
 });
+
+test('Patrocinado: todos leem; loja aprovada pede para a própria loja; só o dono coloca no ar', async () => {
+  const ad = { id: 'a1', storeId: 's1', kind: 'loja', reach: 'bairro', days: 7, value: 25.2, status: 'pendente' };
+  await assertSucceeds(setDoc(d(as('loj'), 'ads/a1'), ad));
+  await assertFails(setDoc(d(as('loj'), 'ads/a2'), { ...ad, id: 'a2', status: 'ativo', startAt: 1 }));
+  await assertFails(setDoc(d(as('loj2'), 'ads/a3'), { ...ad, id: 'a3' }));
+  await assertSucceeds(getDoc(d(as(null), 'ads/a1')));
+  await assertFails(updateDoc(d(as('loj'), 'ads/a1'), { status: 'ativo' }));
+  await assertSucceeds(updateDoc(d(as('dono', OWNER), 'ads/a1'), { status: 'ativo', startAt: 1, endAt: 2 }));
+  await assertFails(deleteDoc(d(as('loj'), 'ads/a1')));
+});

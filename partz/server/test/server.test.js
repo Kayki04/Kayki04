@@ -266,3 +266,29 @@ test('fora da promoção, no cartão a loja paga 10,5%', async () => {
   assert.equal(db.data.orders.o1.fee, 14.6); // 139 × 10,5%
   assert.equal(db.data.charges.o1.topUp, 0);
 });
+
+/* ---------- Patrocinado ---------- */
+const { adPrice } = require('../lib/pricing');
+test('preço do Patrocinado: produto no bairro por 7 dias, loja na cidade por 30 dias, loja de uma categoria', () => {
+  assert.equal(adPrice({ kind: 'produto', reach: 'bairro', days: 7 }, cfg), 12.6);
+  assert.equal(adPrice({ kind: 'loja', reach: 'cidade', days: 30 }, cfg), 210);
+  assert.equal(adPrice({ kind: 'loja', reach: 'bairro', cat: 'Freios', days: 1 }, cfg), 2.4);
+  assert.equal(adPrice({ kind: 'loja', reach: 'lua', days: 1 }, cfg), null);
+});
+test('Patrocinado: a loja paga por PIX (preço do servidor, sem divisão) e o aviso da Asaas coloca no ar', async () => {
+  const seed = seedBase();
+  seed.users.loj = { id: 'loj', role: 'lojista', name: 'Marcos', storeId: 's1', approved: true };
+  seed.stores.s1.cnpj = '11.222.333/0001-81'; seed.stores.s1.name = 'Auto Peças Paulista';
+  seed.ads = { ad1: { id: 'ad1', storeId: 's1', kind: 'produto', productId: 'p1', reach: 'regiao', days: 7, value: 1, status: 'pendente' } };
+  const { h, asaas, db } = H(seed);
+  await assert.rejects(h.createAdCharge({ uid: 'loj2', role: 'lojista' }, { adId: 'ad1' }), /não é da sua loja/);
+  const r = await h.createAdCharge({ uid: 'loj', role: 'lojista', approved: true }, { adId: 'ad1' });
+  assert.equal(r.total, 20.16); // 2 × 1,6 × 7 × 0,9 (o celular tinha mandado R$ 1)
+  const pay = asaas.calls.find(c => c.name === 'createPayment').args;
+  assert.equal(pay.split, undefined);
+  assert.equal(asaas.calls.find(c => c.name === 'createCustomer').args.cpfCnpj, '11222333000181');
+  await h.webhook({ 'asaas-access-token': cfg.webhookToken }, { id: 'evt_ad', event: 'PAYMENT_RECEIVED', payment: { id: 'pay_ad', externalReference: 'ad_ad1', billingType: 'PIX' } });
+  const a = db.data.ads.ad1;
+  assert.equal(a.status, 'ativo');
+  assert.equal(a.endAt - a.startAt, 7 * 86400000);
+});

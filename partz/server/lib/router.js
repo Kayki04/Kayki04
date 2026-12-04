@@ -15,7 +15,8 @@ const ROUTES = {
   'POST /pedidos/cobranca': ['createOrderCharge', true],
   'POST /orcamentos/cobranca': ['createQuoteCharge', false],
   'POST /pedidos/entregue': ['orderDelivered', true],
-  'POST /estorno': ['refund', true]
+  'POST /estorno': ['refund', true],
+  'POST /patrocinio/cobranca': ['createAdCharge', true]
 };
 
 function makeRouter({ deps, authUser, log = console }) {
