@@ -113,7 +113,7 @@ export function createCloud({ config, api = '', emulator = null, onData, onUser,
     if (auth.currentUser) headers.Authorization = 'Bearer ' + await auth.currentUser.getIdToken();
     const r = await fetch(api.replace(/\/$/, '') + '/api' + path, { method, headers, body: method === 'GET' ? undefined : JSON.stringify(body || {}) });
     const out = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(out.error || 'Não deu certo agora.'), { status: r.status });
+    if (!r.ok) throw Object.assign(new Error((out.error || 'Não deu certo agora.') + (out.detail ? ` (${out.detail})` : '')), { status: r.status });
     return out;
   }
 

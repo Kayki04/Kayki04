@@ -976,6 +976,10 @@ function walletCreateModal() {
     <label class="field"><span>E-mail</span><input class="input" id="wc-email" type="email" autocomplete="email"></label>
     <label class="field"><span>Celular</span><input class="input" id="wc-phone" inputmode="tel" data-mask="phone" value="${esc(u.whatsapp || (myStore() || {}).whatsapp || '')}"></label>
     <label class="field"><span>Renda ou faturamento por mês (R$)</span><input class="input num" id="wc-income" inputmode="decimal" placeholder="Ex.: 5000"></label>
+    <label class="field"><span>Tipo de empresa (se for CNPJ)</span><select class="input" id="wc-ctype"><option value="MEI">MEI</option><option value="LIMITED">Limitada (LTDA)</option><option value="INDIVIDUAL">Empresário individual</option><option value="ASSOCIATION">Associação</option></select></label>
+    <div class="grid2"><label class="field"><span>CEP</span><input class="input num" id="wc-cep" inputmode="numeric" placeholder="00000-000"></label><label class="field"><span>Número</span><input class="input" id="wc-num"></label></div>
+    <label class="field"><span>Rua</span><input class="input" id="wc-street" autocomplete="address-line1"></label>
+    <label class="field"><span>Bairro</span><input class="input" id="wc-district"></label>
     <p class="err-msg" id="wc-err" role="alert"></p>
     <button class="btn primary block xl" data-act="wallet-create-ok">Ativar</button>`);
 }
@@ -3072,8 +3076,9 @@ const ACTIONS = {
     if (!/^\S+@\S+\.\S+$/.test(v('wc-email'))) { err.textContent = 'Digite um e-mail válido.'; return; }
     if (onlyDigits(v('wc-phone')).length < 10) { err.textContent = 'Digite o celular com DDD.'; return; }
     const income = parseMoney(v('wc-income')); if (!(income > 0)) { err.textContent = 'Informe a renda ou o faturamento por mês.'; return; }
+    if (onlyDigits(v('wc-cep')).length !== 8 || !v('wc-street') || !v('wc-num') || !v('wc-district')) { err.textContent = 'Preencha CEP, rua, número e bairro (a Asaas pede).'; return; }
     el.disabled = true;
-    try { await cloud.call('/carteira', { body: { name: v('wc-name'), cpfCnpj: doc, birthDate: v('wc-birth') || undefined, email: v('wc-email'), mobilePhone: v('wc-phone'), incomeValue: income } }); modal(''); ui.wallet = null; render(); toast(`${ico('check')} Carteira ativada`); }
+    try { await cloud.call('/carteira', { body: { name: v('wc-name'), cpfCnpj: doc, birthDate: v('wc-birth') || undefined, companyType: doc.length === 14 ? v('wc-ctype') : undefined, email: v('wc-email'), mobilePhone: v('wc-phone'), incomeValue: income, postalCode: onlyDigits(v('wc-cep')), address: v('wc-street'), addressNumber: v('wc-num'), province: v('wc-district') } }); modal(''); ui.wallet = null; render(); toast(`${ico('check')} Carteira ativada`); }
     catch (x) { err.textContent = x.message; el.disabled = false; }
   },
   'pix-online': () => pixOnlineModal(),

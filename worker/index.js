@@ -27,7 +27,7 @@ export default {
           ? await router.webhook({ method: req.method, headers: Object.fromEntries(req.headers), body })
           : await router.api({ method: req.method, path: url.pathname, headers: { authorization: req.headers.get('authorization') || '' }, body, query: Object.fromEntries(url.searchParams) });
         return json(out.body, out.status);
-      } catch (e) { console.log('[pagamentos]', e.message); return json({ error: 'Não deu certo agora. Tente de novo em instantes.' }, 500); }
+      } catch (e) { console.log('[pagamentos]', e.message); return json({ error: 'Não deu certo agora. Tente de novo em instantes.', detail: String(e.message || e).slice(0, 300) }, 500); }
     }
     return env.ASSETS.fetch(req);
   }

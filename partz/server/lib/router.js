@@ -33,7 +33,8 @@ function makeRouter({ deps, authUser, log = console }) {
       const known = e instanceof HttpError;
       const status = known ? e.status : (e.status >= 400 && e.status < 500 ? e.status : 500);
       if (status >= 500) log.error('[api]', p, e.message, e.data || '');
-      return { status, body: { error: known || status < 500 ? e.message : 'Não deu certo agora. Tente de novo em instantes.' } };
+      // detail: motivo técnico curto (sem segredos) para descobrir o que travou
+      return { status, body: { error: known || status < 500 ? e.message : 'Não deu certo agora. Tente de novo em instantes.', ...(status >= 500 && !known ? { detail: String(e.message || e).slice(0, 300) } : {}) } };
     }
   }
 
