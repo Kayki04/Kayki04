@@ -678,6 +678,9 @@ table.pt.ptab{min-width:0;table-layout:fixed}.pt.ptab th,.pt.ptab td{padding:6px
 .hero.has-img::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,42,91,.85),rgba(11,42,91,.25))}
 .hero.has-img>*{position:relative;z-index:1}
 .hero.has-img .cta{background:var(--accent);color:var(--brand)}
+.hero.bn-full::before{content:none}
+.chipx{display:inline-flex;align-items:center;gap:6px;background:var(--sky);color:var(--brand);border-radius:999px;padding:4px 6px 4px 12px;font-size:12.5px;font-weight:700}
+.chipx button{border:0;background:rgba(11,42,91,.15);color:var(--brand);width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:14px;line-height:1}
 .bnmini{display:block;width:100%;border:0;padding:0;background:none;text-align:left;border-radius:18px;overflow:hidden}
 .bnmini .hero{margin:0;min-height:120px;padding:14px 110px 14px 16px;border-radius:18px;gap:4px}
 .bnmini .hero h2{font-size:18px}.bnmini .hero p{font-size:12px}
@@ -8536,6 +8539,10 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   function bnList(){var off=bnOff();return bnCustom().filter(bnLive).concat(bnAuto().filter(function(b){return !off[b.key]}))}
   function bnArt(a){return a==='dog'||!ICONS[a]?HERO_ART:'<svg class="art ic" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">'+ICONS[a]+'</svg>'}
   function bnSlide(b,i,n){
+    if(b.full&&b.img){
+      var clk=(i!=null&&b.dest&&b.dest!=='nenhum');
+      return '<div class="hero bn has-img bn-full"'+(clk?' data-bn="'+i+'" role="button" tabindex="0"':'')+' style="background-image:url(/_blob/'+esc(b.img)+')"'+(n?' aria-roledescription="banner" aria-label="'+(i+1)+' de '+n+': '+esc(b.title||'Promoção')+'"':'')+'></div>';
+    }
     return '<div class="hero bn t-'+esc(b.theme||'laranja')+(b.img?' has-img':'')+'"'+(b.img?' style="background-image:url(/_blob/'+esc(b.img)+')"':'')+(n?' role="group" aria-roledescription="banner" aria-label="'+(i+1)+' de '+n+'"':'')+'>'+
       (b.img?'':'<span class="dot" style="width:90px;height:90px;left:-30px;top:-30px"></span><span class="dot" style="width:46px;height:46px;left:46%;bottom:14px"></span>')+
       (b.tag?'<span class="tag">'+esc(b.tag)+'</span>':'')+'<h2>'+esc(b.title||'')+'</h2>'+(b.text?'<p>'+esc(b.text)+'</p>':'')+
@@ -8587,6 +8594,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   function aBanners(m){
     var off=bnOff(),cust=bnCustom();
     var h='<div class="acard"><b>Como os banners giram</b><p class="hint">Os banners passam sozinhos na tela inicial. O cliente também pode arrastar para o lado. Primeiro aparecem os seus banners, depois os automáticos.</p><div class="rowtight"><label class="fld" style="flex:1">Trocar a cada (segundos)<input class="in" id="bnSec" inputmode="numeric" value="'+esc(S('bnSec',5))+'"></label><button class="btn" id="bnSecSave" style="align-self:end">Salvar</button></div></div>';
+    h+='<div class="acard" style="background:linear-gradient(135deg,#FF1E6F,#9D4EDD);color:#fff;border:0"><b>✨ Banner com produtos</b><p class="hint" style="margin:4px 0 8px;color:rgba(255,255,255,.92)">Fundo chamativo + as fotos dos seus produtos, estilo propaganda. Ótimo pra promoção (ex.: tapete higiênico).</p><button class="btn" data-act="bnArt" style="background:#fff;color:var(--brand)">Criar banner com produtos</button></div>';
     h+='<div class="sec" style="margin-top:6px"><h2>Meus banners</h2><button class="btn" data-act="bnNew">+ Novo banner</button></div>';
     if(!cust.length)h+='<p class="hint" style="margin:0 0 10px">Você ainda não criou banners. Comece por um modelo pronto abaixo ou toque em Novo banner.</p>';
     cust.forEach(function(b,i){
@@ -8647,6 +8655,63 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       try{await X.db.doc('banners/'+cur.id).delete();closeSheet();toast('Banner excluído')}catch(e){wfail(e)}
     };
   }
+  /* ----- Banner com produtos (arte automática) ----- */
+  var BANNER_THEMES={rosa:['#FF1E6F','#FF5E9A'],roxo:['#6D28D9','#9D4EDD'],azul:['#1D4ED8','#3B82F6'],verde:['#059669','#10B981'],vermelho:['#DC2626','#F43F5E'],laranja:['#FB6A00','#FF9A3D'],ciano:['#0891B2','#22D3EE']};
+  var BART={theme:'rosa',headline:'Tapete Higiênico',subtitle:'em promoção!',badge:'',cta:'Ver ofertas',dest:'ofertas',prodIds:[],q:''};
+  async function composeBannerArt(c,o,forExport){
+    var W=1200,H=500;c.width=W;c.height=H;var x=c.getContext('2d'),th=BANNER_THEMES[o.theme]||BANNER_THEMES.rosa;
+    var g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,th[0]);g.addColorStop(1,th[1]);x.fillStyle=g;x.fillRect(0,0,W,H);
+    x.save();x.globalAlpha=.10;x.fillStyle='#fff';x.beginPath();x.arc(70,60,110,0,7);x.fill();x.beginPath();x.arc(560,H+40,160,0,7);x.fill();x.restore();
+    var imgs=[],asked=0;
+    for(var i=0;i<(o.prodIds||[]).length&&imgs.length<3;i++){var p=byId(D.products,o.prodIds[i]);if(p&&p.img){asked++;var src='/_blob/'+p.img;src+=(src.indexOf('?')>-1?'&':'?')+'_c='+Date.now();var im=await loadImg(src,!!forExport);if(im)imgs.push(im);}}
+    var LAY={1:[[690,50,450,400,-0.05]],2:[[640,45,370,350,-0.08],[800,115,370,345,0.08]],3:[[610,30,315,300,-0.1],[800,45,315,300,0],[850,200,315,295,0.1]]};
+    var layout=LAY[imgs.length]||[];
+    imgs.forEach(function(im,k){var L=layout[k];if(!L)return;var pw=L[2],ph=L[3];x.save();x.translate(L[0]+pw/2,L[1]+ph/2);x.rotate(L[4]);x.shadowColor='rgba(0,0,0,.28)';x.shadowBlur=34;x.shadowOffsetY=14;x.fillStyle='#fff';cnvRound(x,-pw/2,-ph/2,pw,ph,26);x.fill();x.shadowColor='transparent';var pad=22,iw=pw-2*pad,ih=ph-2*pad,r=Math.max(iw/im.width,ih/im.height),sw=iw/r,sh=ih/r,sx=(im.width-sw)/2,sy=(im.height-sh)/2;cnvRound(x,-iw/2,-ih/2,iw,ih,14);x.clip();x.drawImage(im,sx,sy,sw,sh,-iw/2,-ih/2,iw,ih);x.restore();});
+    var ty=64;x.textAlign='left';x.textBaseline='top';
+    if(o.badge&&String(o.badge).trim()){x.font='800 40px '+FNT;var bt=String(o.badge).trim(),bw=x.measureText(bt).width+46;x.fillStyle='#fff';cnvRound(x,56,ty,bw,62,31);x.fill();x.fillStyle=th[0];x.textBaseline='middle';x.fillText(bt,79,ty+33);x.textBaseline='top';ty+=80;}
+    x.fillStyle='#fff';x.font='900 72px '+FNT;var nL=cnvWrap(x,String(o.headline||'Promoção'),56,ty,540,76,3);ty+=nL*76+8;
+    if(o.subtitle&&String(o.subtitle).trim()){x.font='600 42px '+FNT;x.fillStyle='rgba(255,255,255,.96)';var sL=cnvWrap(x,String(o.subtitle),56,ty,520,50,2);ty+=sL*50+18;}
+    var cta=String(o.cta||'').trim();if(cta){var cy=Math.min(ty,H-110);x.font='800 34px '+FNT;var cw=x.measureText(cta+'  ›').width+56;x.fillStyle='#0B2A5B';cnvRound(x,56,cy,cw,70,35);x.fill();x.fillStyle='#fff';x.textBaseline='middle';x.fillText(cta+'  ›',84,cy+37);x.textBaseline='top';}
+    return {loaded:imgs.length,asked:asked};
+  }
+  function drawBA(){var c=$('#baCanvas');if(c)composeBannerArt(c,BART,false)}
+  function openBannerArt(){BART={theme:'rosa',headline:'Tapete Higiênico',subtitle:'em promoção!',badge:'',cta:'Ver ofertas',dest:'ofertas',prodIds:[],q:''};renderBannerArt()}
+  function renderBannerArt(){
+    var themes=Object.keys(BANNER_THEMES);
+    var h='<div class="row"><h2>Banner com produtos</h2><button class="ghost" id="closeSheet">Fechar</button></div>';
+    h+='<p class="hint" style="margin-top:0">Fundo chamativo + as fotos dos seus produtos. Escolha a cor, a chamada e até 3 produtos (com foto).</p>';
+    h+='<div class="toolbar" style="gap:10px;margin:0 0 6px">'+themes.map(function(tn){var t=BANNER_THEMES[tn];return '<button class="ptheme'+(BART.theme===tn?' on':'')+'" data-batheme="'+tn+'" style="background:linear-gradient(135deg,'+t[0]+','+t[1]+')" aria-label="Cor '+tn+'"></button>'}).join('')+'</div>';
+    h+='<div style="text-align:center;margin:8px 0"><canvas id="baCanvas" style="width:330px;max-width:100%;border-radius:14px;box-shadow:0 6px 20px rgba(11,42,91,.14)"></canvas></div>';
+    h+='<label class="fld">Chamada (título)<input class="in" id="baH" value="'+esc(BART.headline)+'" maxlength="40"></label>';
+    h+='<div class="two"><label class="fld">Subtítulo<input class="in" id="baS" value="'+esc(BART.subtitle)+'" maxlength="50"></label><label class="fld">Selo <small class="muted">(ex.: -20%)</small><input class="in" id="baB" value="'+esc(BART.badge)+'" maxlength="12"></label></div>';
+    h+='<label class="fld">Produtos (com foto) — até 3<input class="in" id="baQ" value="'+esc(BART.q||'')+'" placeholder="Buscar produto" autocomplete="off"></label><div class="lblpick" id="baRes" hidden></div>';
+    if(BART.prodIds.length)h+='<div class="toolbar" style="gap:8px;margin:0 0 6px">'+BART.prodIds.map(function(id){var p=byId(D.products,id);return '<span class="chipx">'+esc(p?pName(p).slice(0,24):id)+'<button data-barm="'+esc(id)+'" aria-label="Remover">×</button></span>'}).join('')+'</div>';
+    h+='<div class="two"><label class="fld">Texto do botão<input class="in" id="baC" value="'+esc(BART.cta)+'" maxlength="22"></label><label class="fld">O banner leva para<select class="in" id="baD">'+opts(destOpts(),BART.dest)+'</select></label></div>';
+    h+='<button class="primary" id="baPub">Publicar banner</button>';
+    $('#overlay').innerHTML=sheetHtml('<div class="co">'+h+'</div>','Banner com produtos');bindClose();
+    drawBA();
+    $$('[data-batheme]',$('#overlay')).forEach(function(b){b.onclick=function(){BART.theme=b.getAttribute('data-batheme');renderBannerArt()}});
+    var map={baH:'headline',baS:'subtitle',baB:'badge',baC:'cta'};
+    Object.keys(map).forEach(function(id){var e=$('#'+id);if(e)e.oninput=function(){BART[map[id]]=this.value;clearTimeout(window._baT);window._baT=setTimeout(drawBA,200)}});
+    var d=$('#baD');if(d)d.onchange=function(){BART.dest=this.value};
+    var q=$('#baQ'),res=$('#baRes');
+    if(q&&res){q.oninput=function(){var v=this.value;BART.q=v;if(!v.trim()){res.hidden=true;return}var list=prodSearch(v,12).filter(function(p){return p.img});res.hidden=false;res.innerHTML=list.length?list.map(function(p){return '<button data-baadd="'+esc(p.id)+'"><span>'+esc(pName(p))+'</span><span>'+brl(balcaoPrice(p))+'</span></button>'}).join(''):'<button disabled style="color:var(--muted)">Nenhum produto com foto</button>';};
+      res.onclick=function(e){var btn=e.target.closest('[data-baadd]');if(!btn)return;var id=btn.getAttribute('data-baadd');if(BART.prodIds.indexOf(id)<0&&BART.prodIds.length<3)BART.prodIds.push(id);BART.q='';renderBannerArt()};}
+    $$('[data-barm]',$('#overlay')).forEach(function(b){b.onclick=function(){BART.prodIds=BART.prodIds.filter(function(x){return x!==b.getAttribute('data-barm')});renderBannerArt()}});
+    $('#baPub').onclick=function(){bannerArtPublish()};
+  }
+  async function bannerArtPublish(){
+    if(!BART.prodIds.length){toast('Escolha pelo menos 1 produto com foto');return}
+    toast('Gerando o banner…');
+    var c=document.createElement('canvas'),info=await composeBannerArt(c,BART,true);
+    if(!info.loaded){toast('As fotos dos produtos não liberaram pra arte (permissão). Tente de novo em 1-2 min.');return}
+    c.toBlob(async function(b){if(!b){toast('Não consegui gerar o banner (permissão da foto). Tente de novo em instantes.');return}
+      try{var r=await X.assets.upload(b,{type:'image/jpeg'});
+        var data={full:true,tag:'',title:(BART.headline||'Promoção').slice(0,60),text:'',cta:(BART.cta||'Ver ofertas').trim(),dest:BART.dest||'ofertas',theme:'laranja',art:'dog',img:r.id,start:'',end:'',active:true,order:(D.banners.reduce(function(a,x){return Math.max(a,num(x.order))},0)+1),ts:Date.now()};
+        await X.db.collection('banners').doc().set(data);closeSheet();toast('Banner publicado! 🎉');renderAdmin();
+      }catch(e){wfail({})}
+    },'image/jpeg',0.9);
+  }
   async function bnMove(id,dir){
     var L=bnCustom(),i=L.findIndex(function(x){return x.id===id}),j=i+dir;if(i<0||j<0||j>=L.length)return;
     var t=L[i];L[i]=L[j];L[j]=t;
@@ -8654,6 +8719,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   }
   Object.assign(ACT,{
     bnNew:function(){openBanner(null)},
+    bnArt:function(){openBannerArt()},
     agf:function(id){state.adm.agf=id;renderAdmin()},
     recGen:async function(id,btn){var pr=id.split('|');btn.disabled=true;try{await recGenerate(pr[0],pr[1],btn)}catch(e){btn.disabled=false;wfail(e)}},
     agCfg:function(){openAgCfg()},
