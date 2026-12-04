@@ -1,15 +1,18 @@
-// Publica o Partz na Cloudflare: o site (pasta partz/) e o Worker dos avisos (worker/index.js).
-// O servidor de pagamentos (partz/server) NÃO vai junto.
-// Segredo do Worker (Cloudflare → ipartz → Settings → Variables and Secrets): FIREBASE_SERVICE_ACCOUNT
+// Publica o Partz na Cloudflare: o site (pasta partz/) e o Worker (worker/): avisos e pagamentos (Asaas).
+// O Worker usa as regras de pagamento de partz/server/lib; o resto da pasta server não vai para o site.
+// Segredos (Cloudflare → ipartz → Settings → Variables and Secrets, tipo Secret):
+//   FIREBASE_SERVICE_ACCOUNT (avisos e pagamentos) · ASAAS_API_KEY, ASAAS_WEBHOOK_TOKEN, PARTZ_SECRET_KEY (pagamentos)
+//   ASAAS_ENV = production só quando for para valer (sem ele: ambiente de teste da Asaas)
 {
   "name": "ipartz",
   "main": "worker/index.js",
   "compatibility_date": "2025-06-01",
+  "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "assets": {
     "directory": "./partz",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/asaas/*"]
   }
 }

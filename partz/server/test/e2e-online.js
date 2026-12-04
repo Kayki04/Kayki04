@@ -47,7 +47,7 @@ async function authUser(email, password) {
   const mec = await authUser(`11977772002@${D}`, 'mec123');
   await authUser(`21959240452@${D}`, 'dono123');
   const t = Date.now(), POS = { lat: -23.5629, lng: -46.6544 };
-  await db.set('stores', 's1', { id: 's1', ownerUid: loj, name: 'Auto Peças Paulista', address: 'Rua Augusta, 1200', whatsapp: '11911110001', approved: true, deliveryMode: 'partz', ratingSum: 48, ratingCount: 10, sponsorUntil: 0, turboLate: 0, turboLost: false, lateLog: [], open: true, createdAt: t, ...POS });
+  await db.set('stores', 's1', { id: 's1', ownerUid: loj, hasWallet: true, name: 'Auto Peças Paulista', address: 'Rua Augusta, 1200', whatsapp: '11911110001', approved: true, deliveryMode: 'partz', ratingSum: 48, ratingCount: 10, sponsorUntil: 0, turboLate: 0, turboLost: false, lateLog: [], open: true, createdAt: t, ...POS });
   await db.set('users', loj, { id: loj, role: 'lojista', name: 'Marcos', storeId: 's1', approved: true, createdAt: t });
   await db.set('users', mec, { id: mec, role: 'mecanico', name: 'Carlos', workshop: 'Oficina do Carlão', address: 'Rua Frei Caneca, 900', approved: true, createdAt: t, ...POS });
   await db.set('products', 'p1', { id: 'p1', storeId: 's1', name: 'Pastilha de freio dianteira Cobreq', cat: 'Freios', icon: '🛞', hue: 8, compat: [], universal: true, priceCli: 139, inStock: true, tier: 'turbo', sponsored: false, photo: '', createdAt: t });

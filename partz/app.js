@@ -1404,8 +1404,8 @@ VIEWS.pagamento = () => {
     ${backBtn('carrinho')}
     <div class="pagehead"><h1>Pagamento</h1><p class="eta num">${brl(c.total)}</p><p class="muted small">${esc(c.s.name)} · ${c.lines.reduce((a, l) => a + l.qty, 0)} item(ns)${c.pickup ? ' · retirada na loja' : ''}</p></div>
     <div class="seg" role="radiogroup" aria-label="Forma de pagamento"><label><input type="radio" name="pay" value="pix" ${ui.payMethod === 'pix' ? 'checked' : ''} data-act-change="pay"><span>${ico('pix')} PIX</span></label><label><input type="radio" name="pay" value="cartao" ${ui.payMethod === 'cartao' ? 'checked' : ''} data-act-change="pay"><span>${ico('card')} Cartão</span></label></div>
-    <p class="small muted">${cloud && cloud.hasApi ? 'No PIX o pedido vai para a loja assim que o pagamento cair. No cartão, você paga numa página segura da Asaas.' : 'O pagamento online ainda está sendo ativado. Seu pedido fica reservado e o Partz confirma com você pelo WhatsApp.'}</p>
-    <button class="btn primary block xl" data-act="pay-online">${cloud && cloud.hasApi ? `Pagar ${brl(c.total)}` : 'Fazer o pedido'}</button>
+    <p class="small muted">${cloud && cloud.hasApi && c.s.hasWallet ? 'No PIX o pedido vai para a loja assim que o pagamento cair. No cartão, você paga numa página segura da Asaas.' : 'Você paga direto para a loja, no PIX dela. Assim que a loja confirmar, o pedido anda.'}</p>
+    <button class="btn primary block xl" data-act="pay-online">${cloud && cloud.hasApi && c.s.hasWallet ? `Pagar ${brl(c.total)}` : 'Fazer o pedido'}</button>
   </div>` };
   pendingPay = { kind: 'cart' };
   return { html: payScreen({ title: 'Pagamento', total: c.total, ref: 'cart' + DB.seq, back: 'carrinho' }), after: drawQR };
@@ -1441,13 +1441,13 @@ async function payOnline() {
     const t = now();
     const o = createOrder({ buyer: u, store: c.s, address: ui.address, pay: ui.payMethod, pickup: c.pickup, lines: c.lines.map(l => ({ pid: l.pid, name: l.p.name, qty: l.qty, unit: RULES.priceFor(l.p, u), icon: l.p.icon, hue: l.p.hue, tier: RULES.effectiveTier(l.p, c.s) })) });
     Object.assign(o, { id: uid('o'), code: '#' + String(t).slice(-6), status: 'aguardando_pagamento', history: [{ s: 'aguardando_pagamento', t }] });
-    if (!cloud.hasApi) o.payDirect = true;   // sem servidor de pagamento: o cliente paga direto para a loja
+    if (!cloud.hasApi || !c.s.hasWallet) o.payDirect = true;   // sem pagamento online (ou loja sem conta de recebimento): paga direto para a loja
     DB.orders.pop(); DB.orders.push(o);
     const res = await save();
     if (res && res.failed) return;
     ui.cart = []; saveCart();
     go('pedido-' + o.id);
-    if (cloud.hasApi) await chargeOrder(o.id, o.pay);
+    if (!o.payDirect) await chargeOrder(o.id, o.pay);
     else toast(`${ico('check')} Pedido feito. Agora é só pagar a loja pelo PIX.`, '', 5000);
   } finally { paying = false; }
 }
@@ -1461,7 +1461,7 @@ async function chargeOrder(id, method) {
 }
 function pixBlock(o) {
   const px = ui.pix && ui.pix.id === o.id ? ui.pix : null, link = ui.payLink && ui.payLink.id === o.id ? ui.payLink.url : '';
-  if (!cloud || !cloud.hasApi) {
+  if (!cloud || !cloud.hasApi || o.payDirect) {
     const st = storeById(o.storeId) || {}, wa = st.whatsapp ? `<a class="btn ghost block" href="${waLink(st.whatsapp, `Olá! Fiz o pedido ${o.code} no Partz (${brl(o.total)}).`)}" target="_blank" rel="noopener">${ico('chat')} Falar com a loja</a>` : '';
     if (o.buyerSaidPaid) return `<div class="banner info">${ico('check')}<div><b>Você avisou que pagou.</b> A loja confere o PIX e confirma o pedido. Assim que ela confirmar, esta tela muda sozinha.</div></div>${wa}`;
     return `<div class="card stack" style="align-items:center;text-align:center">
@@ -3349,11 +3349,17 @@ function onCloudData(db, info) {
   const typing = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
   if (first || (!typing && !$('#modal').innerHTML)) { const y = window.scrollY; render(); if (!first) window.scrollTo(0, y); }
 }
+/* PARTZ_API = 'auto': o servidor de pagamento é o próprio site; só liga se a Asaas estiver configurada nele. */
+async function resolveApi() {
+  const a = window.PARTZ_API || '';
+  if (a !== 'auto') return a;
+  try { const r = await fetch('/api/health', { cache: 'no-store' }); const d = await r.json(); return d && d.asaas ? location.origin : ''; } catch (e) { return ''; }
+}
 function startCloud() {
-  import('./cloud.js').then(m => {
+  Promise.all([import('./cloud.js'), resolveApi()]).then(([m, api]) => {
     authMsg = m.authMessage;
     cloud = m.createCloud({
-      config: window.PARTZ_FIREBASE, api: window.PARTZ_API || '', emulator: window.PARTZ_EMULATOR || null,
+      config: window.PARTZ_FIREBASE, api, emulator: window.PARTZ_EMULATOR || null,
       keepLocal: () => ({ likes: localLikes(), seq: 1 }),
       onUser: id => { if (meId && !id) { ui.wallet = null; setAs(''); } meId = id; },
       onData: onCloudData,

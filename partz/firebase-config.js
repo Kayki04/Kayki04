@@ -23,7 +23,7 @@ window.PARTZ_FIREBASE = window.PARTZ_FIREBASE || {
 
 /* Endereço do servidor de pagamentos (Render). Vazio = pagamento online ainda desligado:
  * o pedido fica "aguardando pagamento" e o dono confirma no painel. */
-window.PARTZ_API = window.PARTZ_API || '';
+window.PARTZ_API = window.PARTZ_API || 'auto';  // 'auto' = o próprio site (Worker da Cloudflare) liga sozinho quando a Asaas estiver configurada
 
 /* Chave pública dos avisos (Firebase → Configurações do projeto → Cloud Messaging → Certificados push da Web).
  * Não é segredo. Vazia = botão "Ativar avisos" explica que ainda não está ligado. */

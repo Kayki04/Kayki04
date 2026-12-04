@@ -51,6 +51,7 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
       asaasId: acc.id, walletId: acc.walletId, apiKeySealed: seal(acc.apiKey, secret), // a apiKey só vem agora: guardada cifrada
       pixKey: '', pixKeyType: '', createdAt: now()
     });
+    if (user.role === 'lojista') { const u = await db.get('users', user.uid); if (u && u.storeId) await db.update('stores', u.storeId, { hasWallet: true }); }
     return { walletId: acc.walletId, created: true };
   }
 

@@ -4,6 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
 import worker, { plan, fromDoc, toValue } from './index.js';
+import { createSign, createPublicKey } from 'node:crypto';
+import { verifyIdToken } from './payments.js';
 
 const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const SA = JSON.stringify({ project_id: 'demo', client_email: 'x@demo.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) });
@@ -24,7 +26,7 @@ function fakeGoogle(docs) {
       return new Response(JSON.stringify(rows.map(([id, d]) => ({ document: enc(coll, id, d) }))));
     }
     if (m && (init.method || 'GET') === 'GET') { const d = (docs[m[1]] || {})[m[2]]; return d ? new Response(JSON.stringify(enc(m[1], m[2], d))) : new Response('{}', { status: 404 }); }
-    if (m && init.method === 'PATCH') { const f = JSON.parse(init.body).fields; Object.assign(docs[m[1]][m[2]], fromDoc({ name: 'x/y', fields: f })); delete docs[m[1]][m[2]].id; return new Response('{}'); }
+    if (m && init.method === 'PATCH') { const f = JSON.parse(init.body).fields; docs[m[1]] = docs[m[1]] || {}; docs[m[1]][m[2]] = docs[m[1]][m[2]] || {}; Object.assign(docs[m[1]][m[2]], fromDoc({ name: 'x/y', fields: f })); delete docs[m[1]][m[2]].id; return new Response('{}'); }
     if (m && init.method === 'DELETE') { delete docs[m[1]][m[2]]; return new Response('{}'); }
     return new Response('?', { status: 500 });
   };
@@ -83,4 +85,72 @@ test('pedido que não existe, id estranho e falta de configuração dão erro cl
   const r = await worker.fetch(new Request('https://ipartz.example/api/notify', { method: 'POST', body: '{"orderId":"o1"}' }), { ASSETS: env.ASSETS });
   assert.equal(r.status, 503);
   assert.equal(await (await worker.fetch(new Request('https://ipartz.example/#inicio'), env)).text(), 'site');
+});
+
+/* ---------------- pagamentos dentro do Worker ---------------- */
+const { privateKey: idKey, publicKey: idPub } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const JWK = { ...idPub.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256', use: 'sig' };
+const b64u = b => Buffer.from(b).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+function idToken(uid, { aud = 'demo', exp = Math.floor(Date.now() / 1000) + 600 } = {}) {
+  const h = b64u(JSON.stringify({ alg: 'RS256', kid: 'k1' })), p = b64u(JSON.stringify({ sub: uid, aud, iss: `https://securetoken.google.com/${aud}`, exp }));
+  const sig = createSign('RSA-SHA256').update(`${h}.${p}`).sign(idKey);
+  return `${h}.${p}.${b64u(sig)}`;
+}
+const payEnv = { ...env, ASAAS_API_KEY: '$aact_teste', ASAAS_WEBHOOK_TOKEN: 'tok-wh', PARTZ_SECRET_KEY: 'segredo-de-teste-com-32-caracteres!!' };
+function withAsaas(docs) {
+  const calls = fakeGoogle(docs), googleFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    url = String(url);
+    if (url.includes('securetoken@system.gserviceaccount.com')) return new Response(JSON.stringify({ keys: [JWK] }));
+    if (url.startsWith('https://api-sandbox.asaas.com/v3')) {
+      calls.push({ url, init });
+      if (url.endsWith('/customers')) return new Response(JSON.stringify({ id: 'cus_1' }));
+      if (url.endsWith('/payments')) return new Response(JSON.stringify({ id: 'pay_1', status: 'PENDING' }));
+      if (url.endsWith('/pixQrCode')) return new Response(JSON.stringify({ payload: 'PIXCOPIA', encodedImage: 'iVBOR' }));
+      return new Response('{}', { status: 404 });
+    }
+    if (init.method === 'PATCH' && !url.includes('updateMask')) { // set completo
+      const m = url.match(/documents\/(\w+)\/([\w-]+)/); (docs[m[1]] = docs[m[1]] || {})[m[2]] = fromDoc({ name: 'x/y', fields: JSON.parse(init.body).fields }); delete docs[m[1]][m[2]].id; return new Response('{}');
+    }
+    return googleFetch(url, init);
+  };
+  return calls;
+}
+const api = (path, { body, token, method = 'POST', headers = {} } = {}) => worker.fetch(new Request('https://ipartz.example' + path, { method, headers: { ...(token ? { Authorization: 'Bearer ' + token } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined }), payEnv).then(async r => ({ status: r.status, body: await r.json() }));
+
+test('login do Firebase: token válido passa; outro projeto, vencido ou adulterado não', async () => {
+  withAsaas(seed());
+  assert.equal(await verifyIdToken(idToken('cli'), 'demo'), 'cli');
+  await assert.rejects(verifyIdToken(idToken('cli', { aud: 'outro' }), 'demo'), /sessão/);
+  await assert.rejects(verifyIdToken(idToken('cli', { exp: 10 }), 'demo'), /sessão/);
+  const t = idToken('cli').split('.'); t[1] = b64u(JSON.stringify({ sub: 'dono', aud: 'demo', iss: 'https://securetoken.google.com/demo', exp: 9e9 }));
+  await assert.rejects(verifyIdToken(t.join('.'), 'demo'), /sessão/);
+});
+
+test('saúde: avisa se o pagamento está ligado; sem as chaves, as rotas de pagamento respondem 503', async () => {
+  withAsaas(seed());
+  assert.deepEqual((await worker.fetch(new Request('https://x/api/health'), env).then(r => r.json())).asaas, false);
+  assert.equal((await worker.fetch(new Request('https://x/api/health'), payEnv).then(r => r.json())).asaas, true);
+  assert.equal((await worker.fetch(new Request('https://x/api/pedidos/cobranca', { method: 'POST', body: '{}' }), env)).status, 503);
+});
+
+test('Patrocinado pelo Worker: loja paga por PIX, o aviso da Asaas coloca no ar', async () => {
+  const docs = seed();
+  docs.users.loj = { role: 'lojista', storeId: 's1', approved: true };
+  Object.assign(docs.stores.s1, { name: 'Auto Peças', cnpj: '11.222.333/0001-81' });
+  docs.ads = { ad1: { storeId: 's1', kind: 'produto', productId: 'p1', reach: 'bairro', days: 7, value: 12.6, status: 'pendente' } };
+  const calls = withAsaas(docs);
+  assert.equal((await api('/api/patrocinio/cobranca', { body: { adId: 'ad1' } })).status, 401);
+  const r = await api('/api/patrocinio/cobranca', { token: idToken('loj'), body: { adId: 'ad1', method: 'pix' } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.pix.payload, 'PIXCOPIA');
+  const pay = JSON.parse(calls.find(c => c.url.endsWith('/payments')).init.body);
+  assert.equal(pay.value, 12.6);
+  assert.equal(pay.externalReference, 'ad_ad1');
+  assert.equal(calls.find(c => c.url.endsWith('/payments')).init.headers.access_token, '$aact_teste');
+  assert.equal((await api('/asaas/webhook', { body: { id: 'e1', event: 'PAYMENT_RECEIVED', payment: { id: 'pay_1', externalReference: 'ad_ad1' } }, headers: { 'asaas-access-token': 'errado' } })).status, 401);
+  const w = await api('/asaas/webhook', { body: { id: 'e1', event: 'PAYMENT_RECEIVED', payment: { id: 'pay_1', externalReference: 'ad_ad1', billingType: 'PIX' } }, headers: { 'asaas-access-token': 'tok-wh' } });
+  assert.equal(w.status, 200, JSON.stringify(w.body));
+  assert.equal(docs.ads.ad1.status, 'ativo');
+  assert.equal(docs.ads.ad1.endAt - docs.ads.ad1.startAt, 7 * 86400000);
 });

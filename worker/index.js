@@ -5,6 +5,8 @@
  * Qualquer pessoa pode chamar /api/notify: o Worker lê o pedido no banco, decide quem avisar pela situação
  * real do pedido e avisa uma única vez por situação. Então chamar de novo não faz nada. */
 
+import { makePayments, paymentsEnabled } from './payments.js';
+
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
 export default {
@@ -15,7 +17,18 @@ export default {
       try { return json(await notify(req, env, url.origin)); }
       catch (e) { return json({ error: e.message }, e.status || 500); }
     }
-    if (url.pathname.startsWith('/api/')) return json({ error: 'Rota não encontrada.' }, 404);
+    if (url.pathname === '/api/health') return json({ ok: true, asaas: paymentsEnabled(env), env: env.ASAAS_ENV === 'production' ? 'production' : 'sandbox' });
+    if (url.pathname === '/asaas/webhook' || url.pathname.startsWith('/api/')) {
+      if (!paymentsEnabled(env)) return json({ error: 'O pagamento online ainda não foi ativado.' }, 503);
+      try {
+        const router = makePayments(env, await google(env));
+        const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+        const out = url.pathname === '/asaas/webhook'
+          ? await router.webhook({ method: req.method, headers: Object.fromEntries(req.headers), body })
+          : await router.api({ method: req.method, path: url.pathname, headers: { authorization: req.headers.get('authorization') || '' }, body, query: Object.fromEntries(url.searchParams) });
+        return json(out.body, out.status);
+      } catch (e) { console.log('[pagamentos]', e.message); return json({ error: 'Não deu certo agora. Tente de novo em instantes.' }, 500); }
+    }
     return env.ASSETS.fetch(req);
   }
 };
@@ -74,7 +87,7 @@ async function notify(req, env, origin) {
 
 /* ---------------- Google (Firestore REST + FCM) com a conta de serviço ---------------- */
 let cached = null;
-async function google(env) {
+export async function google(env) {
   const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
   const pid = sa.project_id, base = `https://firestore.googleapis.com/v1/projects/${pid}/databases/(default)/documents`;
   if (!cached || cached.exp < Date.now() + 60000 || cached.pid !== pid) cached = { pid, ...(await accessToken(sa)) };
@@ -82,6 +95,7 @@ async function google(env) {
   const fetchJson = async (url, init) => { const r = await fetch(url, init); if (r.status === 404) return null; if (!r.ok) throw new Error(`Google ${r.status}: ${(await r.text()).slice(0, 200)}`); return r.json(); };
   return {
     async get(path) { const d = await fetchJson(`${base}/${path}`, { headers: H }); return d ? fromDoc(d) : null; },
+    async put(path, data) { return fetchJson(`${base}/${path}`, { method: 'PATCH', headers: H, body: JSON.stringify({ fields: toFields(data) }) }); },
     async patch(path, data, fields) { const qs = fields.map(f => `updateMask.fieldPaths=${encodeURIComponent(f)}`).join('&'); return fetchJson(`${base}/${path}?${qs}`, { method: 'PATCH', headers: H, body: JSON.stringify({ fields: toFields(data) }) }); },
     async del(path) { await fetch(`${base}/${path}`, { method: 'DELETE', headers: H }); },
     async query(coll, filters) {
@@ -137,7 +151,7 @@ export function toValue(v) {
   if (typeof v === 'boolean') return { booleanValue: v };
   if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
   if (typeof v === 'string') return { stringValue: v };
-  if (Array.isArray(v)) return { arrayValue: { values: v.map(toValue) } };
+  if (Array.isArray(v)) return { arrayValue: { values: v.filter(x => x !== undefined).map(toValue) } };
   return { mapValue: { fields: toFields(v) } };
 }
-const toFields = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, toValue(v)]));
+const toFields = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined).map(([k, v]) => [k, toValue(v)]));
