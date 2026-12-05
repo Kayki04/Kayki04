@@ -861,7 +861,11 @@ function asBar() {
   return `<div class="asbar" role="status">${ico('user')}<span class="grow small">Vendo como <b>${u ? esc(displayName(u)) : 'visitante'}</b>${u ? ' · ' + ROLE_NAME[u.role] : ''}</span><button class="btn sm dark" data-act="as-exit">Voltar ao painel</button></div>`;
 }
 function render() {
-  if (ONLINE && !cloudReady) { $('#app').className = 'app nonav bare'; $('#app').innerHTML = `<div class="view stack lg" style="align-items:center;justify-content:center;min-height:80vh;text-align:center">${LOGO_LIGHT}<p class="muted">Carregando o Partz…</p></div>`; return; }
+  if (ONLINE && !cloudReady) {
+    $('#app').className = 'app nonav bare'; $('#app').innerHTML = `<div class="view stack lg" style="align-items:center;justify-content:center;min-height:80vh;text-align:center">${LOGO_LIGHT}<p class="muted">Carregando o Partz…</p><p class="small muted" id="slow" hidden>Está demorando. Confira a internet. <button class="link" onclick="location.reload()">Tentar de novo</button></p></div>`;
+    setTimeout(() => { const el = document.getElementById('slow'); if (el && !cloudReady) el.hidden = false; }, 10000);
+    return;
+  }
   if (cloudErr) toast(esc(cloudErr), '', 6000), cloudErr = '';
   const { r: r0, arg } = parseHash();
   const rm = realMe();
@@ -3419,7 +3423,8 @@ function onCloudData(db, info) {
 async function resolveApi() {
   const a = window.PARTZ_API || '';
   if (a !== 'auto') return a;
-  try { const r = await fetch('/api/health', { cache: 'no-store' }); const d = await r.json(); return d && d.asaas ? location.origin : ''; } catch (e) { return ''; }
+  // no máximo 4 s: internet ruim não pode travar a abertura do app
+  try { const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 4000); const r = await fetch('/api/health', { cache: 'no-store', signal: ctl.signal }); clearTimeout(t); const d = await r.json(); return d && d.asaas ? location.origin : ''; } catch (e) { return ''; }
 }
 function startCloud() {
   Promise.all([import('./cloud.js'), resolveApi()]).then(([m, api]) => {
