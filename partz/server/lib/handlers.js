@@ -5,7 +5,7 @@
  *   db: get(col, id) / set(col, id, data) / update(col, id, patch)   (Firestore em produção, memória nos testes)
  *   asaas: cliente de lib/asaas.js com a chave da conta principal do Partz */
 const { orderSplit, quoteSplit, r2 } = require('./split');
-const { dist, deliveryFee, platformFee, adPrice, canSeePartnerPrice } = require('./pricing');
+const { dist, deliveryFee, deliveryFeeFor, canDeliver, platformFee, adPrice, canSeePartnerPrice } = require('./pricing');
 const { seal, open } = require('./secret-box');
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
@@ -148,7 +148,9 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
     need(items.length, 400, 'O pedido está vazio.');
     const subtotal = r2(items.reduce((a, i) => a + i.unit * i.qty, 0));
     const mode = o.deliveryMode === 'retirada' ? 'retirada' : (store.deliveryMode === 'propria' ? 'propria' : 'partz');
-    const fee = deliveryFee(mode, mode === 'retirada' ? 0 : dist(store, o.address), cfg);
+    const d = dist(store, o.address);
+    need(mode === 'retirada' || canDeliver(store, d), 409, 'Seu endereço está fora da área de entrega da loja. Escolha retirar na loja.');
+    const fee = deliveryFeeFor(store, mode, d, subtotal, cfg);
     return { items, subtotal, deliveryMode: mode, deliveryFee: fee, fee: platformFee(subtotal, mode, cfg, pay, store, fee, now()), total: r2(subtotal + fee) };
   }
 
@@ -199,7 +201,7 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
       need(st && st.approved && !st.blocked, 409, 'Uma loja do orçamento está indisponível. Peça um link novo à oficina.');
       const mode = st.deliveryMode === 'propria' ? 'propria' : 'partz';
       const amount = r2(lines.reduce((a, l) => a + l.unit * l.qty, 0));
-      stores.push({ storeId, store: st, lines, amount, deliveryMode: mode, deliveryFee: deliveryFee(mode, dist(st, dest), cfg) });
+      stores.push({ storeId, store: st, lines, amount, deliveryMode: mode, deliveryFee: deliveryFeeFor(st, mode, dist(st, dest), amount, cfg) });
     }
     const mechanicShare = r2((Number(q.labor) || 0) + (q.own || []).reduce((a, i) => a + Number(i.price) * (Number(i.qty) || 1), 0));
     const total = r2(stores.reduce((a, s) => a + s.amount + s.deliveryFee, 0) + mechanicShare);

@@ -46,7 +46,7 @@ const TIERS = {
   normal: { label: 'NORMAL', min: 90, eta: '1h30',   cls: 't-normal' }
 };
 const TIER_ORDER = ['turbo', 'rapido', 'normal'];
-const CATS = ['Freios', 'Motor', 'Filtros', 'Suspensão', 'Elétrica', 'Iluminação', 'Estética', 'Acessórios'];
+const CATS = ['Freios', 'Motor', 'Filtros', 'Suspensão', 'Elétrica', 'Iluminação', 'Lataria', 'Estética', 'Limpeza', 'Acessórios'];
 /* Tipos de veículo e catálogo base. Marcas e modelos que faltarem os usuários adicionam pelo app. */
 const VTYPES = ['Carro', 'Moto', 'Van', 'Caminhão'];
 const VICON = { Carro: 'car', Moto: 'bike', Van: 'van', Caminhão: 'truck' };
@@ -93,6 +93,7 @@ const STATUS = {
   motoboy_a_caminho: 'Motoboy indo à loja', em_rota: 'Saiu para entrega', pronto_retirada: 'Pronto para retirar', entregue: 'Entregue', recusado: 'Recusado pela loja'
 };
 const DAY = 86400000;
+const DELIVERY_STEP = 1.5;   // km de cada faixa de preço da entrega própria
 
 const RULES = {
   /* Cliente final NUNCA vê o preço de mecânico: só mecânico aprovado recebe priceMec. */
@@ -108,6 +109,22 @@ const RULES = {
     return round2(subtotal * (RULES.feeRate(mode) + (pay === 'cartao' ? CONFIG.CARD_EXTRA : 0)));
   },
   deliveryFee: (mode, distKm) => mode === 'partz' ? round2(CONFIG.DELIVERY_BASE + CONFIG.DELIVERY_PER_KM * distKm) : 0,
+  /* Entrega própria da loja (como no iFood): raio máximo, preço por faixa de 1,5 km e frete grátis a partir de um valor. */
+  storeDelivery(s) {
+    const d = (s && s.delivery) || {};
+    const radiusKm = Math.max(DELIVERY_STEP, Math.min(30, +d.radiusKm || 6));
+    const n = Math.ceil(radiusKm / DELIVERY_STEP - 1e-9);
+    const bands = Array.from({ length: n }, (_, i) => { const v = d.bands && d.bands[i]; return v === undefined || v === null || v === '' || !isFinite(+v) ? (d.bands && d.bands.length ? +d.bands[d.bands.length - 1] || 0 : 0) : Math.max(0, round2(+v)); });
+    return { radiusKm, bands, freeAbove: Math.max(0, +d.freeAbove || 0) };
+  },
+  canDeliver: (s, distKm) => !s || s.deliveryMode === 'partz' || distKm <= RULES.storeDelivery(s).radiusKm + 1e-9,
+  deliveryFeeFor(s, mode, distKm, subtotal = 0) {
+    if (mode === 'retirada') return 0;
+    if (mode === 'partz') return RULES.deliveryFee('partz', distKm);
+    const c = RULES.storeDelivery(s);
+    if (c.freeAbove && subtotal >= c.freeAbove) return 0;
+    return c.bands[Math.min(c.bands.length - 1, Math.floor(distKm / DELIVERY_STEP))] || 0;
+  },
   effectiveTier: (p, s) => (p.tier === 'turbo' && s && s.turboLost) ? 'rapido' : p.tier,
   slowestTier: tiers => tiers.reduce((a, t) => TIER_ORDER.indexOf(t) > TIER_ORDER.indexOf(a) ? t : a, 'turbo'),
   rating: s => s.ratingCount ? s.ratingSum / s.ratingCount : 0,
@@ -262,13 +279,15 @@ const ILL = {
   chain: `${SH}<circle cx="60" cy="58" r="38" fill="none" stroke="#2A2E36" stroke-width="7" stroke-dasharray="7 4"/>${Array.from({ length: 18 }, (_, i) => { const a = i * Math.PI / 9; return `<rect x="${(60 + 28 * Math.cos(a) - 4).toFixed(1)}" y="${(58 + 28 * Math.sin(a) - 4).toFixed(1)}" width="8" height="8" rx="1.5" fill="#6B7380" transform="rotate(${i * 20} ${(60 + 28 * Math.cos(a)).toFixed(1)} ${(58 + 28 * Math.sin(a)).toFixed(1)})"/>`; }).join('')}<circle cx="60" cy="58" r="27" fill="#6B7380"/><circle cx="60" cy="58" r="19" fill="#B4BBC5"/>${Array.from({ length: 5 }, (_, i) => { const a = i * 2 * Math.PI / 5; return `<circle cx="${(60 + 11 * Math.cos(a)).toFixed(1)}" cy="${(58 + 11 * Math.sin(a)).toFixed(1)}" r="3.4" fill="#6B7380"/>`; }).join('')}<circle cx="60" cy="58" r="4" fill="#2F343D"/>`,
   tire: `${SH}<circle cx="60" cy="58" r="44" fill="#2A2E36"/><circle cx="60" cy="58" r="44" fill="none" stroke="#3E444E" stroke-width="6" stroke-dasharray="5 5"/><circle cx="60" cy="58" r="24" fill="#B4BBC5"/><circle cx="60" cy="58" r="7" fill="#5B616E"/>`,
   lever: `${SH}<path d="M24 82q30-6 66-44" stroke="#8E96A2" stroke-width="9" stroke-linecap="round" fill="none"/><circle cx="90" cy="36" r="10" fill="#5B616E"/><circle cx="90" cy="36" r="4" fill="#B4BBC5"/>`,
+  bumper: `${SH}<path d="M14 60q0-14 14-16h64q14 2 14 16v14q0 6-6 6H20q-6 0-6-6z" fill="#3A3F49"/><path d="M22 58h76v10H22z" fill="#23262D"/><rect x="26" y="61" width="12" height="4" rx="2" fill="#F0B81C"/><rect x="82" y="61" width="12" height="4" rx="2" fill="#F0B81C"/><path d="M44 62h32" stroke="#5B616E" stroke-width="3"/>`,
+  door: `${SH}<path d="M26 24h46l22 30v44q0 4-4 4H30q-4 0-4-4z" fill="#3D7BD9"/><path d="M32 30h38l18 24H32z" fill="#BFD6F5"/><rect x="66" y="66" width="14" height="4" rx="2" fill="#12141A"/><path d="M26 58h68" stroke="#2F62AD" stroke-width="2"/>`,
   box: `${SH}<path d="M60 24l40 16-40 16-40-16z" fill="#EDD3A2"/><path d="M20 40v42l40 18V56z" fill="#DDBA7E"/><path d="M100 40v42L60 100V56z" fill="#CCA567"/><path d="M40 32l40 16v12" stroke="#B88E4E" stroke-width="5" fill="none"/>`
 };
 function illKey(p) {
   const n = normTxt(p.name);
-  const rules = [['pastilha', 'pad'], ['disco', 'disc'], ['filtro de oleo', 'oilfilter'], ['filtro de ar', 'airfilter'], ['bateria', 'battery'], ['lampada', 'bulb'], [' led', 'bulb'], ['farol', 'bulb'], ['vela', 'plug'], ['amortecedor', 'shock'], ['embreagem', 'clutch'], ['correia', 'belt'], ['palheta', 'wiper'], ['cera', 'wax'], ['aromatizante', 'tree'], ['limpeza', 'spray'], ['kit relacao', 'chain'], ['corrente', 'chain'], ['pneu', 'tire'], ['manete', 'lever'], ['oleo', 'oil'], ['filtro', 'oilfilter']];
+  const rules = [['pastilha', 'pad'], ['disco', 'disc'], ['filtro de oleo', 'oilfilter'], ['filtro de ar', 'airfilter'], ['bateria', 'battery'], ['lampada', 'bulb'], [' led', 'bulb'], ['farol', 'bulb'], ['vela', 'plug'], ['amortecedor', 'shock'], ['embreagem', 'clutch'], ['correia', 'belt'], ['palheta', 'wiper'], ['cera', 'wax'], ['aromatizante', 'tree'], ['limpeza', 'spray'], ['shampoo', 'spray'], ['pretinho', 'spray'], ['silicone', 'spray'], ['limpa', 'spray'], ['para-choque', 'bumper'], ['parachoque', 'bumper'], ['capo', 'bumper'], ['para-lama', 'bumper'], ['paralama', 'bumper'], ['grade', 'bumper'], ['porta', 'door'], ['retrovisor', 'door'], ['tampa', 'door'], ['kit relacao', 'chain'], ['corrente', 'chain'], ['pneu', 'tire'], ['manete', 'lever'], ['oleo', 'oil'], ['filtro', 'oilfilter']];
   const hit = rules.find(([k]) => n.includes(k)); if (hit) return hit[1];
-  return { Freios: 'pad', Motor: 'plug', Filtros: 'oilfilter', Suspensão: 'shock', Elétrica: 'battery', Iluminação: 'bulb', Estética: 'wax', Acessórios: 'tree' }[p.cat] || 'box';
+  return { Freios: 'pad', Motor: 'plug', Filtros: 'oilfilter', Suspensão: 'shock', Elétrica: 'battery', Iluminação: 'bulb', Lataria: 'bumper', Estética: 'wax', Limpeza: 'spray', Acessórios: 'tree' }[p.cat] || 'box';
 }
 const illSVG = k => `<svg viewBox="0 0 120 120" aria-hidden="true">${ILL[k] || ILL.box}</svg>`;
 
@@ -402,10 +421,10 @@ function seed() {
     const created = t - ago * 60000;
     return {
       id: 'o' + seq, code: '#' + seq, buyerId: buyer.id, buyerName: buyer.role === 'mecanico' ? buyer.workshop : buyer.name, buyerRole: buyer.role,
-      buyerPhone: buyer.whatsapp, storeId, items, subtotal, deliveryMode: mode, deliveryFee: RULES.deliveryFee(mode, dist), dist,
+      buyerPhone: buyer.whatsapp, storeId, items, subtotal, deliveryMode: mode, deliveryFee: RULES.deliveryFeeFor(s, mode, dist, subtotal), dist,
       fee: RULES.platformFee(subtotal, mode), pay: 'pix', status, createdAt: created, promisedMin: TIERS[tier].min, tier, address,
       courierId: null, history: [{ s: 'novo', t: created }], late: false, rated: 0, deliveryCode: newCode(), ...extra,
-      total: round2(subtotal + RULES.deliveryFee(mode, dist))
+      total: round2(subtotal + RULES.deliveryFeeFor(s, mode, dist, subtotal))
     };
   };
   const [cli, mec, moto] = ['u_cli', 'u_mec', 'u_moto'].map(id => users.find(u => u.id === id));
@@ -712,7 +731,7 @@ function groupCard(g) {
 function offerCard(o) { return groupCard({ lead: o, list: [o], n: 1, sponsored: !!o.sponsored, inStock: !!o.inStock, min: o, fastest: o.tier, near: o.dist }); }
 
 /* ============================ VITRINE (padrões que vendem) ============================ */
-const CAT_ICON = { Freios: '🛞', Motor: '⚙️', Filtros: '🛢️', Suspensão: '🔩', Elétrica: '🔋', Iluminação: '💡', Estética: '✨', Acessórios: '🧩' };
+const CAT_ICON = { Freios: '🛞', Motor: '⚙️', Filtros: '🛢️', Suspensão: '🔩', Elétrica: '🔋', Iluminação: '💡', Lataria: '🚘', Estética: '✨', Limpeza: '🧴', Acessórios: '🧩' };
 const canBuyRole = u => !u || ['cliente', 'mecanico', 'admin'].includes(u.role);
 const soldOf = pid => DB.orders.filter(o => o.status !== 'recusado').reduce((a, o) => a + o.items.filter(i => i.pid === pid).reduce((x, i) => x + i.qty, 0), 0);
 const arrivalText = (tier, s) => storeIsOpen(s) ? `Chega hoje até ${time(now() + TIERS[tier].min * 60000)}` : `Loja fechada · ${nextOpenText(s)}`;
@@ -748,12 +767,12 @@ const rail = (title, items, more = '') => items.length ? `<section class="stack"
 function storeCard(s) {
   const offers = offersFor({ car: ui.car, onlyStore: s.id }).filter(o => o.inStock);
   const fastest = offers.reduce((m, o) => TIER_ORDER.indexOf(o.tier) < TIER_ORDER.indexOf(m) ? o.tier : m, 'normal');
-  const d = km(ui.address, s), fee = RULES.deliveryFee(s.deliveryMode, d), open = storeIsOpen(s);
+  const d = km(ui.address, s), fee = RULES.deliveryFeeFor(s, s.deliveryMode, d), open = storeIsOpen(s), reach = RULES.canDeliver(s, d);
   return `<a class="scard ${open ? '' : 'closed'}" href="#vitrine-${s.id}">
     <span class="slogo">${esc(initials(s.name))}</span>
     <b class="ellipsis" style="width:100%">${esc(s.name)}</b>
     <span class="tiny">${stars(s)} · ${fmtKm(d)}</span>
-    <span class="tiny muted">${open ? `${TIERS[fastest].eta} · ${fee ? 'entrega ' + brl(fee) : 'entrega grátis'}` : 'Fechada agora'}</span>
+    <span class="tiny muted">${!open ? 'Fechada agora' : !reach ? 'Só retirada na loja' : `${TIERS[fastest].eta} · ${fee ? 'entrega ' + brl(fee) : 'entrega grátis'}`}</span>
     <span class="tiny muted">${offers.length} peça${offers.length === 1 ? '' : 's'} para você</span></a>`;
 }
 function nearStores() {
@@ -1016,7 +1035,7 @@ function pixModal(thenWithdraw) {
 VIEWS.vitrine = (id, u) => {
   const s = storeById(id);
   if (!s || !s.approved || s.blocked) return `<div class="view"><div class="empty"><h3>Loja não encontrada</h3><a class="btn" href="#inicio">Voltar</a></div></div>`;
-  const d = km(ui.address, s), fee = RULES.deliveryFee(s.deliveryMode, d);
+  const d = km(ui.address, s), fee = RULES.deliveryFeeFor(s, s.deliveryMode, d), reach = RULES.canDeliver(s, d), dc = RULES.storeDelivery(s);
   const all = ui.vitAll || !ui.car || !offersFor({ car: ui.car, onlyStore: id }).length;
   const offers = sortOffers(offersFor({ car: all ? null : ui.car, onlyStore: s.id, q: ui.vitQ }), 'barato');
   const reviews = DB.reviews.filter(r => r.storeId === s.id && r.text).sort((a, b) => b.t - a.t).slice(0, 3);
@@ -1235,7 +1254,7 @@ const SLIDES = [
   { cls: 's-green', t: 'Busque no balcão, sem taxa', s: 'Compre pelo app e retire na loja mais perto.', cta: 'Lojas perto', act: 'data-act="promo-stores"', ill: 'box' },
   { cls: 's-blue', t: 'Tem moto?', s: 'Kit relação, pastilha, óleo e bateria para a sua.', cta: 'Peças de moto', act: 'data-act="veh-type" data-v="Moto"', ill: 'chain' }
 ];
-const CAT_ILL = { Freios: 'disc', Motor: 'plug', Filtros: 'oilfilter', Suspensão: 'shock', Elétrica: 'battery', Iluminação: 'bulb', Estética: 'wax', Acessórios: 'tree' };
+const CAT_ILL = { Freios: 'disc', Motor: 'plug', Filtros: 'oilfilter', Suspensão: 'shock', Elétrica: 'battery', Iluminação: 'bulb', Lataria: 'bumper', Estética: 'wax', Limpeza: 'spray', Acessórios: 'tree' };
 const CAT_ICO = { Freios: 'c_freios', Motor: 'c_motor', Filtros: 'c_filtros', Suspensão: 'c_susp', Elétrica: 'c_eletr', Iluminação: 'c_luz', Estética: 'c_estet', Acessórios: 'c_acess' };
 function slidesHTML() {
   return `<section class="slides" aria-label="Destaques"><div class="slider" id="slider">${SLIDES.map((x, i) => {
@@ -1269,7 +1288,7 @@ function homeSections() {
     <section class="stack" style="gap:10px"><div class="secthead"><h2>Peças por tipo de veículo</h2></div>
       <div class="vtrow">${VTYPES.map(t => `<button class="vtile ${car && !car.brand && car.type === t ? 'on' : ''}" data-act="veh-type" data-v="${t}">${ico(VICON[t])}<span>${t}</span></button>`).join('')}</div></section>
     <section class="stack" style="gap:10px"><div class="secthead"><h2>Categorias</h2></div>
-      <div class="cats">${allCats().slice(0, 8).map(c => `<button class="cat" data-act="cat" data-cat="${esc(c)}"><span class="ci">${CAT_ILL[c] ? illSVG(CAT_ILL[c]) : ico('tag')}</span>${esc(c)}</button>`).join('')}</div></section>
+      <div class="cats">${allCats().slice(0, 10).map(c => `<button class="cat" data-act="cat" data-cat="${esc(c)}"><span class="ci">${CAT_ILL[c] ? illSVG(CAT_ILL[c]) : ico('tag')}</span>${esc(c)}</button>`).join('')}</div></section>
     ${rail('Entrega em até 30 minutos', turbo.map(pcard))}
     ${rail('Mais pedidos perto de você', best.map(pcard))}
     <div id="rail-stores">${rail('Lojas perto de você', stores.map(storeCard))}</div>
@@ -1313,7 +1332,7 @@ VIEWS.produto = (id, u) => {
     <div class="stack" style="gap:2px">
       ${RULES.canSeePartnerPrice(u) ? priceBlock(p, u) : `<span class="bigprice num">${brl(price)}</span>${instText(price) ? `<span class="small" style="color:var(--good);font-weight:600">${instText(price)} no cartão</span>` : ''}`}
     </div>
-    ${ok ? `<div class="arrive">${ico('zap')}<div><b>${arrivalText(tier, s)}</b><br><span class="small muted">${s.deliveryMode === 'partz' ? `Entrega ${brl(RULES.deliveryFee('partz', dist))}` : 'Entrega grátis'} · ou retire grátis na loja (${fmtKm(dist)})</span></div></div>`
+    ${ok ? `<div class="arrive">${ico('zap')}<div><b>${arrivalText(tier, s)}</b><br><span class="small muted">${deliveryLine(s, dist, price)} · ou retire grátis na loja (${fmtKm(dist)})</span></div></div>`
     : `<div class="banner bad">${ico('warn')}<div>${!open ? `Loja fechada · ${esc(nextOpenText(s))}` : 'Sem estoque nesta loja.'}${same.length > 1 ? ' Veja abaixo outras lojas com esta peça.' : ''}</div></div>`}
     ${fits === false ? `<div class="banner bad">${ico('warn')}<div>Esta peça <b>não aparece como compatível</b> com ${esc(carName(ui.car))}. Confira antes de comprar.</div></div>` : ''}
     ${fits === true && !p.universal ? `<div class="banner good">${ico('check')}<div>Serve no seu <b>${esc(carName(ui.car))}</b>.</div></div>` : ''}
@@ -1345,9 +1364,11 @@ function cartInfo() {
   const pickup = ui.fulfil === 'retirada';
   const subtotal = round2(lines.reduce((a, l) => a + RULES.priceFor(l.p, u) * l.qty, 0));
   const dist = km(ui.address, s);
-  const deliveryFee = pickup ? 0 : RULES.deliveryFee(s.deliveryMode, dist);
+  const reach = RULES.canDeliver(s, dist), pick = pickup || !reach;
+  const deliveryFee = pick ? 0 : RULES.deliveryFeeFor(s, s.deliveryMode, dist, subtotal);
   const tier = RULES.slowestTier(lines.map(l => RULES.effectiveTier(l.p, s)));
-  return { lines, s, subtotal, dist, deliveryFee, tier, pickup, total: round2(subtotal + deliveryFee) };
+  const dc = RULES.storeDelivery(s), toFree = !pick && s.deliveryMode !== 'partz' && dc.freeAbove && subtotal < dc.freeAbove ? round2(dc.freeAbove - subtotal) : 0;
+  return { lines, s, subtotal, dist, deliveryFee, tier, pickup: pick, reach, toFree, total: round2(subtotal + deliveryFee) };
 }
 VIEWS.carrinho = (_, u) => {
   const c = cartInfo();
@@ -1364,8 +1385,10 @@ VIEWS.carrinho = (_, u) => {
     <div class="card stack" style="gap:10px">
       <p class="label">Como receber</p>
       <div class="seg" role="radiogroup" aria-label="Como receber">
-        <label><input type="radio" name="fulfil" value="entrega" ${c.pickup ? '' : 'checked'} data-act-change="fulfil"><span><b>Entregar</b><span class="tiny">até ${TIERS[c.tier].eta}</span></span></label>
+        <label><input type="radio" name="fulfil" value="entrega" ${c.pickup ? '' : 'checked'} ${c.reach ? '' : 'disabled'} data-act-change="fulfil"><span><b>Entregar</b><span class="tiny">${c.reach ? `até ${TIERS[c.tier].eta}` : 'fora da área'}</span></span></label>
         <label><input type="radio" name="fulfil" value="retirada" ${c.pickup ? 'checked' : ''} data-act-change="fulfil"><span><b>Retirar na loja</b><span class="tiny">${fmtKm(c.dist)} · grátis</span></span></label></div>
+      ${!c.reach ? `<div class="banner warn">${ico('pin')}<div class="small">Seu endereço está fora da área de entrega da loja (até ${fmtKm(RULES.storeDelivery(c.s).radiusKm)}). Você pode retirar no balcão ou <button class="link" data-act="addr">trocar o endereço</button>.</div></div>` : ''}
+      ${c.toFree ? `<p class="small" style="color:var(--good);font-weight:600">${ico('zap')} Faltam ${brl(c.toFree)} para a entrega sair grátis</p>` : ''}
       ${c.pickup ? `<p class="small">${ico('pin')} ${esc(c.s.address)}<br><span class="muted">Você recebe um código para mostrar no balcão.</span></p>`
       : `<button class="addrline" data-act="addr">${ico('pin')}<span class="grow"><b>${esc(a.label)}</b>${a.comp ? `<br><span class="small muted">${esc(a.comp)}</span>` : ''}${a.ref ? `<br><span class="small muted">Ref.: ${esc(a.ref)}</span>` : ''}</span><span class="link">Trocar</span></button>
          ${open ? `<div class="arrive">${ico('zap')}<b>${arrivalText(c.tier, c.s)}</b></div>` : ''}`}
@@ -1423,7 +1446,8 @@ function drawQR() {
 }
 function createOrder({ buyer, store, lines, address, pay, quoteId = null, pickup = false }) {
   const subtotal = round2(lines.reduce((a, l) => a + l.unit * l.qty, 0));
-  const dist = km(store, address), mode = pickup ? 'retirada' : store.deliveryMode, deliveryFee = RULES.deliveryFee(mode, dist);
+  const dist = km(store, address), mode = pickup || !RULES.canDeliver(store, dist) ? 'retirada' : store.deliveryMode;
+  const deliveryFee = RULES.deliveryFeeFor(store, mode, dist, round2(lines.reduce((a, l) => a + l.unit * l.qty, 0)));
   const tier = RULES.slowestTier(lines.map(l => l.tier));
   const t = now(), seq = DB.seq++;
   const o = {
@@ -1524,6 +1548,31 @@ async function payAd(id) {
     const r = await cloud.call('/patrocinio/cobranca', { body: { adId: id, method: 'pix' } });
     modal(`<div class="stack" style="align-items:center;text-align:center"><h3>PIX de ${brl(r.total)}</h3><img class="qr" src="data:image/png;base64,${esc(r.pix.encodedImage)}" alt="QR Code PIX" style="width:220px;height:220px"><p class="code" style="width:100%">${esc(r.pix.payload)}</p><button class="btn primary block" data-act="copy" data-text="${esc(r.pix.payload)}">${ico('copy')} Copiar PIX copia e cola</button><p class="small muted">Assim que o PIX cair, o patrocínio entra no ar sozinho.</p></div>`);
   } catch (e) { toast('Não deu para gerar o PIX: ' + esc(e.message), '', 5000); }
+}
+/* ---------- Entrega própria: configuração da loja ---------- */
+function deliveryLine(s, dist, subtotal = 0) {
+  if (s.deliveryMode === 'partz') return `Entrega ${brl(RULES.deliveryFee('partz', dist))}`;
+  if (!RULES.canDeliver(s, dist)) return 'Fora da área de entrega';
+  const c = RULES.storeDelivery(s), fee = RULES.deliveryFeeFor(s, 'propria', dist, subtotal);
+  return (fee ? `Entrega ${brl(fee)}` : 'Entrega grátis') + (fee && c.freeAbove ? ` · grátis acima de ${brl(c.freeAbove)}` : '');
+}
+function deliverySettings(s) {
+  const c = RULES.storeDelivery(s), r = ui.dRadius || c.radiusKm, n = Math.ceil(r / DELIVERY_STEP - 1e-9);
+  const radii = Array.from({ length: 12 }, (_, i) => round2((i + 1) * DELIVERY_STEP));
+  const fmt = v => String(v).replace('.', ',');
+  const bandVal = i => c.bands[i] !== undefined ? c.bands[i] : (c.bands[c.bands.length - 1] || 0);
+  return `<div class="card stack" id="dlv"><p class="label">Sua entrega</p>
+    <label class="field"><span>Até onde você entrega</span><select class="input" id="d-radius" data-act-change="d-radius">${radii.map(x => `<option value="${x}" ${Math.abs(x - r) < 0.01 ? 'selected' : ''}>até ${fmt(x)} km</option>`).join('')}</select></label>
+    <p class="small muted">Quem estiver mais longe que isso vê “só retirada na loja”.</p>
+    <p class="label" style="margin-top:4px">Preço da entrega por distância</p>
+    <div class="stack" style="gap:8px">${Array.from({ length: n }, (_, i) => { const v = bandVal(i); return `<div class="grid-own" style="grid-template-columns:1fr 110px auto;align-items:center;gap:8px">
+      <span class="small"><b>${fmt(round2(i * DELIVERY_STEP))} a ${fmt(round2(Math.min((i + 1) * DELIVERY_STEP, r)))} km</b></span>
+      <input class="input num" id="d-band-${i}" inputmode="decimal" value="${v ? fmt(v.toFixed(2)) : ''}" placeholder="0,00" ${v ? '' : 'disabled'} aria-label="Preço de ${fmt(i * DELIVERY_STEP)} a ${fmt((i + 1) * DELIVERY_STEP)} km">
+      <label class="check small"><input type="checkbox" id="d-free-${i}" ${v ? '' : 'checked'} data-act-change="d-free" data-i="${i}"><span>Grátis</span></label></div>`; }).join('')}</div>
+    <label class="check"><input type="checkbox" id="d-fa-on" ${c.freeAbove ? 'checked' : ''}><span><b>Entrega grátis</b> em compras a partir de</span></label>
+    <input class="input num" id="d-fa" inputmode="decimal" value="${c.freeAbove ? fmt(c.freeAbove.toFixed(2)) : ''}" placeholder="Ex.: 150,00" aria-label="Valor mínimo para entrega grátis">
+    <p class="small muted">Dica: frete grátis acima de um valor faz o cliente colocar mais coisas no carrinho.</p>
+    <button class="btn primary block" data-act="delivery-save">Salvar entrega</button></div>`;
 }
 function feesOwed(orders) {
   const L = orders.filter(o => o.payDirect && o.paidAt && o.status !== 'recusado' && !o.feeSettled);
@@ -1829,6 +1878,7 @@ function lojaConfig(s, orders) {
         <label><input type="radio" name="dmode" value="partz" ${s.deliveryMode === 'partz' ? 'checked' : ''} data-act-change="dmode"><span><b>Entrega pelo Partz</b><span class="small muted">Motoboy parceiro · taxa Partz ${pct(CONFIG.FEE_PARTZ)} no PIX, ${pct(CONFIG.FEE_PARTZ + CONFIG.CARD_EXTRA)} no cartão + entrega paga pelo cliente</span></span></label>
       </div>
       <p class="small muted">Vale para os próximos pedidos. Na entrega pelo Partz o cliente paga ${brl(CONFIG.DELIVERY_BASE)} + ${brl(CONFIG.DELIVERY_PER_KM)} por km. O cliente também pode escolher retirar na loja.</p></div>
+    ${s.deliveryMode === 'partz' ? '' : deliverySettings(s)}
     <div class="card stack"><p class="label">Selo TURBO (30 min)</p>
       ${s.turboLost ? `<p><span class="pill bad">Perdido</span> ${s.turboLate} atrasos em entregas TURBO.</p><p class="small muted">Fale com o Partz para revisar.</p>`
       : `<p><span class="pill good">Ativo</span> ${s.turboLate || 0} de ${CONFIG.TURBO_MAX_LATE} atrasos.</p><p class="small muted">${turboLeft === 1 ? '<b>Atenção:</b> mais 1 atraso e a loja perde o TURBO.' : `Se atrasar ${CONFIG.TURBO_MAX_LATE} vezes uma entrega prometida em 30 min, a loja perde o selo automaticamente.`}</p>`}</div>
@@ -1930,7 +1980,7 @@ function quoteCalc(q, mech) {
   const ownTotal = round2((q.own || []).reduce((a, i) => a + i.price * (i.qty || 1), 0));
   const storeIds = [...new Set(items.map(i => i.p.storeId))];
   const dest = { lat: mech.lat || CONFIG.CENTER.lat, lng: mech.lng || CONFIG.CENTER.lng };
-  const delivery = storeIds.map(id => { const s = storeById(id); return { storeId: id, fee: RULES.deliveryFee(s.deliveryMode, km(s, dest)) }; });
+  const delivery = storeIds.map(id => { const s = storeById(id), sub = round2(items.filter(i => i.p.storeId === id).reduce((a, i) => a + i.p.priceMec * i.qty, 0)); return { storeId: id, fee: RULES.deliveryFeeFor(s, s.deliveryMode, km(s, dest), sub) }; });
   const deliveryTotal = round2(delivery.reduce((a, d) => a + d.fee, 0));
   const labor = round2(+q.labor || 0);
   return { items, partsCost, ownTotal, delivery, deliveryTotal, labor, total: round2(partsCost + ownTotal + labor + deliveryTotal) };
@@ -3028,6 +3078,15 @@ const ACTIONS = {
   'cart-qty': el => { const l = ui.cart.find(c => c.pid === el.dataset.id); if (!l) return; l.qty += +el.dataset.d; if (l.qty <= 0) ui.cart = ui.cart.filter(c => c !== l); saveCart(); render(); },
   checkout: () => go('pagamento'),
   'pay-online': () => payOnline(),
+  'delivery-save': () => {
+    const s = myStore(); if (!s) return;
+    const r = +$('#d-radius').value, n = Math.ceil(r / DELIVERY_STEP - 1e-9), bands = [];
+    for (let i = 0; i < n; i++) { const free = $('#d-free-' + i).checked, v = parseMoney($('#d-band-' + i).value || '0'); if (!free && !(v > 0)) return toast(`Coloque o preço de ${String(round2(i * DELIVERY_STEP)).replace('.', ',')} a ${String(round2((i + 1) * DELIVERY_STEP)).replace('.', ',')} km, ou marque Grátis.`); bands.push(free ? 0 : round2(v)); }
+    const faOn = $('#d-fa-on').checked, fa = faOn ? parseMoney($('#d-fa').value || '0') : 0;
+    if (faOn && !(fa > 0)) return toast('Digite o valor mínimo para a entrega grátis.');
+    s.delivery = { radiusKm: r, bands, freeAbove: faOn ? round2(fa) : 0 }; ui.dRadius = null; save();
+    const y = window.scrollY; render(); window.scrollTo(0, y); toast(`${ico('check')} Entrega salva`);
+  },
   'ad-set': el => { const k = el.dataset.k; ui.ad[k] = k === 'days' ? +el.dataset.v : el.dataset.v; if (k === 'kind') ui.ad.cat = ''; const y = window.scrollY; render(); window.scrollTo(0, y); },
   'ad-buy': async el => {
     const s = myStore(), a = ui.ad; if (!s || !a) return;
@@ -3294,6 +3353,8 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   const el = e.target, act = el.dataset.actChange;
   if (act === 'pay') { ui.payMethod = el.value; }
+  if (act === 'd-radius') { ui.dRadius = +el.value; const y = window.scrollY; render(); window.scrollTo(0, y); }
+  if (act === 'd-free') { const b = $('#d-band-' + el.dataset.i); if (b) { b.disabled = el.checked; if (el.checked) b.value = ''; } }
   if (act === 'ad-product' && ui.ad) ui.ad.productId = el.value;
   if (act === 'inst') ui.inst = +el.value;
   if (act === 'fulfil') { ui.fulfil = el.value; render(); }

@@ -12,6 +12,23 @@ function km(a, b) {
 const hasPos = p => p && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng));
 const dist = (a, b) => (hasPos(a) && hasPos(b) ? km({ lat: +a.lat, lng: +a.lng }, { lat: +b.lat, lng: +b.lng }) : 0);
 const deliveryFee = (mode, d, cfg) => (mode === 'partz' ? r2(cfg.deliveryBase + cfg.deliveryPerKm * d) : 0);
+/* Entrega própria da loja: igual a RULES.storeDelivery / deliveryFeeFor do app (faixas de 1,5 km, raio, frete grátis). */
+const STEP = 1.5;
+function storeDelivery(s) {
+  const d = (s && s.delivery) || {};
+  const radiusKm = Math.max(STEP, Math.min(30, +d.radiusKm || 6));
+  const n = Math.ceil(radiusKm / STEP - 1e-9);
+  const bands = Array.from({ length: n }, (_, i) => { const v = d.bands && d.bands[i]; return v === undefined || v === null || v === '' || !isFinite(+v) ? (d.bands && d.bands.length ? +d.bands[d.bands.length - 1] || 0 : 0) : Math.max(0, r2(+v)); });
+  return { radiusKm, bands, freeAbove: Math.max(0, +d.freeAbove || 0) };
+}
+const canDeliver = (s, d) => !s || s.deliveryMode === 'partz' || d <= storeDelivery(s).radiusKm + 1e-9;
+function deliveryFeeFor(s, mode, d, subtotal, cfg) {
+  if (mode === 'retirada') return 0;
+  if (mode === 'partz') return deliveryFee('partz', d, cfg);
+  const c = storeDelivery(s);
+  if (c.freeAbove && subtotal >= c.freeAbove) return 0;
+  return c.bands[Math.min(c.bands.length - 1, Math.floor(d / STEP))] || 0;
+}
 const DAY = 86400000;
 /* Igual a RULES.platformFee do app: loja nos primeiros promoDays dias depois da aprovação paga só o custo do
    pagamento (PIX ou cartão); depois, taxa normal (+ cardExtra no cartão). */
@@ -30,4 +47,4 @@ function adPrice({ kind, reach, cat, days }, cfg) {
 }
 const canSeePartnerPrice = u => !!(u && u.role === 'mecanico' && u.approved && !u.blocked);
 
-module.exports = { km, dist, deliveryFee, platformFee, inPromo, adPrice, canSeePartnerPrice };
+module.exports = { km, dist, deliveryFee, deliveryFeeFor, canDeliver, storeDelivery, platformFee, inPromo, adPrice, canSeePartnerPrice };

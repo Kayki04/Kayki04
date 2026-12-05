@@ -292,3 +292,29 @@ test('Patrocinado: a loja paga por PIX (preço do servidor, sem divisão) e o av
   assert.equal(a.status, 'ativo');
   assert.equal(a.endAt - a.startAt, 7 * 86400000);
 });
+
+/* ---------- entrega própria da loja (faixas de 1,5 km, raio, frete grátis) ---------- */
+const { deliveryFeeFor, canDeliver } = require('../lib/pricing');
+test('entrega própria: preço por faixa, raio máximo e grátis acima de um valor', () => {
+  const st = { deliveryMode: 'propria', delivery: { radiusKm: 4.5, bands: [0, 5, 8], freeAbove: 150 } };
+  assert.equal(deliveryFeeFor(st, 'propria', 1.2, 50, cfg), 0);    // 0 a 1,5 km: grátis
+  assert.equal(deliveryFeeFor(st, 'propria', 2, 50, cfg), 5);      // 1,5 a 3 km
+  assert.equal(deliveryFeeFor(st, 'propria', 4.4, 50, cfg), 8);    // 3 a 4,5 km
+  assert.equal(deliveryFeeFor(st, 'propria', 4.4, 150, cfg), 0);   // compra de R$ 150: grátis
+  assert.equal(canDeliver(st, 4.5), true);
+  assert.equal(canDeliver(st, 4.6), false);
+  assert.equal(deliveryFeeFor({ deliveryMode: 'propria' }, 'propria', 3, 10, cfg), 0); // loja sem configuração: grátis até 6 km
+});
+test('pedido fora da área de entrega da loja é recusado; cobrança usa a faixa certa', async () => {
+  const seed = seedBase();
+  Object.assign(seed.stores.s1, { deliveryMode: 'propria', delivery: { radiusKm: 3, bands: [4, 7], freeAbove: 0 } });
+  seed.orders.o1.address = { lat: POS.lat + 0.018, lng: POS.lng }; // ~2 km
+  const { h, db } = H(seed);
+  const r = await h.createOrderCharge(CLI, { orderId: 'o1', method: 'pix' });
+  assert.equal(db.data.orders.o1.deliveryFee, 7);
+  assert.equal(r.total, 146);
+  const far = seedBase();
+  Object.assign(far.stores.s1, { deliveryMode: 'propria', delivery: { radiusKm: 3, bands: [4, 7] } });
+  far.orders.o1.address = { lat: POS.lat + 0.05, lng: POS.lng }; // ~5,5 km
+  await assert.rejects(H(far).h.createOrderCharge(CLI, { orderId: 'o1', method: 'pix' }), /fora da área de entrega/);
+});
