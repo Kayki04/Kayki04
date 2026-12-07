@@ -172,6 +172,9 @@ body.adm::before{background:#F1F5FB}
 .athumb.tap{position:relative;cursor:pointer}
 .athumb .cambadge{position:absolute;right:-5px;bottom:-5px;background:var(--accent);color:#fff;border-radius:999px;width:22px;height:22px;display:grid;place-items:center;font-size:12px;box-shadow:0 1px 3px rgba(0,0,0,.3);border:2px solid #fff}
 .arow .main b{display:block;overflow-wrap:anywhere}
+.rowcost{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.rowcost input{width:78px;border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit;font-weight:700;color:var(--ink);text-align:right}
+.rowcost input:focus{border-color:var(--accent);outline:none}
 .arow .ctl{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border-top:1px dashed var(--line);padding-top:10px}
 .prodmore{display:flex;justify-content:center;padding:6px 0 12px}
 .mpov{position:fixed;inset:0;z-index:40;background:rgba(11,42,91,.55);display:grid;place-items:center;padding:16px}
@@ -4949,7 +4952,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   function prodRow(p){
     var pr=priced(p);
     return '<div class="arow" data-pid="'+esc(p.id)+'"><div class="athumb'+(X.assets?' tap':'')+'"'+(X.assets?' data-act="rowPhoto" data-id="'+esc(p.id)+'" role="button" tabindex="0" title="Enviar foto"':'')+'>'+(p.img?'<img class="pimg" src="/_blob/'+esc(p.img)+'" alt="">':svg(p.i||'paw'))+(X.assets?'<span class="cambadge" aria-hidden="true">📷</span>':'')+'</div>'+
-      '<div class="main"><b>'+esc(p.name)+'</b><span class="muted">'+esc((p.t||[]).join(', '))+(p.code?' · '+esc(p.code):'')+'</span><div><b>'+brl(pr.price)+'</b>'+(pr.off?' <span class="old">'+brl(pr.base)+'</span> <span class="st ok">-'+pr.off+'%</span>':'')+(prodPromoActive(p)?' <span class="st warn">🏷️ Promo '+({balcao:'balcão',app:'app',ambos:'balcão+app'}[prodPromoActive(p).scope]||'')+'</span>':'')+' '+stockBadge(p)+(p.active===false?' <span class="st off">Oculto no app</span>':'')+'</div></div>'+pxStrip(p)+
+      '<div class="main"><b>'+esc(p.name)+'</b><span class="muted">'+esc((p.t||[]).join(', '))+(p.code?' · '+esc(p.code):'')+'</span><div><b>'+brl(pr.price)+'</b>'+(pr.off?' <span class="old">'+brl(pr.base)+'</span> <span class="st ok">-'+pr.off+'%</span>':'')+(prodPromoActive(p)?' <span class="st warn">🏷️ Promo '+({balcao:'balcão',app:'app',ambos:'balcão+app'}[prodPromoActive(p).scope]||'')+'</span>':'')+' '+stockBadge(p)+(p.active===false?' <span class="st off">Oculto no app</span>':'')+'</div>'+
+      '<label class="rowcost">Compra R$ <input inputmode="decimal" data-chg="rowCost" data-id="'+esc(p.id)+'" value="'+esc(p.cost?String(p.cost).replace('.',','):'')+'" placeholder="0,00" aria-label="Preço de compra de '+esc(p.name)+'">'+(num(p.cost)>0&&pr.price>0?' <span class="muted">· lucro '+brl(r2(pr.price-num(p.cost)))+'</span>':'')+'</label></div>'+pxStrip(p)+
       '<div class="ctl"><div class="stk'+(stockOf(p)<=minStock(p)?' low':'')+'"><button data-act="stockDec" data-id="'+esc(p.id)+'" aria-label="Tirar 1 do estoque">-</button><b>'+stockOf(p)+'</b><button data-act="stockInc" data-id="'+esc(p.id)+'" aria-label="Colocar 1 no estoque">+</button><span class="muted">em estoque</span></div>'+
       '<div class="stk"><span class="muted">No app</span>'+swHtml(p.active!==false,'prodOn',p.id,'Mostrar no app')+(X.assets?'<button class="mini" data-act="rowPhoto" data-id="'+esc(p.id)+'">'+(p.img?'Trocar foto':'Foto')+'</button>':'')+'<button class="mini" data-act="prodEdit" data-id="'+esc(p.id)+'">Editar</button></div></div></div>';
   }
@@ -7201,6 +7205,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     migAntipar:async function(){var apd=antiparDirty();if(!apd.length)return;if(!state.adm.migSure||Date.now()-state.adm.migSure>8000){state.adm.migSure=Date.now();toast('Toque de novo para gravar '+apd.length+' produtos');return}state.adm.migSure=0;toast('Gravando categorias...');var n=0;for(var i=0;i<apd.length;i++){try{await X.db.doc('products/'+apd[i].id).update({t:apd[i].t});n++}catch(e){}}toast(n+' produtos atualizados para Antiparasitários')}
   };
   var CHG={
+    rowCost:async function(id,el){var v=num(el.value);try{await X.db.doc('products/'+id).update({cost:v>0?r2(v):0});toast('Preço de compra salvo')}catch(e){wfail(e)}},
     px:async function(id,el){
       var parts=id.split('|'),kind=parts[0],p=byId(D.products,parts[1]);if(!p)return;
       var raw=el.value.trim(),val=raw===''?null:num(el.value);
