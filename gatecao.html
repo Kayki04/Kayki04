@@ -175,6 +175,14 @@ body.adm::before{background:#F1F5FB}
 .rowcost{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:12.5px;font-weight:700;color:var(--muted)}
 .rowcost input{width:78px;border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit;font-weight:700;color:var(--ink);text-align:right}
 .rowcost input:focus{border-color:var(--accent);outline:none}
+.fcout{display:grid;gap:8px}
+.fcbig{display:flex;align-items:baseline;gap:8px;background:var(--sky);border-radius:12px;padding:10px 14px}
+.fcbig b{font-size:30px;color:var(--brand)}
+.fcbig span{color:var(--muted);font-weight:700}
+.fcrow{display:flex;justify-content:space-between;gap:10px;font-size:14px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.fcrow b{color:var(--ink)}
+.fcrow.fchi{border:0;background:linear-gradient(135deg,#FFF3E6,#FFE2C2);border-radius:10px;padding:8px 12px;font-weight:800}
+.fcrow.fchi b{color:var(--accent-d);font-size:17px}
 .arow .ctl{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border-top:1px dashed var(--line);padding-top:10px}
 .prodmore{display:flex;justify-content:center;padding:6px 0 12px}
 .mpov{position:fixed;inset:0;z-index:40;background:rgba(11,42,91,.55);display:grid;place-items:center;padding:16px}
@@ -4178,6 +4186,56 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       .map(function(x){var sc=0;(x.t||[]).forEach(function(c){if(t.indexOf(c)>-1)sc+=(c==='Cães'||c==='Gatos')?1:3});return{x:x,sc:sc+(priced(x).off?0.5:0)}})
       .filter(function(o){return o.sc>=1&&!(varOf(p)&&varOf(o.x)===varOf(p))}).sort(function(a,b){return b.sc-a.sc}).map(function(o){return o.x});
   }
+  /* ---------- Calculadora de ração ---------- */
+  var FC={sp:'Cães',w:'',stage:'adulto',meals:'2',bag:'',price:0,prodId:'',pname:''};
+  function fcStageAge(s){return s==='filhote'?6:s==='idoso'?120:36}
+  function fcCompute(){
+    var W=num(FC.w),bag=num(FC.bag);if(!(W>0))return null;
+    var gday=Math.round(gPerDay(FC.sp,W,fcStageAge(FC.stage))/5)*5;
+    var meals=Math.max(1,Math.min(6,Math.round(num(FC.meals))||2));
+    var perMeal=Math.round(gday/meals/5)*5;
+    var days=(bag>0&&gday>0)?Math.floor(bag*1000/gday):0;
+    var costDay=(FC.price>0&&bag>0&&gday>0)?r2(FC.price/(bag*1000)*gday):0;
+    return {gday:gday,perMeal:perMeal,meals:meals,days:days,costDay:costDay,bag:bag};
+  }
+  function fcResHtml(){
+    var r=fcCompute();
+    if(!r)return '<p class="hint" style="margin:0">Digite o peso do pet para calcular.</p>';
+    var h='<div class="fcout"><div class="fcbig"><b>'+r.gday+' g</b><span>por dia</span></div>';
+    h+='<div class="fcrow"><span>Por refeição ('+r.meals+'x ao dia)</span><b>'+r.perMeal+' g</b></div>';
+    if(r.bag>0&&r.days>0){var end=new Date();end.setDate(end.getDate()+r.days);h+='<div class="fcrow"><span>A embalagem de '+fmtKg(r.bag)+' dura</span><b>~'+r.days+' dias</b></div><div class="fcrow"><span>Deve acabar por volta de</span><b>'+end.toLocaleDateString('pt-BR')+'</b></div>';}
+    if(r.costDay>0)h+='<div class="fcrow fchi"><span>Custo por dia</span><b>'+brl(r.costDay)+'</b></div>';
+    h+='</div><p class="hint" style="margin:8px 0 0">Estimativa para pet '+(FC.stage==='filhote'?'filhote':FC.stage==='idoso'?'idoso':'adulto')+' e '+(FC.sp==='Gatos'?'gato':'cão')+'. Confira a tabela da embalagem e, em caso de dúvida, fale com um veterinário. 🐾</p>';
+    return h;
+  }
+  function openFeedCalc(productId){
+    var p=productId?byId(D.products,productId):null;
+    FC={sp:p?foodSp(p):'Cães',w:'',stage:'adulto',meals:'2',bag:'',price:0,prodId:productId||'',pname:p?pName(p):''};
+    if(p){var w=wParse(p.name);if(w&&w.u==='kg'&&w.kg>0)FC.bag=String(w.kg).replace('.',',');FC.price=priced(p).price;}
+    var pet=((D.me&&D.me.pets)||[]).filter(function(x){return (FC.sp==='Gatos')===(x.k==='Gato')&&num(x.w)>0})[0];if(pet)FC.w=String(pet.w).replace('.',',');
+    renderFeedCalc();
+  }
+  function renderFeedCalc(){
+    var h='<div class="row"><h2>Calculadora de ração</h2><button class="ghost" id="closeSheet">Fechar</button></div>';
+    if(FC.pname)h+='<p class="hint" style="margin-top:0">Para: <b>'+esc(FC.pname)+'</b></p>';
+    else h+='<p class="hint" style="margin-top:0">Veja quanto dar por dia e quanto tempo a embalagem dura.</p>';
+    h+='<div class="seg"><button data-fcsp="Cães" aria-pressed="'+(FC.sp==='Cães')+'">🐶 Cão</button><button data-fcsp="Gatos" aria-pressed="'+(FC.sp==='Gatos')+'">🐱 Gato</button></div>';
+    h+='<div class="two" style="margin-top:4px"><label class="fld">Peso do pet (kg)<input class="in" id="fcW" inputmode="decimal" value="'+esc(FC.w)+'" placeholder="Ex.: 8"></label><label class="fld">Refeições por dia<input class="in" id="fcM" inputmode="numeric" value="'+esc(FC.meals)+'"></label></div>';
+    h+='<div class="seg"><button data-fcst="filhote" aria-pressed="'+(FC.stage==='filhote')+'">Filhote</button><button data-fcst="adulto" aria-pressed="'+(FC.stage==='adulto')+'">Adulto</button><button data-fcst="idoso" aria-pressed="'+(FC.stage==='idoso')+'">Idoso</button></div>';
+    h+='<label class="fld">Tamanho da embalagem (kg)<input class="in" id="fcB" inputmode="decimal" value="'+esc(FC.bag)+'" placeholder="Ex.: 15"></label>';
+    h+='<div class="acard" id="fcRes" style="margin:4px 0 0">'+fcResHtml()+'</div>';
+    if(FC.prodId&&byId(D.products,FC.prodId))h+='<button class="primary" id="fcBuy" style="margin-top:10px">Ver este produto</button>';
+    else h+='<button class="btn" id="fcGo" style="margin-top:10px">Ver rações na loja</button>';
+    $('#overlay').innerHTML=sheetHtml('<div class="co">'+h+'</div>','Calculadora de ração');bindClose();
+    $$('[data-fcsp]',$('#overlay')).forEach(function(b){b.onclick=function(){FC.sp=b.getAttribute('data-fcsp');renderFeedCalc()}});
+    $$('[data-fcst]',$('#overlay')).forEach(function(b){b.onclick=function(){FC.stage=b.getAttribute('data-fcst');renderFeedCalc()}});
+    function upd(){var el=$('#fcRes');if(el)el.innerHTML=fcResHtml()}
+    var w=$('#fcW');if(w)w.oninput=function(){FC.w=this.value;upd()};
+    var m=$('#fcM');if(m)m.oninput=function(){FC.meals=this.value;upd()};
+    var bb=$('#fcB');if(bb)bb.oninput=function(){FC.bag=this.value;upd()};
+    var buy=$('#fcBuy');if(buy)buy.onclick=function(){closeSheet();showProduct(FC.prodId)};
+    var go2=$('#fcGo');if(go2)go2.onclick=function(){closeSheet();state.cat='Rações';state.showAll=false;state.q='';var qi=$('#q');if(qi)qi.value='';renderCats();if(state.tab!=='loja')go('loja');else{renderShop();window.scrollTo(0,0)}};
+  }
   function showProduct(id,fromHash){
     var p=byId(D.products,id);
     if(!p||p.active===false){if(fromHash){toast('Produto não encontrado');history.replaceState(null,'','#'+state.tab)}return}
@@ -4243,6 +4301,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     h+='<div class="pv-price"><span class="price">'+brl(pr.price)+'</span>'+(pr.off?'<span class="old">'+brl(pr.base)+'</span><span class="pill">'+(pr.promo&&pr.promo.name?esc(pr.promo.name):'Oferta')+'</span>':'')+'</div>';
     if(pixPct&&!out)h+='<span class="pv-pix">'+brl(r2(pr.price*(1-pixPct/100)))+' no Pix ('+pixPct+'% off)</span>';
     h+='<div class="pv-stock'+(out?' out':'')+'">'+(out?'Esgotado no momento':'Disponível')+'</div>';
+    if(isDryFood(p))h+='<button class="pv-cta" id="pvFeedCalc"><span class="si">'+svg('bowl')+'</span><span><b>Calcular quantidade e duração</b><span>Quanto dar por dia e quanto tempo a embalagem dura</span></span></button>';
 
     var RI=recInfo(p);
     if(RI&&!out){
@@ -4311,6 +4370,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     if(b.id==='pvBack')closePview();
     else if(b.id==='pvCart'||b.id==='pvGoCart')openCart();
     else if(b.id==='pvBanho')closePview(function(){go('banho')});
+    else if(b.id==='pvFeedCalc')openFeedCalc(PV.id);
     else if(b.id==='pvDec'){PV.qty=Math.max(1,PV.qty-1);renderPview()}
     else if(b.id==='pvInc'){PV.qty++;renderPview()}
     else if(b.hasAttribute('data-pvmode')){PV.rec=+b.getAttribute('data-pvmode');renderPview()}
@@ -4429,6 +4489,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     ]);
     h+=grp('Serviços',[
       {icon:svg('drop'),label:'Banho e tosa',attr:go2('banho')},
+      {icon:svg('bowl'),label:'Calculadora de ração',attr:act('feedCalc')},
       {icon:svg('shield'),label:'Meu parceiro vet',attr:act('mais_vets')}
     ]);
     h+=grp('Loja e ajuda',[
@@ -9056,6 +9117,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     mais_ref:function(){go('vantagens')},
     mais_wa:function(){var u=waUrl('Olá, Gatecão! Vim pelo app.');if(u)window.open(u,'_blank')},
     mais_vets:function(){go('vetdir')},
+    feedCalc:function(){openFeedCalc()},
     vdProf:function(id){state.vet.view='prof';state.vet.uid=id;window.scrollTo(0,0);renderVetDir()},
     vdBack:function(){state.vet.view='feed';state.vet.uid='';window.scrollTo(0,0);renderVetDir()},
     vdLike:function(id){vdToggleLike(id)},
