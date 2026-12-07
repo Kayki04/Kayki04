@@ -2524,11 +2524,18 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   }
   function addDays(day,n){var d=new Date(day+'T12:00:00');d.setDate(d.getDate()+n);return iso(d)}
   function balcaoTable(){return D.tables.find(function(t){return t.balcao&&!t.rec})||null}
-  function balcaoPrice(p){
+  // Promoção simples por produto: {price, scope:'balcao'|'app'|'ambos', start, end, on}
+  function prodPromoActive(p){var pr=p&&p.promo;if(!pr||pr.on===false)return null;var v=num(pr.price);if(!(v>0))return null;var t=todayStr();if(pr.start&&t<pr.start)return null;if(pr.end&&t>pr.end)return null;return pr;}
+  function balcaoBase(p){
     var t=balcaoTable();if(!t)return basePrice(p);
     var o=p.tp&&p.tp[t.id];
     if(o!=null&&o!=='')return num(o);
     return r2(num(p.price)*(1+num(t.adj)/100));
+  }
+  function balcaoPrice(p){
+    var pr=prodPromoActive(p);
+    if(pr&&(pr.scope==='balcao'||pr.scope==='ambos'))return r2(num(pr.price));
+    return balcaoBase(p);
   }
   function basePrice(p){
     var t=appTable();
@@ -2552,6 +2559,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   }
   function priced(p){
     var base=basePrice(p),best=base,hit=null;
+    var ppr=prodPromoActive(p);
+    if(ppr&&(ppr.scope==='app'||ppr.scope==='ambos')){var pv=r2(num(ppr.price));if(pv<best){best=pv;hit={prod:true,value:pv}}}
     D.promos.forEach(function(x){
       if(x.kind==='pack'||promoState(x)!=='ativa'||!promoApplies(x,p))return;
       var v=x.kind==='fixed'?Math.max(0.01,base-num(x.value)):r2(base*(1-num(x.value)/100));
@@ -4940,7 +4949,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   function prodRow(p){
     var pr=priced(p);
     return '<div class="arow" data-pid="'+esc(p.id)+'"><div class="athumb'+(X.assets?' tap':'')+'"'+(X.assets?' data-act="rowPhoto" data-id="'+esc(p.id)+'" role="button" tabindex="0" title="Enviar foto"':'')+'>'+(p.img?'<img class="pimg" src="/_blob/'+esc(p.img)+'" alt="">':svg(p.i||'paw'))+(X.assets?'<span class="cambadge" aria-hidden="true">📷</span>':'')+'</div>'+
-      '<div class="main"><b>'+esc(p.name)+'</b><span class="muted">'+esc((p.t||[]).join(', '))+(p.code?' · '+esc(p.code):'')+'</span><div><b>'+brl(pr.price)+'</b>'+(pr.off?' <span class="old">'+brl(pr.base)+'</span> <span class="st ok">-'+pr.off+'%</span>':'')+' '+stockBadge(p)+(p.active===false?' <span class="st off">Oculto no app</span>':'')+'</div></div>'+pxStrip(p)+
+      '<div class="main"><b>'+esc(p.name)+'</b><span class="muted">'+esc((p.t||[]).join(', '))+(p.code?' · '+esc(p.code):'')+'</span><div><b>'+brl(pr.price)+'</b>'+(pr.off?' <span class="old">'+brl(pr.base)+'</span> <span class="st ok">-'+pr.off+'%</span>':'')+(prodPromoActive(p)?' <span class="st warn">🏷️ Promo '+({balcao:'balcão',app:'app',ambos:'balcão+app'}[prodPromoActive(p).scope]||'')+'</span>':'')+' '+stockBadge(p)+(p.active===false?' <span class="st off">Oculto no app</span>':'')+'</div></div>'+pxStrip(p)+
       '<div class="ctl"><div class="stk'+(stockOf(p)<=minStock(p)?' low':'')+'"><button data-act="stockDec" data-id="'+esc(p.id)+'" aria-label="Tirar 1 do estoque">-</button><b>'+stockOf(p)+'</b><button data-act="stockInc" data-id="'+esc(p.id)+'" aria-label="Colocar 1 no estoque">+</button><span class="muted">em estoque</span></div>'+
       '<div class="stk"><span class="muted">No app</span>'+swHtml(p.active!==false,'prodOn',p.id,'Mostrar no app')+(X.assets?'<button class="mini" data-act="rowPhoto" data-id="'+esc(p.id)+'">'+(p.img?'Trocar foto':'Foto')+'</button>':'')+'<button class="mini" data-act="prodEdit" data-id="'+esc(p.id)+'">Editar</button></div></div></div>';
   }
@@ -4963,7 +4972,12 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     h+='<label class="fld">Descrição curta<input class="in" id="pd" value="'+esc(p.desc||'')+'" placeholder="Ex.: Frango e arroz, 1 kg"></label>';
     h+='<div class="fld"><span>Categorias</span><div class="checks">'+CATS.slice(1).map(function(c){return '<label><input type="checkbox" value="'+c[0]+'"'+((p.t||[]).indexOf(c[0])>-1?' checked':'')+'>'+c[0]+'</label>'}).join('')+'</div></div>';
     h+='<div class="two"><label class="fld">Preço base (R$)<input class="in" id="pp" inputmode="decimal" value="'+esc(p.price===''?'':String(p.price).replace('.',','))+'" placeholder="0,00"></label><label class="fld">Estoque (unidades)<input class="in" id="ps" inputmode="numeric" value="'+esc(p.stock)+'"></label></div>';
-    h+='<label class="fld">Preço de custo (R$, só a loja vê)<input class="in" id="pcost" inputmode="decimal" value="'+esc(p.cost?String(p.cost).replace('.',','):'')+'" placeholder="Para calcular o lucro nos relatórios"></label>';
+    h+='<label class="fld">Preço de compra / custo (R$, só a loja vê)<input class="in" id="pcost" inputmode="decimal" value="'+esc(p.cost?String(p.cost).replace('.',','):'')+'" placeholder="Quanto você paga no fornecedor (para o lucro)"></label>';
+    var pm=(p.promo&&typeof p.promo==='object')?p.promo:{};
+    h+='<div class="acard" style="margin:0;border-color:var(--accent)"><b>🏷️ Promoção (opcional)</b><p class="hint" style="margin:2px 0 8px">Preço atual — balcão: <b>'+brl(balcaoBase(p))+'</b> · app: <b>'+brl(basePrice(p))+'</b></p>'+
+      '<div class="two"><label class="fld">Preço em promoção (R$)<input class="in" id="prPrice" inputmode="decimal" value="'+esc(pm.price?String(pm.price).replace('.',','):'')+'" placeholder="Ex.: 59,90"></label><label class="fld">Onde vale<select class="in" id="prScope">'+opts([['ambos','Balcão e app'],['balcao','Só balcão'],['app','Só app']],pm.scope||'ambos')+'</select></label></div>'+
+      '<label class="fld">Termina em <small class="muted">(opcional — deixe vazio p/ não ter fim)</small><input class="in" type="date" id="prEnd" value="'+esc(pm.end||'')+'"></label>'+
+      '<div class="rowtight"><span class="fld" style="font-weight:700">Promoção ligada</span><button class="sw" id="prOn" type="button" role="switch" aria-checked="'+(pm.on!==false&&num(pm.price)>0?'true':'false')+'" aria-label="Promoção ligada"></button></div></div>';
     h+='<div class="two"><label class="fld">Avisar quando restar até<input class="in" id="pm" inputmode="numeric" value="'+esc(p.minStock==null?3:p.minStock)+'"></label><label class="fld">Selo<select class="in" id="pb">'+opts([['','Sem selo'],['Novo','Novo'],['Mais vendido','Mais vendido']],p.badge||'')+'</select></label></div>';
     h+='<label class="fld">Ícone (quando não há foto)<select class="in" id="pi">'+opts(ICON_OPTS,p.i||'bag')+'</select></label>';
     h+='<div class="acard" style="margin:0"><b>Guia do produto (opcional)</b><p class="hint">Aparece quando o cliente toca no produto. Se ficar em branco, o app mostra a descrição curta e uma dica geral da categoria.</p>'+
@@ -4978,6 +4992,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     var ov=$('#overlay');
     var psc=$('#pscan');if(psc)psc.onclick=function(){openScanner(function(code){var el=$('#pcode');if(el)el.value=code;var other=prodByCode(code);if(other&&other.id!==id)toast('Atenção: já existe "'+pName(other)+'" com esse código');else toast('Código lido: '+code)})};
     $('#pa').onclick=function(){var on=this.getAttribute('aria-checked')!=='true';this.setAttribute('aria-checked',on);p.active=on};
+    var pron=$('#prOn');if(pron)pron.onclick=function(){var on=this.getAttribute('aria-checked')!=='true';this.setAttribute('aria-checked',on)};
     $('#pi').onchange=function(){p.i=this.value;if(!p.img)$('#pv').innerHTML=svg(p.i,'')};
     var f=$('#pfile');
     async function upPhoto(file){
@@ -5007,7 +5022,9 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       if(!name){toast('Informe o nome do produto');$('#pn').focus();return}
       if(!(price>0)){toast('Informe o preço do produto');$('#pp').focus();return}
       var t=$$('.checks input',ov).filter(function(c){return c.checked}).map(function(c){return c.value});
-      var data={name:name,code:$('#pcode').value.trim(),desc:$('#pd').value.trim(),t:t,price:price,stock:stock,minStock:Math.max(0,Math.floor(num($('#pm').value))),badge:$('#pb').value,i:$('#pi').value,img:p.img||'',active:p.active!==false,about:$('#pgA').value.trim(),how:$('#pgH').value.trim(),for:$('#pgF').value.trim(),comp:$('#pgC').value.trim(),imgs:p.imgs||[],cost:num($('#pcost').value)||0};
+      var prP=num($('#prPrice').value),prOn=($('#prOn')&&$('#prOn').getAttribute('aria-checked')==='true'),prSc=($('#prScope')||{}).value;if(['balcao','app','ambos'].indexOf(prSc)<0)prSc='ambos';
+      var promo=(prOn&&prP>0)?{price:r2(prP),scope:prSc,end:($('#prEnd')||{}).value||'',on:true}:{on:false};
+      var data={name:name,code:$('#pcode').value.trim(),desc:$('#pd').value.trim(),t:t,price:price,stock:stock,minStock:Math.max(0,Math.floor(num($('#pm').value))),badge:$('#pb').value,i:$('#pi').value,img:p.img||'',active:p.active!==false,about:$('#pgA').value.trim(),how:$('#pgH').value.trim(),for:$('#pgF').value.trim(),comp:$('#pgC').value.trim(),imgs:p.imgs||[],cost:num($('#pcost').value)||0,promo:promo};
       this.disabled=true;
       try{
         if(cur){await X.db.doc('products/'+cur.id).update(data)}
