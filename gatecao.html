@@ -1,24 +1,26 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Gatecão Pet Shop</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:wght@400;600;700;800&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@500;600;700&display=swap">
 <style>
 /* Layout: app claro e alegre. Topo branco com busca, categorias em círculos, banner laranja, serviços coloridos e produtos em cards com ofertas. Visual único (claro) nas cores da marca. */
 :root{
   --bg:#FFFFFF; --soft:#FFF1E2; --sky:#E4EEFF; --sun:#FFE8A3;
   --ink:#0B2A5B; --muted:#5E6F8E; --line:#E3E9F3;
   --brand:#0B2A5B; --brand-ink:#FFFFFF; --accent:#FF7A00; --accent-ink:#0B2A5B; --accent-d:#C75500; --danger:#C2412D;
-  --font-display:'Fredoka','Trebuchet MS',sans-serif; --font-body:'Nunito Sans','Segoe UI',system-ui,sans-serif;
+  --font-display:'Poppins','Trebuchet MS',sans-serif; --font-body:'Inter','Segoe UI',system-ui,sans-serif;
   --r:16px; color-scheme:light;
 }
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.4;
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;letter-spacing:-.005em;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
   padding-block:0 96px;max-width:640px;margin-inline:auto}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance}
+h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance;letter-spacing:-.02em}
+.price,.total,.kpi b,.vnums b{letter-spacing:-.02em;font-feature-settings:"tnum" 1}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
 .top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:10px 4px;display:grid;gap:8px;box-shadow:0 1px 0 var(--line)}
 .brandrow{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -2304,7 +2306,7 @@ window.GCPDV = {
 const CSS = `
 :host{--bg:#F4F7FC;--surface:#FFFFFF;--sunk:#EEF3FA;--ink:#0B2A5B;--muted:#5E6F8E;--line:#DFE6F1;--brand:#0B2A5B;--brand-ink:#FFFFFF;--accent:#FF7A00;--accent-ink:#0B2A5B;--accent-soft:#FFF1E2;
   --good:#1D7F53;--good-soft:#E2F4EA;--warn:#9A5B00;--warn-soft:#FFF3D6;--bad:#B8392A;--bad-soft:#FCE9E5;--chip:#E4EEFF;--bar:#2F6BD8;--grid:#E6ECF5;
-  --font-display:'Fredoka','Trebuchet MS',sans-serif;--font-body:'Nunito Sans','Segoe UI',system-ui,sans-serif;--r:14px;color-scheme:light;display:block;background:var(--bg);min-height:100%}
+  --font-display:'Poppins','Trebuchet MS',sans-serif;--font-body:'Inter','Segoe UI',system-ui,sans-serif;--r:14px;color-scheme:light;display:block;background:var(--bg);min-height:100%}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 .app{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45;padding-bottom:80px;min-height:100%}

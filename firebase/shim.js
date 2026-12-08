@@ -45,10 +45,10 @@
   };
 
   /* ---------- tela de login ---------- */
-  var css = '.gcl{position:fixed;inset:0;z-index:100;background:#fff;display:grid;place-items:center;padding:24px;font-family:"Nunito Sans",system-ui,sans-serif;color:#0B2A5B}' +
+  var css = '.gcl{position:fixed;inset:0;z-index:100;background:#fff;display:grid;place-items:center;padding:24px;font-family:"Inter",system-ui,sans-serif;color:#0B2A5B;-webkit-font-smoothing:antialiased}' +
     '.gcl .box{width:100%;max-width:360px;display:grid;gap:14px;text-align:center}' +
     '.gcl img{height:64px;justify-self:center}' +
-    '.gcl h1{font-family:Fredoka,system-ui,sans-serif;font-size:26px;margin:4px 0 0}' +
+    '.gcl h1{font-family:Poppins,system-ui,sans-serif;font-size:26px;letter-spacing:-.02em;margin:4px 0 0}' +
     '.gcl p{margin:0;color:#5E6F8E;font-size:15px}' +
     '.gcl button{border:0;border-radius:14px;padding:14px;font:inherit;font-weight:800;font-size:16px;cursor:pointer;display:flex;gap:10px;align-items:center;justify-content:center}' +
     '.gcl .g{background:#fff;border:2px solid #E3E9F3;color:#0B2A5B}' +
