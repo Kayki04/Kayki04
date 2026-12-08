@@ -6988,11 +6988,24 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   function saveLabelTpls(arr){return X.db.doc('settings/store').set(Object.assign({},D.settings,{labelTemplates:arr}))}
   function lnPackMode(ln){return (ln&&ln.packMode)||(ln&&ln.perUnit?'unit':'')}
   function linePrice(p,ln){ln=ln||{};var t=ln.tableId?byId(D.tables,ln.tableId):null;var v=r2(tablePriceOf(p,t)*(1+num(ln.adj)/100));var pk=num(p&&p.pack),mode=lnPackMode(ln);if(pk>1){if(mode==='unit')v=r2(v/pk);else if(mode==='pack')v=r2(v*pk)}return v}
+  var _mc=null;
+  function _mw(txt,css){if(!_mc)_mc=document.createElement('canvas').getContext('2d');_mc.font=css;return _mc.measureText(txt).width}
+  function fitPricePt(lab,priceStr,weight,basePt,availMm){
+    var availPx=availMm*96/25.4;
+    var labPx=lab?_mw(lab+' ','700 '+(7*96/72)+'px Arial,Helvetica,sans-serif'):0;
+    var ppx=_mw(priceStr,weight+' '+(basePt*96/72)+'px Arial,Helvetica,sans-serif');
+    var room=availPx-labPx;
+    if(ppx>room&&room>0)return Math.max(5,basePt*room/ppx*0.97);
+    return basePt;
+  }
   function labelHtml(tpl,p){
+    var availMm=Math.max(6,num(tpl.w)-3);
     var h='<div class="lbl" style="width:'+num(tpl.w)+'mm;height:'+num(tpl.h)+'mm">';
     if(tpl.showName)h+='<div class="lname" style="font-size:'+(num(tpl.nameSize)||9)+'pt">'+esc(pName(p))+'</div>';
     if(tpl.showUnit&&(p.un||p.unit))h+='<div class="lunit">'+esc(p.un||p.unit)+'</div>';
-    (tpl.lines||[]).forEach(function(ln){var pr=linePrice(p,ln),md=lnPackMode(ln);var lab=ln.label||(md==='unit'?'Unidade':md==='pack'?'Fardo':'');h+='<div class="lpr'+(ln.big?' big':'')+'"'+(ln.big?' style="font-size:'+(num(tpl.priceSize)||18)+'pt"':'')+'>'+(lab?'<span class="llab">'+esc(lab)+'</span> ':'')+brl(pr)+'</div>';});
+    (tpl.lines||[]).forEach(function(ln){var pr=linePrice(p,ln),md=lnPackMode(ln);var lab=ln.label||(md==='unit'?'Unidade':md==='pack'?'Fardo':'');
+      var basePt=ln.big?(num(tpl.priceSize)||18):11,fpt=fitPricePt(lab,brl(pr),ln.big?'900':'800',basePt,availMm);
+      h+='<div class="lpr'+(ln.big?' big':'')+'" style="font-size:'+fpt.toFixed(1)+'pt">'+(lab?'<span class="llab">'+esc(lab)+'</span> ':'')+brl(pr)+'</div>';});
     if(tpl.showBarcode&&p.code)h+='<svg class="lbc" data-bc="'+esc(String(p.code))+'"></svg>';
     return h+'</div>';
   }
@@ -7022,9 +7035,10 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     if(tpl.showName){var ns=num(tpl.nameSize)||9;doc.setFont('helvetica','bold');doc.setFontSize(ns);
       doc.splitTextToSize(pName(p),W-2*pad).slice(0,2).forEach(function(l){y+=ns*PM;doc.text(l,W/2,y,{align:'center'});y+=0.3;});}
     if(tpl.showUnit&&(p.un||p.unit)){var us=Math.max(6,(num(tpl.nameSize)||9)-1);doc.setFont('helvetica','normal');doc.setFontSize(us);y+=us*PM;doc.text(String(p.un||p.unit),W/2,y,{align:'center'});y+=0.3;}
-    (tpl.lines||[]).forEach(function(ln){var pr=linePrice(p,ln),lab=ln.label||(ln.perUnit?'Unidade':'');
-      var sz=ln.big?(num(tpl.priceSize)||18):Math.max(8,Math.round((num(tpl.priceSize)||18)*0.56));
-      y+=sz*PM*1.03;doc.setFont('helvetica','bold');doc.setFontSize(sz);doc.text((lab?lab+' ':'')+brl(pr),W/2,y,{align:'center'});y+=0.4;});
+    (tpl.lines||[]).forEach(function(ln){var pr=linePrice(p,ln),md=lnPackMode(ln),lab=ln.label||(md==='unit'?'Unidade':md==='pack'?'Fardo':'');
+      var txt=(lab?lab+' ':'')+brl(pr),sz=ln.big?(num(tpl.priceSize)||18):Math.max(8,Math.round((num(tpl.priceSize)||18)*0.56));
+      doc.setFont('helvetica','bold');doc.setFontSize(sz);var maxW=W-2*pad,w=doc.getTextWidth(txt);if(w>maxW&&w>0){sz=Math.max(5,sz*maxW/w*0.98);doc.setFontSize(sz);}
+      y+=sz*PM*1.03;doc.text(txt,W/2,y,{align:'center'});y+=0.4;});
     if(tpl.showBarcode&&p.code){var url=labelBarcodeUrl(p.code);
       if(url){var bw=Math.min(W-2*pad,W*0.92),bh=Math.min(H*0.34,10),bx=(W-bw)/2,by=Math.max(y+0.4,H-pad-bh);if(by+bh>H)by=H-bh;try{doc.addImage(url,'PNG',bx,by,bw,bh);}catch(e){}}}
   }
@@ -7101,7 +7115,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     LT=cur?JSON.parse(JSON.stringify(cur)):(preset||{id:'lp'+Date.now().toString(36),name:'Novo modelo',w:50,h:30,showName:true,showUnit:false,showBarcode:true,nameSize:9,priceSize:19,lines:[{label:'À vista',tableId:'',adj:0,big:true}]});
     renderLabelTpl();
   }
-  function openLabelFardo(){openLabelTpl(null,{id:'lp'+Date.now().toString(36),name:'Fardo e unidade',w:50,h:30,showName:true,showUnit:false,showBarcode:true,nameSize:9,priceSize:18,lines:[{label:'Unidade',tableId:'',adj:0,big:false,packMode:''},{label:'Fardo',tableId:'',adj:0,big:true,packMode:'pack'}]});}
+  function openLabelFardo(){openLabelTpl(null,{id:'lp'+Date.now().toString(36),name:'Fardo e unidade',w:50,h:30,showName:true,showUnit:false,showBarcode:true,nameSize:8,priceSize:14,lines:[{label:'Unidade',tableId:'',adj:0,big:false,packMode:''},{label:'Fardo',tableId:'',adj:0,big:true,packMode:'pack'}]});}
   function renderLabelTpl(){
     var t=LT,isEdit=labelTpls().some(function(x){return x.id===t.id}),PRE=[['33','22'],['40','25'],['50','30'],['60','40'],['80','50']];
     var sample=(D.products||[]).filter(function(p){return p.active!==false})[0];
