@@ -173,6 +173,7 @@ body.adm::before{background:#F1F5FB}
 .athumb .cambadge{position:absolute;right:-5px;bottom:-5px;background:var(--accent);color:#fff;border-radius:999px;width:22px;height:22px;display:grid;place-items:center;font-size:12px;box-shadow:0 1px 3px rgba(0,0,0,.3);border:2px solid #fff}
 .arow .main b{display:block;overflow-wrap:anywhere}
 .rowcost{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.helpol{margin:4px 0 10px;padding-left:22px}.helpol li{margin:0 0 10px;line-height:1.45;font-size:14px}
 .rowcost input{width:78px;border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit;font-weight:700;color:var(--ink);text-align:right}
 .rowcost input:focus{border-color:var(--accent);outline:none}
 .fcout{display:grid;gap:8px}
@@ -7040,11 +7041,25 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     try{var blob=doc.output('blob');await sharePdf(blob,'etiquetas.pdf',null,{title:'Etiquetas',text:'Etiquetas da loja'});}
     catch(e){toast('Erro ao gerar o PDF: '+((e&&e.message)||e));}
   }
+  function openLabelHelp(){
+    var h='<div class="row"><h2>Imprimir na Label Printer PT-260</h2><button class="ghost" id="closeSheet">Fechar</button></div>';
+    h+='<p class="hint" style="margin-top:0">A PT-260 imprime por Bluetooth. O caminho mais garantido (funciona no iPhone e no Android) é: gerar o <b>PDF</b> aqui no app e imprimir pelo app da impressora. Passo a passo:</p>';
+    h+='<ol class="helpol">'+
+      '<li><b>Prepare a fila.</b> Em Etiquetas, busque os produtos e ajuste a quantidade de cada etiqueta.</li>'+
+      '<li><b>Toque em “Salvar PDF”.</b> O app gera um PDF com uma etiqueta por página, no tamanho exato do modelo escolhido.</li>'+
+      '<li><b>Abra no app da impressora.</b> Instale o app da PT-260 (procure na loja do celular por “<b>Label Printer</b>” / “<b>Marklife</b>” / “<b>NiiMPrint</b>” — o nome varia pelo modelo) e ligue a impressora. No app, escolha <b>abrir/importar um PDF ou imagem</b> e selecione o arquivo que você salvou.</li>'+
+      '<li><b>Confira o tamanho.</b> No app da impressora, selecione o tamanho da etiqueta igual ao do modelo (ex.: <b>50×30 mm</b>) e deixe as margens em “nenhuma”. Imprima.</li>'+
+    '</ol>';
+    h+='<div class="acard" style="margin-top:4px"><b>Dica: imprimir direto do celular</b><p class="hint" style="margin:4px 0 0">Se a PT-260 já está pareada no Bluetooth do celular, você também pode abrir o PDF (em Arquivos/Downloads) e usar <b>Compartilhar → Imprimir</b>, escolhendo a PT-260 e o tamanho da etiqueta.</p></div>';
+    h+='<div class="acard" style="margin:8px 0 0"><b>No computador</b><p class="hint" style="margin:4px 0 0">Mande o PDF para o PC (WhatsApp Web, e-mail ou cabo), abra e imprima pela impressora de etiquetas instalada, ou importe o PDF no sistema Elefante.</p></div>';
+    h+='<p class="hint" style="margin-top:8px">Importante: a impressão direta pelo app (sem passar pelo PDF) não é possível no iPhone — por isso o PDF é o caminho recomendado.</p>';
+    $('#overlay').innerHTML=sheetHtml('<div class="co">'+h+'</div>','Imprimir na PT-260');bindClose();
+  }
   var LBL={tpl:'',items:{},q:''};
   function aEtiquetas(m){
     var tpls=labelTpls();if(!LBL.tpl||!tpls.some(function(t){return t.id===LBL.tpl}))LBL.tpl=tpls[0].id;
     var tpl=labelTplById(LBL.tpl),sample=(D.products||[]).filter(function(p){return p.active!==false})[0];
-    var h='<div class="acard"><b>Etiquetas da loja</b><p class="hint" style="margin:4px 0 0">Monte modelos de etiqueta (preços, código de barras, nome) e imprima na bobina. Pode ter vários preços na mesma etiqueta.</p></div>';
+    var h='<div class="acard"><b>Etiquetas da loja</b><p class="hint" style="margin:4px 0 6px">Monte modelos de etiqueta (preços, código de barras, nome) e imprima na bobina. Pode ter vários preços na mesma etiqueta.</p><button class="mini alt" data-act="lblHelp">📄 Como imprimir na PT-260</button></div>';
     h+='<div class="sec"><h2>Modelos</h2><button class="btn" data-act="lblNew">+ Novo modelo</button></div>';
     h+='<div class="lblgrid">'+tpls.map(function(t){return '<div style="display:flex;flex-direction:column;gap:5px;align-items:center;width:-moz-fit-content;width:fit-content">'+
       '<div class="lblprev">'+(sample?labelHtml(t,sample):'<div class="lbl" style="width:'+num(t.w)+'mm;height:'+num(t.h)+'mm"></div>')+'</div>'+
@@ -7226,6 +7241,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     lblClear:function(){LBL.items={};renderAdmin()},
     lblPrint:function(){printLabels()},
     lblPdf:function(){labelsPdf()},
+    lblHelp:function(){openLabelHelp()},
     mpTog:async function(){var on=!(S('mpOn')===true);try{await X.db.doc('settings/store').set(Object.assign({},D.settings,{mpOn:on}));toast(on?'Pagamento online ligado':'Pagamento online desligado');renderAdmin()}catch(e){wfail(e)}},
     rxCfgSave:async function(){
       var byc={},byd={};
