@@ -5337,8 +5337,9 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     var urls=['https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js','https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js','https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js'];
     return new Promise(function(res,rej){var i=0;(function go(){if(window.jspdf&&window.jspdf.jsPDF)return res();if(i>=urls.length)return rej(new Error('Falha ao baixar o gerador de PDF'));var s=document.createElement('script');s.src=urls[i++];s.onload=function(){(window.jspdf&&window.jspdf.jsPDF)?res():go()};s.onerror=function(){go()};document.head.appendChild(s)})()});
   }
-  async function sharePdf(blob,fname,rx){
-    try{var file=new File([blob],fname,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Receita veterinária',text:'Receita'+(rx&&rx.petName?' de '+rx.petName:'')});return}}catch(e){if(e&&e.name==='AbortError')return}
+  async function sharePdf(blob,fname,rx,opts){
+    opts=opts||{};var ttl=opts.title||'Receita veterinária',txt=opts.text||('Receita'+(rx&&rx.petName?' de '+rx.petName:''));
+    try{var file=new File([blob],fname,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:ttl,text:txt});return}}catch(e){if(e&&e.name==='AbortError')return}
     var url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=fname;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},5000);toast('PDF baixado');
   }
   async function rxPdf(rx){
@@ -7007,6 +7008,38 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     var sl=$('#printSlip');if(sl)sl.innerHTML='';
     setTimeout(function(){window.print()},150);
   }
+  var _bcCache={};
+  function labelBarcodeUrl(code){
+    if(_bcCache[code]!==undefined)return _bcCache[code];
+    var url=null;try{var c=document.createElement('canvas');window.JsBarcode(c,String(code),{format:'CODE128',displayValue:true,fontSize:30,textMargin:2,margin:0,height:80,width:2});url=c.toDataURL('image/png');}catch(e){url=null}
+    _bcCache[code]=url;return url;
+  }
+  function drawLabelPdf(doc,tpl,p){
+    var W=num(tpl.w),H=num(tpl.h),PM=0.3528,pad=Math.min(1.6,W*0.05),y=pad;
+    doc.setTextColor(18,18,18);
+    if(tpl.showName){var ns=num(tpl.nameSize)||9;doc.setFont('helvetica','bold');doc.setFontSize(ns);
+      doc.splitTextToSize(pName(p),W-2*pad).slice(0,2).forEach(function(l){y+=ns*PM;doc.text(l,W/2,y,{align:'center'});y+=0.3;});}
+    if(tpl.showUnit&&(p.un||p.unit)){var us=Math.max(6,(num(tpl.nameSize)||9)-1);doc.setFont('helvetica','normal');doc.setFontSize(us);y+=us*PM;doc.text(String(p.un||p.unit),W/2,y,{align:'center'});y+=0.3;}
+    (tpl.lines||[]).forEach(function(ln){var pr=linePrice(p,ln),lab=ln.label||(ln.perUnit?'Unidade':'');
+      var sz=ln.big?(num(tpl.priceSize)||18):Math.max(8,Math.round((num(tpl.priceSize)||18)*0.56));
+      y+=sz*PM*1.03;doc.setFont('helvetica','bold');doc.setFontSize(sz);doc.text((lab?lab+' ':'')+brl(pr),W/2,y,{align:'center'});y+=0.4;});
+    if(tpl.showBarcode&&p.code){var url=labelBarcodeUrl(p.code);
+      if(url){var bw=Math.min(W-2*pad,W*0.92),bh=Math.min(H*0.34,10),bx=(W-bw)/2,by=Math.max(y+0.4,H-pad-bh);if(by+bh>H)by=H-bh;try{doc.addImage(url,'PNG',bx,by,bw,bh);}catch(e){}}}
+  }
+  async function labelsPdf(){
+    var tpl=labelTplById(LBL.tpl),ids=Object.keys(LBL.items).filter(function(k){return LBL.items[k]>0});
+    if(!ids.length){toast('Adicione ao menos um produto');return}
+    toast('Gerando PDF…');
+    try{await loadJsPdf()}catch(e){toast('Não foi possível baixar o gerador de PDF. Confira a internet e tente de novo.');return}
+    if(tpl.showBarcode){try{await loadBarcode()}catch(e){}}
+    _bcCache={};
+    var W=num(tpl.w),H=num(tpl.h),or=W>=H?'landscape':'portrait';
+    var JS=window.jspdf.jsPDF,doc=new JS({unit:'mm',orientation:or,format:[W,H]}),first=true,total=0;
+    ids.forEach(function(id){var p=byId(D.products,id);if(!p)return;var n=Math.min(300,num(LBL.items[id]));for(var i=0;i<n;i++){if(!first)doc.addPage([W,H],or);first=false;drawLabelPdf(doc,tpl,p);total++;}});
+    if(!total){toast('Nada para gerar');return}
+    try{var blob=doc.output('blob');await sharePdf(blob,'etiquetas.pdf',null,{title:'Etiquetas',text:'Etiquetas da loja'});}
+    catch(e){toast('Erro ao gerar o PDF: '+((e&&e.message)||e));}
+  }
   var LBL={tpl:'',items:{},q:''};
   function aEtiquetas(m){
     var tpls=labelTpls();if(!LBL.tpl||!tpls.some(function(t){return t.id===LBL.tpl}))LBL.tpl=tpls[0].id;
@@ -7025,7 +7058,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       h+='<div class="sec" style="margin-top:10px"><h2 style="font-size:17px">Na fila ('+selIds.length+')</h2><button class="mini danger" data-act="lblClear">Limpar</button></div>';
       selIds.forEach(function(id){var p=byId(D.products,id);h+='<div class="acard" style="margin:0 0 8px;display:flex;gap:10px;align-items:center"><div style="flex:1;min-width:0"><b style="font-size:13.5px">'+esc(pName(p))+'</b><br><span class="muted" style="font-size:12px">'+brl(linePrice(p,(tpl.lines||[])[0]))+(p.code?' · '+esc(p.code):' · sem código')+'</span></div><input class="in" style="width:62px;text-align:center" inputmode="numeric" data-lblqty="'+esc(id)+'" value="'+num(LBL.items[id])+'" aria-label="Quantidade de etiquetas"><button class="mini danger" data-act="lblDel" data-id="'+esc(id)+'">×</button></div>';});
       var totalLabels=selIds.reduce(function(a,id){return a+num(LBL.items[id])},0);
-      h+='<button class="primary" data-act="lblPrint">Imprimir '+totalLabels+' etiqueta'+(totalLabels>1?'s':'')+'</button><p class="hint" style="margin:6px 0 0">Dica: na janela de impressão, escolha a impressora de etiquetas e deixe margens em "nenhuma".</p>';
+      h+='<div class="two"><button class="primary" data-act="lblPrint">Imprimir '+totalLabels+' etiqueta'+(totalLabels>1?'s':'')+'</button><button class="btn alt" data-act="lblPdf">Salvar PDF</button></div>';
+      h+='<p class="hint" style="margin:6px 0 0">Dica: na janela de impressão, escolha a impressora de etiquetas (ex.: Label Printer PT-260) e deixe as margens em "nenhuma". O <b>PDF</b> sai no tamanho exato da etiqueta — dá pra imprimir pelo app da impressora, importar no Elefante ou enviar pra outro computador.</p>';
     } else h+='<p class="hint">Busque e adicione produtos para gerar as etiquetas.</p>';
     m.innerHTML=h;lblBind(m);
     loadBarcode().then(function(){renderBarcodes(m)});
@@ -7191,6 +7225,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     lblDel:function(id){delete LBL.items[id];renderAdmin()},
     lblClear:function(){LBL.items={};renderAdmin()},
     lblPrint:function(){printLabels()},
+    lblPdf:function(){labelsPdf()},
     mpTog:async function(){var on=!(S('mpOn')===true);try{await X.db.doc('settings/store').set(Object.assign({},D.settings,{mpOn:on}));toast(on?'Pagamento online ligado':'Pagamento online desligado');renderAdmin()}catch(e){wfail(e)}},
     rxCfgSave:async function(){
       var byc={},byd={};
