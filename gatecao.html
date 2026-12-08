@@ -7001,8 +7001,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     var tpl=labelTplById(LBL.tpl),ids=Object.keys(LBL.items).filter(function(k){return LBL.items[k]>0});
     if(!ids.length){toast('Adicione ao menos um produto');return}
     if(tpl.showBarcode){try{await loadBarcode()}catch(e){}}
-    var sheet=$('#labelSheet'),html='';
-    ids.forEach(function(id){var p=byId(D.products,id);if(!p)return;var n=Math.min(300,num(LBL.items[id]));for(var i=0;i<n;i++)html+=labelHtml(tpl,p);});
+    var ptpl=tplForPrint(tpl),sheet=$('#labelSheet'),html='';
+    ids.forEach(function(id){var p=byId(D.products,id);if(!p)return;var n=Math.min(300,num(LBL.items[id]));for(var i=0;i<n;i++)html+=labelHtml(ptpl,p);});
     var pg=document.getElementById('labelPageCss');if(!pg){pg=document.createElement('style');pg.id='labelPageCss';document.head.appendChild(pg)}
     pg.textContent='@media print{@page{size:'+num(tpl.w)+'mm '+num(tpl.h)+'mm;margin:0}}';
     sheet.innerHTML=html;renderBarcodes(sheet);
@@ -7035,8 +7035,9 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     if(tpl.showBarcode){try{await loadBarcode()}catch(e){}}
     _bcCache={};
     var W=num(tpl.w),H=num(tpl.h),or=W>=H?'landscape':'portrait';
+    var ptpl=tplForPrint(tpl);
     var JS=window.jspdf.jsPDF,doc=new JS({unit:'mm',orientation:or,format:[W,H]}),first=true,total=0;
-    ids.forEach(function(id){var p=byId(D.products,id);if(!p)return;var n=Math.min(300,num(LBL.items[id]));for(var i=0;i<n;i++){if(!first)doc.addPage([W,H],or);first=false;drawLabelPdf(doc,tpl,p);total++;}});
+    ids.forEach(function(id){var p=byId(D.products,id);if(!p)return;var n=Math.min(300,num(LBL.items[id]));for(var i=0;i<n;i++){if(!first)doc.addPage([W,H],or);first=false;drawLabelPdf(doc,ptpl,p);total++;}});
     if(!total){toast('Nada para gerar');return}
     try{var blob=doc.output('blob');await sharePdf(blob,'etiquetas.pdf',null,{title:'Etiquetas',text:'Etiquetas da loja'});}
     catch(e){toast('Erro ao gerar o PDF: '+((e&&e.message)||e));}
@@ -7055,7 +7056,9 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     h+='<p class="hint" style="margin-top:8px">Importante: a impressão direta pelo app (sem passar pelo PDF) não é possível no iPhone — por isso o PDF é o caminho recomendado.</p>';
     $('#overlay').innerHTML=sheetHtml('<div class="co">'+h+'</div>','Imprimir na PT-260');bindClose();
   }
-  var LBL={tpl:'',items:{},q:''};
+  var LBL={tpl:'',items:{},q:'',unit:true};
+  function tplHasUnit(tpl){return (tpl&&tpl.lines||[]).some(function(ln){return ln.perUnit})}
+  function tplForPrint(tpl){if(LBL.unit!==false)return tpl;var t=Object.assign({},tpl);t.lines=(tpl.lines||[]).filter(function(ln){return !ln.perUnit});return t;}
   function aEtiquetas(m){
     var tpls=labelTpls();if(!LBL.tpl||!tpls.some(function(t){return t.id===LBL.tpl}))LBL.tpl=tpls[0].id;
     var tpl=labelTplById(LBL.tpl),sample=(D.products||[]).filter(function(p){return p.active!==false})[0];
@@ -7067,12 +7070,13 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       '<button class="mini alt" data-act="lblEdit" data-id="'+esc(t.id)+'">Editar</button></div>'}).join('')+'</div>';
     h+='<div class="sec" style="margin-top:16px"><h2>Imprimir etiquetas</h2></div>';
     h+='<label class="fld">Modelo<select class="in" id="lblTpl">'+tpls.map(function(t){return '<option value="'+esc(t.id)+'"'+(t.id===LBL.tpl?' selected':'')+'>'+esc(t.name)+' ('+num(t.w)+'×'+num(t.h)+'mm)</option>'}).join('')+'</select></label>';
-    h+='<label class="fld">Buscar produto<input class="in" id="lblQ" value="'+esc(LBL.q||'')+'" placeholder="Nome ou código" autocomplete="off"></label><div class="lblpick" id="lblRes" hidden></div>';
+    h+='<label class="fld">Buscar produto<div style="position:relative"><input class="in" id="lblQ" value="'+esc(LBL.q||'')+'" placeholder="Nome ou código" autocomplete="off" style="padding-right:46px"><button id="lblScan" class="scanbtn" type="button" aria-label="Ler código de barras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/><path d="M6 8v8M9.5 8v8M13 8v8M18 8v8" stroke-width="1.6"/></svg></button></div></label><div class="lblpick" id="lblRes" hidden></div>';
     var selIds=Object.keys(LBL.items).filter(function(k){return LBL.items[k]>0&&byId(D.products,k)});
     if(selIds.length){
       h+='<div class="sec" style="margin-top:10px"><h2 style="font-size:17px">Na fila ('+selIds.length+')</h2><button class="mini danger" data-act="lblClear">Limpar</button></div>';
       selIds.forEach(function(id){var p=byId(D.products,id);h+='<div class="acard" style="margin:0 0 8px;display:flex;gap:10px;align-items:center"><div style="flex:1;min-width:0"><b style="font-size:13.5px">'+esc(pName(p))+'</b><br><span class="muted" style="font-size:12px">'+brl(linePrice(p,(tpl.lines||[])[0]))+(p.code?' · '+esc(p.code):' · sem código')+'</span></div><input class="in" style="width:62px;text-align:center" inputmode="numeric" data-lblqty="'+esc(id)+'" value="'+num(LBL.items[id])+'" aria-label="Quantidade de etiquetas"><button class="mini danger" data-act="lblDel" data-id="'+esc(id)+'">×</button></div>';});
       var totalLabels=selIds.reduce(function(a,id){return a+num(LBL.items[id])},0);
+      if(tplHasUnit(tpl))h+='<div class="rowtight" style="margin:4px 0 8px"><span class="fld" style="font-weight:700">Imprimir também o preço por unidade (fardo)</span><button class="sw" id="lblUnit" type="button" role="switch" aria-checked="'+(LBL.unit!==false?'true':'false')+'" aria-label="Imprimir preço por unidade"></button></div>';
       h+='<div class="two"><button class="primary" data-act="lblPrint">Imprimir '+totalLabels+' etiqueta'+(totalLabels>1?'s':'')+'</button><button class="btn alt" data-act="lblPdf">Salvar PDF</button></div>';
       h+='<p class="hint" style="margin:6px 0 0">Dica: na janela de impressão, escolha a impressora de etiquetas (ex.: Label Printer PT-260) e deixe as margens em "nenhuma". O <b>PDF</b> sai no tamanho exato da etiqueta — dá pra imprimir pelo app da impressora, importar no Elefante ou enviar pra outro computador.</p>';
     } else h+='<p class="hint">Busque e adicione produtos para gerar as etiquetas.</p>';
@@ -7087,6 +7091,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       res.onclick=function(e){var b=e.target.closest('[data-lbladd]');if(!b)return;var id=b.getAttribute('data-lbladd');LBL.items[id]=(LBL.items[id]||0)+1;LBL.q='';renderAdmin()};
     }
     $$('[data-lblqty]',m).forEach(function(i){i.onchange=function(){var id=i.getAttribute('data-lblqty'),v=Math.max(0,Math.floor(num(i.value)));if(v<=0)delete LBL.items[id];else LBL.items[id]=v;renderAdmin()}});
+    var sc=$('#lblScan',m);if(sc)sc.onclick=function(){openScanner(function(code){var pp=prodByCode(code);if(pp){LBL.items[pp.id]=(LBL.items[pp.id]||0)+1;toast('Adicionado: '+pName(pp));renderAdmin()}else{LBL.q=code;var el=$('#lblQ');if(el){el.value=code;el.dispatchEvent(new Event('input'))}toast('Nenhum produto com o código '+code)}})};
+    var un=$('#lblUnit',m);if(un)un.onclick=function(){LBL.unit=this.getAttribute('aria-checked')!=='true';this.setAttribute('aria-checked',LBL.unit?'true':'false')};
   }
   var LT=null;
   function openLabelTpl(id){
