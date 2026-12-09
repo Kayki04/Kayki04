@@ -4834,7 +4834,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     var res=$('#'+prefix+'Res');
     $('#'+prefix+'Q').oninput=function(){var q=this.value;if(!q.trim()){res.hidden=true;return}var list=custResults(q);res.hidden=false;
       res.innerHTML=list.length?list.map(function(c){return '<button data-pc="'+esc(c.id)+'"><span>'+esc(c.name||'Sem nome')+'<br><span class="muted" style="font-size:12px">'+esc(fmtPhone(c.phone))+((c.pets||[]).length?' · '+(c.pets||[]).map(function(x){return esc(x.n)}).join(', '):'')+'</span></span></button>'}).join(''):'<button disabled style="color:var(--muted)">Nenhum cliente. Toque em Cadastrar novo.</button>'};
-    res.onclick=function(e){var b=e.target.closest('[data-pc]');if(!b)return;var c=D.customers.filter(function(x){return x.id===b.getAttribute('data-pc')})[0];if(c){var o={id:c.id,name:c.name,phone:c.phone,pets:c.pets||[],addr:c.addr||null};set(o);custPickerBind(prefix,get,set,onpick);if(onpick)onpick(o)}};
+    res.onclick=function(e){var b=e.target.closest('[data-pc]');if(!b)return;var c=D.customers.filter(function(x){return x.id===b.getAttribute('data-pc')})[0];if(c){var o={id:c.id,name:c.name,phone:c.phone,cpf:c.cpf||'',pets:c.pets||[],addr:c.addr||null};set(o);custPickerBind(prefix,get,set,onpick);if(onpick)onpick(o)}};
     $('#'+prefix+'New').onclick=function(){var q=$('#'+prefix+'Q');openNewCustomer(q?q.value.replace(/\D/g,''):'',function(c){set(c);custPickerBind(prefix,get,set,onpick);if(onpick)onpick(c)})};
   }
 
@@ -4934,7 +4934,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     var uid=MB.cust?MB.cust.id:'balcao';
     var _parc=isCreditPay(MB.pay)?Math.max(1,Math.min(3,num(MB.parcelas)||1)):1;
     var _payLbl=isCreditPay(MB.pay)?('Cartão de crédito'+(_parc>1?' '+_parc+'x':' à vista')):MB.pay;
-    var o={id:'o'+Date.now(),ts:Date.now(),name:MB.cust?MB.cust.name:'Venda balcão',mode:MB.mode,pay:_payLbl,parcelas:_parc,addr:addr,sub:sub,pixOff:0,fee:0,cashUse:0,total:sub,items:items,manual:true,storeId:mbStore()};
+    var _cpf=(MB.cust&&(MB.cust.cpf||((byId(D.customers,MB.cust.id)||{}).cpf)))||'';
+    var o={id:'o'+Date.now(),ts:Date.now(),name:MB.cust?MB.cust.name:'Venda balcão',cpf:_cpf,mode:MB.mode,pay:_payLbl,parcelas:_parc,addr:addr,sub:sub,pixOff:0,fee:0,cashUse:0,total:sub,items:items,manual:true,storeId:mbStore()};
     var _sb=$('#mbSave');if(_sb)_sb.disabled=true;
     try{
       var ref=X.db.doc('orders/'+uid),cs=await ref.get(),whole=cs.exists?cs.data():{},nx=Object.assign({},whole.o||{});nx[o.id]=o;
@@ -7154,6 +7155,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     h+='<div class="row"><span>Venda</span><b>#'+esc(String(o.id).slice(-5))+'</b></div>';
     h+='<div class="row"><span>'+esc(fmtTs(o.ts))+'</span><span>'+esc(o.mode||'')+'</span></div>';
     if(o.name&&o.name!=='Venda balcão')h+='<div class="row"><span>Cliente</span><span>'+esc(o.name)+'</span></div>';
+    if(o.cpf)h+='<div class="row"><span>CPF</span><span>'+esc(String(o.cpf).replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4'))+'</span></div>';
     h+='<hr>';
     var qt=0;(o.items||[]).forEach(function(i){qt+=num(i.q);var lt=itemTotal(i);h+='<div class="row"><span>'+num(i.q)+'x '+esc(i.n)+'</span><span>'+brl(lt)+'</span></div>'+(i.parts&&i.parts.some(function(x){return x.units>1})?'<div class="mut" style="margin:-3px 0 4px">'+esc(partsLabel(i.parts))+'</div>':(num(i.q)>1?'<div class="mut" style="margin:-3px 0 4px">'+num(i.q)+' x '+brl(num(i.p))+'</div>':''))});
     h+='<hr>';
