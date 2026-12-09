@@ -3554,7 +3554,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       var bricks=mp.bricks();
       await bricks.create('cardPayment','mpBrick',{
         initialization:{amount:o.total},
-        customization:{paymentMethods:{maxInstallments:12}},
+        customization:{paymentMethods:{maxInstallments:3}},
         callbacks:{
           onReady:function(){},
           onError:function(err){toast('Confira os dados do cartão.')},
@@ -4756,8 +4756,9 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   }
 
   /* ----- Balcão (retaguarda): venda e agendamento manual ----- */
-  var MB={items:{},price:{},pay:'Dinheiro',mode:'Balcão',cust:null,addr:{},tab:'venda',fromCaixa:false,quoteId:null,store:''};
+  var MB={items:{},price:{},pay:'Dinheiro',mode:'Balcão',cust:null,addr:{},tab:'venda',fromCaixa:false,quoteId:null,store:'',parcelas:1};
   function mbStore(){var s=MB.store;return (s&&storeIds().indexOf(s)>-1)?s:primaryStore();}
+  function isCreditPay(v){return /cr[eé]dito/i.test(String(v||''))}
   function custResults(q){
     q=normTxt(q);var qd=q.replace(/\D/g,'');
     return D.customers.filter(function(c){if(!c.name&&!c.phone)return false;var byn=q&&normTxt(c.name||'').indexOf(q)>-1,byp=qd.length>=3&&String(c.phone||'').indexOf(qd)>-1;return byn||byp}).slice(0,8);
@@ -4815,8 +4816,9 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     h+='<div class="acard"><b>Cliente</b><p class="hint" style="margin:0">Busque um cliente cadastrado ou cadastre na hora. Sem cliente, a venda é avulsa.</p><div id="mbCustBox"></div></div>';
     h+='<div class="acard">'+
       (stores().length>1?'<label class="fld">Loja desta venda<select class="in" id="mbStore">'+stores().map(function(s){return '<option value="'+esc(s.id)+'"'+(mbStore()===s.id?' selected':'')+'>'+esc(s.name)+'</option>'}).join('')+'</select></label>':'')+
-      '<div class="two"><label class="fld">Pagamento<select class="in" id="mbPay">'+opts(['Dinheiro','Pix','Cartão de débito','Cartão de crédito','Crédito parcelado'],MB.pay)+'</select></label>'+
+      '<div class="two"><label class="fld">Pagamento<select class="in" id="mbPay">'+opts(['Dinheiro','Pix','Cartão de débito','Cartão de crédito'],MB.pay)+'</select></label>'+
       '<label class="fld">Como entregar<select class="in" id="mbMode">'+opts(['Balcão','Entrega'],MB.mode)+'</select></label></div>'+
+      '<label class="fld" id="mbParcWrap"'+(isCreditPay(MB.pay)?'':' hidden')+'>Parcelamento<select class="in" id="mbParc">'+[1,2,3].map(function(n){return '<option value="'+n+'"'+(num(MB.parcelas)===n?' selected':'')+'>'+(n===1?'À vista (1x)':n+'x sem juros')+'</option>'}).join('')+'</select></label>'+
       '<div id="mbAddrBox"></div>'+
       '<button class="primary" id="mbSave">'+(MB.quoteId?'Finalizar venda deste orçamento':'Finalizar venda')+'</button>'+
       '<button class="btn line" id="mbQuote" style="margin-top:8px">'+(MB.quoteId?'Salvar alterações do orçamento':'Salvar como orçamento')+'</button>'+
@@ -4842,7 +4844,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       if(c){if(c.addr&&c.addr.addr)MB.addr=Object.assign({},c.addr);if(!MB.addr.phone&&c.phone)MB.addr.phone=fmtPhone(c.phone)}
       mbAddrRender();
     });
-    $('#mbPay').onchange=function(){MB.pay=this.value};
+    $('#mbPay').onchange=function(){MB.pay=this.value;var w=$('#mbParcWrap');if(w){if(isCreditPay(this.value))w.removeAttribute('hidden');else{w.setAttribute('hidden','');MB.parcelas=1}}};
+    var mbpc=$('#mbParc');if(mbpc)mbpc.onchange=function(){MB.parcelas=Math.max(1,Math.min(3,num(this.value)||1))};
     var mbst=$('#mbStore');if(mbst)mbst.onchange=function(){MB.store=this.value;mbRender()};
     $('#mbMode').onchange=function(){MB.mode=this.value;mbAddrRender()};
     $('#mbSave').onclick=mbRegister;
@@ -4893,7 +4896,9 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       addr={addr:String(A.addr).trim().slice(0,160),bairro:String(A.bairro).trim().slice(0,80),comp:String(A.comp||'').trim().slice(0,120),ref:String(A.ref||'').trim().slice(0,160),phone:String(A.phone||'').replace(/\D/g,'').slice(0,11)};
     }
     var uid=MB.cust?MB.cust.id:'balcao';
-    var o={id:'o'+Date.now(),ts:Date.now(),name:MB.cust?MB.cust.name:'Venda balcão',mode:MB.mode,pay:MB.pay,addr:addr,sub:sub,pixOff:0,fee:0,cashUse:0,total:sub,items:items,manual:true,storeId:mbStore()};
+    var _parc=isCreditPay(MB.pay)?Math.max(1,Math.min(3,num(MB.parcelas)||1)):1;
+    var _payLbl=isCreditPay(MB.pay)?('Cartão de crédito'+(_parc>1?' '+_parc+'x':' à vista')):MB.pay;
+    var o={id:'o'+Date.now(),ts:Date.now(),name:MB.cust?MB.cust.name:'Venda balcão',mode:MB.mode,pay:_payLbl,parcelas:_parc,addr:addr,sub:sub,pixOff:0,fee:0,cashUse:0,total:sub,items:items,manual:true,storeId:mbStore()};
     var _sb=$('#mbSave');if(_sb)_sb.disabled=true;
     try{
       var ref=X.db.doc('orders/'+uid),cs=await ref.get(),whole=cs.exists?cs.data():{},nx=Object.assign({},whole.o||{});nx[o.id]=o;
@@ -5005,7 +5010,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     var site=seg(),loja=seg();
     ords.forEach(function(o){var g=o.manual?loja:site,tot=num(o.total);g.fat+=tot;g.n++;
       (o.items||[]).forEach(function(i){var p=byId(D.products,i.id),v=itemTotal(i);g.costAll+=v;if(p&&num(p.cost)>0){g.cost+=num(p.cost)*num(i.q);g.costCov+=v}});
-      if(o.manual){var k=payKind(o);g.fee+=tot*(C.maq[k]||0)/100;}
+      if(o.manual){var k=payKind(o);if(k==='credito'&&num(o.parcelas)>=2)k='creditoParc';g.fee+=tot*(C.maq[k]||0)/100;}
       else{var sf=o.pm==='pix'?C.site.pix:o.pm==='card'?C.site.card:0;g.fee+=tot*sf/100;}
       g.tax+=tot*C.imposto/100;});
     var fixo=r2(C.fixoMes*days/30);loja.fixo=fixo;site.fixo=0;

@@ -179,7 +179,7 @@ exports.mpCreate = onRequest({ secrets: [MP_TOKEN], cors: true, region: 'southam
       items: [{ title: 'Pedido Gatecao ' + orderId, quantity: 1, currency_id: 'BRL', unit_price: total }],
       external_reference: extRef, notification_url,
       back_urls: { success: 'https://gatecao.com.br/#pedidos', pending: 'https://gatecao.com.br/#pedidos', failure: 'https://gatecao.com.br/#pedidos' },
-      auto_return: 'approved', payment_methods: { excluded_payment_types: [{ id: 'ticket' }] }
+      auto_return: 'approved', payment_methods: { excluded_payment_types: [{ id: 'ticket' }], installments: 3 }
     }, token);
     if (!ok || !j || !j.init_point) { res.status(502).json({ error: 'mp', detail: (j && (j.message || (j.cause && j.cause[0] && j.cause[0].description))) || ('status ' + status) }); return; }
     await db.doc('pay/pref_' + j.id).set({ uid, orderId, status: 'init', method: 'card', amount: total, ts: Date.now() });
