@@ -7136,8 +7136,9 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   function qrDataUrl(text){try{if(!window.qrcode)return '';var q=window.qrcode(0,'M');q.addData(String(text));q.make();return q.createDataURL(6,2)}catch(e){return ''}}
   async function printReceipt(uid,oid){
     var o=allOrders().filter(function(x){return x.id===oid&&x.uid===uid})[0];if(!o)return;
+    try{await loadQR()}catch(e){}
     var url=String(S('reciboUrl','')||'https://gatecao.com.br').trim();if(!/^https?:\/\//i.test(url))url='https://'+url;
-    var sl=$('#printSlip');
+    var qr=qrDataUrl(url),sl=$('#printSlip');
     var h='<div class="nf"><div class="ph"><b>GATECÃO</b></div>';
     var uni=(stores().length>1)?storeName(o.storeId):'';
     h+='<div class="ctr">'+esc(uni||'Gatecão Pet Shop')+'</div>';
@@ -7160,6 +7161,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     h+='<div class="row big"><span>TOTAL</span><span>'+brl(o.total)+'</span></div>';
     h+='<div class="row"><span>Pagamento</span><span>'+esc(o.pay||'')+'</span></div>';
     h+='<hr><div class="ctr">Obrigado pela preferência!</div>';
+    if(qr)h+='<img class="qr" src="'+qr+'" alt="QR do site">';
     h+='<div class="ctr">'+esc(url.replace(/^https?:\/\//,''))+'</div>';
     h+='</div>';
     sl.innerHTML=h;setTimeout(function(){window.print()},90);
