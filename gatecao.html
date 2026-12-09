@@ -989,6 +989,16 @@ nav.bar button{font-size:10.5px;padding:7px 0;line-height:1.15;text-align:center
 #printSlip .ctr{text-align:center}
 #printSlip .qr{display:block;margin:8px auto 4px;width:40mm;height:40mm;image-rendering:pixelated}
 #printSlip .fiscal{font-size:13px;font-weight:800;text-align:center;border:2px solid #000;padding:4px;margin:7px 0;letter-spacing:.5px}
+/* Comprovante do cliente: estilo nota fiscal, letras finas */
+#printSlip .nf,#printSlip .nf *{font-family:ui-monospace,'Cascadia Mono','Consolas','Courier New',monospace;font-weight:400;letter-spacing:0}
+#printSlip .nf{font-size:12.5px;line-height:1.45}
+#printSlip .nf .ph b{font-size:20px;font-weight:700;letter-spacing:1px}
+#printSlip .nf .ctr{text-align:center;font-size:12px}
+#printSlip .nf .hd{margin:6px 0;padding:3px 0;border-top:1px dashed #000;border-bottom:1px dashed #000;font-weight:700;letter-spacing:1px}
+#printSlip .nf hr{border:0;border-top:1px dashed #000;margin:6px 0}
+#printSlip .nf .row{display:flex;justify-content:space-between;gap:10px;margin:2px 0}
+#printSlip .nf .big{font-size:15px;font-weight:700}
+#printSlip .nf .mut{font-size:11px;font-weight:400;color:#000}
 /* ---- Etiquetas (impressão em bobina) ---- */
 #labelSheet{display:none}
 @media print{#labelSheet,#labelSheet *{visibility:visible}#labelSheet{display:block;position:absolute;left:0;top:0}}
@@ -2606,6 +2616,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   function admStore(){var s=state.adm&&state.adm.store;return (s&&storeIds().indexOf(s)>-1)?s:primaryStore();}
   function onlineStore(){var o=D.settings.onlineStore;return o&&storeIds().indexOf(o)>-1?o:primaryStore();}
   function storeName(sid){var s=byId(stores(),sid);return s?s.name:sid}
+  function storeCnpj(sid){var s=byId(stores(),sid);return (s&&s.cnpj)?s.cnpj:S('lojaCnpj','')}
   function stMap(p){if(p&&p.stockBy&&typeof p.stockBy==='object')return p.stockBy;var m={};m[primaryStore()]=Math.max(0,Math.floor(num(p&&p.stock)));return m;}
   function stockIn(p,sid){return Math.max(0,Math.floor(num(stMap(p)[sid])))}
   function stockOf(p){var m=stMap(p),t=0;storeIds().forEach(function(sid){t+=Math.max(0,Math.floor(num(m[sid])))});return t;}
@@ -5038,7 +5049,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     var ss=stores(),on=onlineStore();
     var h='<p class="hint">Cadastre suas lojas/unidades. Cada venda no balcão e cada pedido do site fica ligado a uma loja — o estoque passa a ser por loja e você vê onde cada produto está.</p>';
     h+='<div class="acard"><b>Suas lojas</b><div id="lojaList" style="margin-top:8px">';
-    ss.forEach(function(s){h+='<div class="rowtight" style="gap:8px"><input class="in" data-lojaname="'+esc(s.id)+'" value="'+esc(s.name)+'" style="flex:1" aria-label="Nome da loja" maxlength="40">'+(ss.length>1?'<button class="mini danger" data-act="storeDel" data-id="'+esc(s.id)+'">remover</button>':'<span class="muted" style="font-size:12px">principal</span>')+'</div>';});
+    ss.forEach(function(s){h+='<div class="acard" style="margin:8px 0;padding:10px"><div class="rowtight" style="gap:8px"><input class="in" data-lojaname="'+esc(s.id)+'" value="'+esc(s.name)+'" style="flex:1" aria-label="Nome da loja" maxlength="40">'+(ss.length>1?'<button class="mini danger" data-act="storeDel" data-id="'+esc(s.id)+'">remover</button>':'<span class="muted" style="font-size:12px">principal</span>')+'</div><label class="fld" style="margin:6px 0 0">CNPJ desta loja (sai no comprovante)<input class="in" data-lojacnpj="'+esc(s.id)+'" value="'+esc(s.cnpj||'')+'" placeholder="00.000.000/0000-00" maxlength="20"></label></div>';});
     h+='</div><button class="mini alt" data-act="storeAdd" style="margin-top:10px">+ Adicionar loja</button></div>';
     h+='<div class="acard"><b>Pedidos do site</b><p class="hint" style="margin:2px 0 8px">Qual loja prepara e baixa o estoque dos pedidos feitos pelo app/site.</p><select class="in" id="lojaOnline">'+ss.map(function(s){return '<option value="'+esc(s.id)+'"'+(on===s.id?' selected':'')+'>'+esc(s.name)+'</option>'}).join('')+'</select></div>';
     h+='<button class="btn" data-act="storeSave">Salvar lojas</button>';
@@ -7087,15 +7098,15 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   function qrDataUrl(text){try{if(!window.qrcode)return '';var q=window.qrcode(0,'M');q.addData(String(text));q.make();return q.createDataURL(6,2)}catch(e){return ''}}
   async function printReceipt(uid,oid){
     var o=allOrders().filter(function(x){return x.id===oid&&x.uid===uid})[0];if(!o)return;
-    try{await loadQR()}catch(e){}
     var url=String(S('reciboUrl','')||'https://gatecao.com.br').trim();if(!/^https?:\/\//i.test(url))url='https://'+url;
-    var qr=qrDataUrl(url),sl=$('#printSlip');
-    var h='<div class="ph"><b>GATECÃO</b><br><span class="mut">Gatecão Pet Shop</span></div>';
-    var uni=(stores().length>1)?storeName(o.storeId):'';if(uni)h+='<div class="ctr mut">'+esc(uni)+'</div>';
-    var addr=S('lojaAddr','');if(addr)h+='<div class="ctr mut">'+esc(addr)+'</div>';
-    var tel='';try{tel=waNum()}catch(e){}if(tel)h+='<div class="ctr mut">Tel/WhatsApp '+esc(fmtPhone(tel.replace(/^55/,'')))+'</div>';
-    var cnpj=S('lojaCnpj','');if(cnpj)h+='<div class="ctr mut">CNPJ '+esc(cnpj)+'</div>';
-    h+='<div class="fiscal">COMPROVANTE DE VENDA</div>';
+    var sl=$('#printSlip');
+    var h='<div class="nf"><div class="ph"><b>GATECÃO</b></div>';
+    var uni=(stores().length>1)?storeName(o.storeId):'';
+    h+='<div class="ctr">'+esc(uni||'Gatecão Pet Shop')+'</div>';
+    var addr=S('lojaAddr','');if(addr)h+='<div class="ctr">'+esc(addr)+'</div>';
+    var tel='';try{tel=waNum()}catch(e){}if(tel)h+='<div class="ctr">Tel: '+esc(fmtPhone(tel.replace(/^55/,'')))+'</div>';
+    var cnpj=storeCnpj(o.storeId);if(cnpj)h+='<div class="ctr">CNPJ '+esc(cnpj)+'</div>';
+    h+='<div class="ctr hd">COMPROVANTE DE VENDA</div>';
     h+='<div class="row"><span>Venda</span><b>#'+esc(String(o.id).slice(-5))+'</b></div>';
     h+='<div class="row"><span>'+esc(fmtTs(o.ts))+'</span><span>'+esc(o.mode||'')+'</span></div>';
     if(o.name&&o.name!=='Venda balcão')h+='<div class="row"><span>Cliente</span><span>'+esc(o.name)+'</span></div>';
@@ -7110,10 +7121,9 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     if(num(o.fee))h+='<div class="row"><span>Entrega</span><span>'+brl(o.fee)+'</span></div>';
     h+='<div class="row big"><span>TOTAL</span><span>'+brl(o.total)+'</span></div>';
     h+='<div class="row"><span>Pagamento</span><span>'+esc(o.pay||'')+'</span></div>';
-    h+='<hr><div class="ctr mut">Aponte a câmera e conheça nossa loja:</div>';
-    if(qr)h+='<img class="qr" src="'+qr+'" alt="QR">';
-    h+='<div class="ctr mut">'+esc(url.replace(/^https?:\/\//,''))+'</div>';
-    h+='<div class="ph mut" style="margin-top:8px">Obrigado pela preferência! 🐾</div>';
+    h+='<hr><div class="ctr">Obrigado pela preferência!</div>';
+    h+='<div class="ctr">'+esc(url.replace(/^https?:\/\//,''))+'</div>';
+    h+='</div>';
     sl.innerHTML=h;setTimeout(function(){window.print()},90);
   }
   function openPrintChoice(uid,oid){
@@ -7481,7 +7491,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       try{await X.db.doc('settings/store').set(Object.assign({},D.settings,{costs:costs}));D.settings=Object.assign({},D.settings,{costs:costs});toast('Custos e taxas salvos');renderAdmin()}catch(e){wfail(e)}},
     storeAdd:function(){var ss=stores().slice();ss.push({id:'l'+Date.now(),name:'Loja '+(ss.length+1)});D.settings=Object.assign({},D.settings,{stores:ss});renderAdmin();},
     storeDel:function(id){var ss=stores().filter(function(s){return s.id!==id});if(!ss.length)return;D.settings=Object.assign({},D.settings,{stores:ss});renderAdmin();},
-    storeSave:async function(){var ss=stores().map(function(s){var el=document.querySelector('[data-lojaname="'+s.id+'"]');return {id:s.id,name:((el&&el.value)||s.name).trim().slice(0,40)||s.name};});
+    storeSave:async function(){var ss=stores().map(function(s){var el=document.querySelector('[data-lojaname="'+s.id+'"]');var ce=document.querySelector('[data-lojacnpj="'+s.id+'"]');return {id:s.id,name:((el&&el.value)||s.name).trim().slice(0,40)||s.name,cnpj:((ce&&ce.value)||s.cnpj||'').trim().slice(0,20)};});
       var on=($('#lojaOnline')||{}).value||ss[0].id;
       try{await X.db.doc('settings/store').set(Object.assign({},D.settings,{stores:ss,onlineStore:on}));D.settings=Object.assign({},D.settings,{stores:ss,onlineStore:on});toast('Lojas salvas');renderAdmin()}catch(e){wfail(e)}},
     petFicha:function(id){openFicha(id)},
