@@ -2544,7 +2544,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
 
   /* ---------- estado ---------- */
   var D={reviews:[],coupons:[],myOrd:[],myRec:[],banners:[],products:[],promos:[],tables:[],services:[],settings:{},slots:{},status:{},orders:[],appts:[],ready:{},nodb:false,slow:false,customers:[],wallets:{},crm:{},rewards:[],redeems:[],me:null,myRedeems:[],partners:[],rxAll:[],partner:null,myRx:[],rxForMe:[],quotes:[],vets:[],vetledger:null,clinicVets:[]};
-  var X={db:null,user:null,assets:null,uid:null,isAdmin:false,checked:false};
+  var X={db:null,user:null,assets:null,uid:null,isAdmin:false,checked:false,phone:null,role:null,staff:null};
   var state={tab:'loja',cat:'Todos',q:'',cart:load('gc_cart',{}),cartRec:load('gc_cartrec',{}),myOrders:load('gc_orders',[]),myAppts:load('gc_appts',[]),
     ag:Object.assign({svc:'',extras:[],lt:'loja',ltAddr:'',ltBairro:'',ltComp:'',ltPhone:'',day:'',slot:'',pet:'',kind:'Cachorro',size:'',weight:'',coat:'',breed:'',tutor:'',obs:''},load('gc_ag',{})),co:{mode:'Retirada na loja',pay:'Pix',name:''},
     adm:{tab:'resumo',q:'',ord:'pedidos',cq:'',cseg:'todos'},prof:null,f:{},fCat:'Todos',sort:'rel',rx:load('gc_rx',null),vet:{view:'feed',uid:'',q:''},petSub:''};
@@ -2617,6 +2617,12 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   function onlineStore(){var o=D.settings.onlineStore;return o&&storeIds().indexOf(o)>-1?o:primaryStore();}
   function storeName(sid){var s=byId(stores(),sid);return s?s.name:sid}
   function storeCnpj(sid){var s=byId(stores(),sid);return (s&&s.cnpj)?s.cnpj:S('lojaCnpj','')}
+  /* ---- Equipe / perfis de acesso ---- */
+  function normPhone(raw){var d=String(raw||'').replace(/\D/g,'');if(!d)return '';if(d.length===10||d.length===11)d='55'+d;return '+'+d;}
+  function staffAll(){return (D.staff&&D.staff.map)||{};}
+  var ROLE_LABELS={dono:'Dono (acesso total)',operador:'Operador de balcão',entregador:'Entregador',banho:'Painel banho e tosa'};
+  function roleLabel(r){return ROLE_LABELS[r]||r||'—'}
+  function isStaffRole(){return X.role&&X.role!=='dono'&&X.role!=='cliente'}
   function stMap(p){if(p&&p.stockBy&&typeof p.stockBy==='object')return p.stockBy;var m={};m[primaryStore()]=Math.max(0,Math.floor(num(p&&p.stock)));return m;}
   function stockIn(p,sid){return Math.max(0,Math.floor(num(stMap(p)[sid])))}
   function stockOf(p){var m=stMap(p),t=0;storeIds().forEach(function(sid){t+=Math.max(0,Math.floor(num(m[sid])))});return t;}
@@ -4611,7 +4617,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   }
 
   /* ================= GESTÃO ================= */
-  var ATABS=[['resumo','Resumo'],['layout','Layout'],['relatorios','Relatórios'],['unidades','Lojas'],['produtos','Produtos'],['promos','Promoções'],['tabelas','Tabelas de preço'],['etiquetas','Etiquetas'],['posts','Posts'],['pedidos','Pedidos'],['painel','Painel banho'],['clientes','Clientes'],['parceiros','Parceiros'],['vantagens','Vantagens'],['mensagens','Mensagens'],['servicos','Serviços'],['banners','Banners'],['loja','Loja']];
+  var ATABS=[['resumo','Resumo'],['layout','Layout'],['relatorios','Relatórios'],['unidades','Lojas'],['equipe','Equipe'],['produtos','Produtos'],['promos','Promoções'],['tabelas','Tabelas de preço'],['etiquetas','Etiquetas'],['posts','Posts'],['pedidos','Pedidos'],['painel','Painel banho'],['clientes','Clientes'],['parceiros','Parceiros'],['vantagens','Vantagens'],['mensagens','Mensagens'],['servicos','Serviços'],['banners','Banners'],['loja','Loja']];
   function wfail(e){toast(e&&e.code==='invalid_argument'?'Sem permissão para salvar':'Não foi possível salvar. Tente de novo.')}
   function allOrders(){
     var out=[];
@@ -4700,13 +4706,19 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   function swHtml(on,act,id,label){return '<button class="sw" role="switch" aria-checked="'+(on?'true':'false')+'" aria-label="'+esc(label)+'" data-act="'+act+'" data-id="'+esc(id)+'"></button>'}
 
   function renderAdmin(){
+    if(isStaffRole()){
+      if(X.role==='operador'){MB.fromCaixa=true;state.adm.tab='balcao';}
+      else if(X.role==='entregador'){state.adm.tab='entregas';}
+      else if(X.role==='banho'){state.adm.tab='painel';}
+    }
     var tab=state.adm.tab;
     if(tab==='balcao'&&MB.fromCaixa){
-      var hc='<header class="atop"><div class="ab">'+$('.logoimg').outerHTML+'<b>Caixa da loja</b></div><div class="brandact"><button id="aBackCx" style="background:#fff;color:var(--brand)">‹ Voltar ao caixa</button><button id="aBack">Ver o app</button></div></header>';
+      var _sm=isStaffRole();
+      var hc='<header class="atop"><div class="ab">'+$('.logoimg').outerHTML+'<b>'+(_sm?'Balcão':'Caixa da loja')+'</b></div><div class="brandact">'+(_sm?'<button id="aLogout">Sair</button>':'<button id="aBackCx" style="background:#fff;color:var(--brand)">‹ Voltar ao caixa</button><button id="aBack">Ver o app</button>')+'</div></header>';
       hc+='<section id="aMain"></section>';
       admEl.innerHTML=hc;
-      $('#aBackCx').onclick=function(){MB.fromCaixa=false;location.hash='caixa'};
-      $('#aBack').onclick=function(){MB.fromCaixa=false;go('loja')};
+      if(_sm){var _lo=$('#aLogout');if(_lo)_lo.onclick=staffLogout;}
+      else{$('#aBackCx').onclick=function(){MB.fromCaixa=false;location.hash='caixa'};$('#aBack').onclick=function(){MB.fromCaixa=false;go('loja')};}
       var mc=$('#aMain');
       if(D.nodb){mc.innerHTML=noDbBox();return}
       aBalcao(mc);
@@ -4714,17 +4726,21 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       mc.onchange=function(e){var t=e.target;if(t.getAttribute&&t.getAttribute('data-chg')&&CHG[t.getAttribute('data-chg')])CHG[t.getAttribute('data-chg')](t.getAttribute('data-id'),t)};
       return;
     }
-    var h='<header class="atop"><div class="ab">'+$('.logoimg').outerHTML+'<b>Gestão</b></div><div class="brandact"><button class="bellbtn abell" id="aBell" aria-label="Avisos da loja">'+BELL_SVG+(admUnread()?'<span class="n">'+(admUnread()>9?'9+':admUnread())+'</span>':'')+'</button><button id="aCaixa" style="background:#fff;color:var(--brand)">Caixa da loja</button><button id="aBack">Ver o app</button></div></header>';
-    h+='<nav class="atabs" aria-label="Seções da gestão">'+ATABS.map(function(t){return '<button class="atab" data-atab="'+t[0]+'" aria-pressed="'+(tab===t[0])+'">'+t[1]+'</button>'}).join('')+'</nav><section id="aMain"></section>';
+    var _sm=isStaffRole();
+    var navT=_sm?({entregador:[['entregas','Entregas']],banho:[['painel','Painel banho']]}[X.role]||[]):ATABS;
+    var h='<header class="atop"><div class="ab">'+$('.logoimg').outerHTML+'<b>'+(_sm?esc(roleLabel(X.role)):'Gestão')+'</b></div><div class="brandact">'+(_sm?'<button id="aLogout">Sair</button>':'<button class="bellbtn abell" id="aBell" aria-label="Avisos da loja">'+BELL_SVG+(admUnread()?'<span class="n">'+(admUnread()>9?'9+':admUnread())+'</span>':'')+'</button><button id="aCaixa" style="background:#fff;color:var(--brand)">Caixa da loja</button><button id="aBack">Ver o app</button>')+'</div></header>';
+    h+='<nav class="atabs" aria-label="Seções da gestão">'+navT.map(function(t){return '<button class="atab" data-atab="'+t[0]+'" aria-pressed="'+(tab===t[0])+'">'+t[1]+'</button>'}).join('')+'</nav><section id="aMain"></section>';
     admEl.innerHTML=h;
-    $('#aBack').onclick=function(){go('loja')};
-    $('#aCaixa').onclick=function(){location.hash='caixa'};
-    $('#aBell').onclick=openAdmAlerts;
+    var _lo2=$('#aLogout');if(_lo2)_lo2.onclick=staffLogout;
+    var _bk=$('#aBack');if(_bk)_bk.onclick=function(){go('loja')};
+    var _cx=$('#aCaixa');if(_cx)_cx.onclick=function(){location.hash='caixa'};
+    var _bl=$('#aBell');if(_bl)_bl.onclick=openAdmAlerts;
     $$('[data-atab]',admEl).forEach(function(b){b.onclick=function(){state.adm.tab=b.getAttribute('data-atab');window.scrollTo(0,0);renderAdmin()}});
     (function(){var bar=$('.atabs',admEl);if(bar&&!bar._wx){bar._wx=1;bar.addEventListener('wheel',function(e){if(e.ctrlKey)return;var dy=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;if(!dy||bar.scrollWidth<=bar.clientWidth+1)return;bar.scrollLeft+=(e.deltaMode===1?dy*16:dy);e.preventDefault()},{passive:false})}})();
     var m=$('#aMain');
     if(D.nodb){m.innerHTML=noDbBox();return}
-    var fn={relatorios:aRelatorios,unidades:aLojas,resumo:aResumo,layout:aLayout,balcao:aBalcao,produtos:aProdutos,promos:aPromos,tabelas:aTabelas,etiquetas:aEtiquetas,posts:aPosts,pedidos:aPedidos,painel:aBanhoPainel,clientes:aClientes,parceiros:aParceiros,vantagens:aVantagens,mensagens:aMensagens,servicos:aServicos,banners:aBanners,loja:aLoja}[tab];
+    var fn={relatorios:aRelatorios,unidades:aLojas,equipe:aEquipe,resumo:aResumo,layout:aLayout,balcao:aBalcao,produtos:aProdutos,promos:aPromos,tabelas:aTabelas,etiquetas:aEtiquetas,posts:aPosts,pedidos:aPedidos,entregas:aEntregas,painel:aBanhoPainel,clientes:aClientes,parceiros:aParceiros,vantagens:aVantagens,mensagens:aMensagens,servicos:aServicos,banners:aBanners,loja:aLoja}[tab];
+    if(!fn)fn=aResumo;
     fn(m);
     m.onclick=function(e){var b=e.target.closest('[data-act]');if(b&&ACT[b.getAttribute('data-act')])ACT[b.getAttribute('data-act')](b.getAttribute('data-id'),b)};
     m.onchange=function(e){var t=e.target;if(t.getAttribute&&t.getAttribute('data-chg')&&CHG[t.getAttribute('data-chg')])CHG[t.getAttribute('data-chg')](t.getAttribute('data-id'),t)};
@@ -5054,6 +5070,28 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     h+='<div class="acard"><b>Pedidos do site</b><p class="hint" style="margin:2px 0 8px">Qual loja prepara e baixa o estoque dos pedidos feitos pelo app/site.</p><select class="in" id="lojaOnline">'+ss.map(function(s){return '<option value="'+esc(s.id)+'"'+(on===s.id?' selected':'')+'>'+esc(s.name)+'</option>'}).join('')+'</select></div>';
     h+='<button class="btn" data-act="storeSave">Salvar lojas</button>';
     if(ss.length>1)h+='<p class="hint" style="margin-top:10px">Dica: o estoque de cada produto por loja você ajusta em <b>Produtos</b> (escolhendo a loja no topo, ou dentro de cada produto no botão Editar).</p>';
+    m.innerHTML=h;
+  }
+  function staffLogout(){try{if(window.GCFB&&GCFB.logout)return GCFB.logout();}catch(e){}go('loja');}
+  function aEntregas(m){
+    var st=(X.staff&&X.staff.storeId)||'';
+    m.innerHTML='<div class="acard"><b>Entregas'+(st&&stores().length>1?' · '+esc(storeName(st)):'')+'</b><p class="hint" style="margin:2px 0 0">Toque no botão de cada pedido para avançar a etapa (saiu / entregue).</p></div>'+aEntregasHtml(st||null);
+  }
+  function aEquipe(m){
+    if(X.role!=='dono'){m.innerHTML='<div class="empty-card"><p class="muted">Sem acesso.</p></div>';return;}
+    var mp=staffAll(),ids=Object.keys(mp),ss=stores();
+    var h='<p class="hint">Cadastre quem trabalha com você. A pessoa entra no app com o <b>telefone</b> dela (o mesmo login do app) e vê só o que o perfil permite.</p>';
+    h+='<div class="acard"><b>Adicionar à equipe</b>'+
+      '<label class="fld">Nome<input class="in" id="eqName" placeholder="Nome da pessoa" maxlength="40"></label>'+
+      '<label class="fld">Telefone (com DDD)<input class="in" id="eqPhone" inputmode="numeric" placeholder="(21) 99999-9999" maxlength="20"></label>'+
+      '<label class="fld">O que a pessoa acessa<select class="in" id="eqRole">'+opts([['operador','Operador de balcão'],['entregador','Entregador (só entregas)'],['banho','Painel banho e tosa']],'operador')+'</select></label>'+
+      '<label class="fld">Loja onde trabalha<select class="in" id="eqStore">'+ss.map(function(s){return '<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>'}).join('')+'</select></label>'+
+      '<button class="btn" data-act="eqAdd" style="margin-top:8px">Adicionar à equipe</button></div>';
+    h+='<div class="acard"><b>Equipe cadastrada</b>';
+    if(!ids.length)h+='<p class="hint" style="margin:6px 0 0">Ninguém cadastrado ainda.</p>';
+    else ids.forEach(function(ph){var r=mp[ph]||{};h+='<div class="rowtight" style="gap:8px;margin-top:10px;align-items:flex-start"><div style="flex:1"><b>'+esc(r.name||'—')+'</b><div class="small muted">'+esc(fmtPhone(String(ph).replace(/^\+?55/,'')))+' · '+esc(roleLabel(r.role))+(ss.length>1?' · '+esc(storeName(r.storeId)):'')+'</div></div><button class="mini danger" data-act="eqDel" data-id="'+esc(ph)+'">remover</button></div>';});
+    h+='</div>';
+    h+='<p class="hint" style="margin-top:10px">⚠️ Para a trava valer de verdade (segurança no servidor), é preciso publicar as regras do Firebase uma vez. Enquanto isso não é feito, o funcionário ainda não consegue carregar os dados.</p>';
     m.innerHTML=h;
   }
   function repData(days){
@@ -6535,8 +6573,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     }
   }
   function orderSrcTag(o){return o.manual?'<span class="srctag bal">BALCÃO</span>':'<span class="srctag onl">ONLINE</span>';}
-  function aEntregasHtml(){
-    var all=allOrders().filter(function(o){return ordStatus(o)!=='Cancelado'});
+  function aEntregasHtml(stFilter){
+    var all=allOrders().filter(function(o){return ordStatus(o)!=='Cancelado'&&(!stFilter||(o.storeId||onlineStore())===stFilter)});
     var cut=Date.now()-2*864e5;
     var B={sep:[],saiu:[],chegou:[]};
     all.forEach(function(o){var s=ordStatus(o);var b=(s==='Saiu para entrega'||s==='Pronto para retirada')?'saiu':(s==='Entregue'?'chegou':'sep');
@@ -7494,6 +7532,19 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     storeSave:async function(){var ss=stores().map(function(s){var el=document.querySelector('[data-lojaname="'+s.id+'"]');var ce=document.querySelector('[data-lojacnpj="'+s.id+'"]');return {id:s.id,name:((el&&el.value)||s.name).trim().slice(0,40)||s.name,cnpj:((ce&&ce.value)||s.cnpj||'').trim().slice(0,20)};});
       var on=($('#lojaOnline')||{}).value||ss[0].id;
       try{await X.db.doc('settings/store').set(Object.assign({},D.settings,{stores:ss,onlineStore:on}));D.settings=Object.assign({},D.settings,{stores:ss,onlineStore:on});toast('Lojas salvas');renderAdmin()}catch(e){wfail(e)}},
+    eqAdd:async function(){
+      var name=(($('#eqName')||{}).value||'').trim(),ph=normPhone(($('#eqPhone')||{}).value||'');
+      var role=($('#eqRole')||{}).value||'operador',store=($('#eqStore')||{}).value||primaryStore();
+      if(!name){toast('Digite o nome');return}
+      if(!ph||ph.length<13){toast('Telefone inválido — use DDD + número');return}
+      var cur=(D.staff&&D.staff.map)?Object.assign({},D.staff.map):{};
+      cur[ph]={name:name.slice(0,40),role:role,storeId:store};
+      var phones=Object.keys(cur);
+      try{await X.db.doc('staff/list').set({map:cur,phones:phones,ts:Date.now()});D.staff={map:cur,phones:phones};toast('Adicionado à equipe');renderAdmin()}catch(e){wfail(e)}},
+    eqDel:async function(ph){
+      var cur=(D.staff&&D.staff.map)?Object.assign({},D.staff.map):{};delete cur[ph];
+      var phones=Object.keys(cur);
+      try{await X.db.doc('staff/list').set({map:cur,phones:phones,ts:Date.now()});D.staff={map:cur,phones:phones};toast('Removido da equipe');renderAdmin()}catch(e){wfail(e)}},
     petFicha:function(id){openFicha(id)},
     groomOpen:function(id){openGroom(id)},
     groomNext:async function(id){var ap=allAppts().filter(function(x){return x.id===id})[0];if(!ap)return;var st=apStatus(ap),nx=gNextOf(st);if(!nx)return;await setApptStatus(ap.id,ap.day,ap.slot,ap.uid,nx);if(nx==='Aguardando')openGroom(ap.id)},
@@ -9350,6 +9401,11 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       X.assets=await window.claude.use('assets');
       try{X.dl=await window.claude.use('downloads')}catch(e){X.dl=null}
       if(X.user){try{X.uid=await X.user.id();X.isAdmin=!!(await X.user.canEdit())}catch(e){}}
+      X.role=X.isAdmin?'dono':'cliente';
+      try{if(window.GCFB&&GCFB.auth&&GCFB.auth.currentUser&&GCFB.auth.currentUser.phoneNumber)X.phone=GCFB.auth.currentUser.phoneNumber;}catch(e){}
+      try{var _sd=await X.db.doc('staff/list').get();D.staff=(_sd&&_sd.exists&&_sd.data())?_sd.data():{phones:[],map:{}};}catch(e){D.staff={phones:[],map:{}};}
+      if(!X.isAdmin&&X.phone&&D.staff.map&&D.staff.map[X.phone]){X.staff=D.staff.map[X.phone];X.role=X.staff.role||'operador';X.isAdmin=true;}
+      if(isStaffRole()){state.tab='gestao';state.adm.tab=(X.role==='entregador'?'entregas':X.role==='banho'?'painel':'balcao');if(X.role==='operador')MB.fromCaixa=true;}
     }catch(e){}
     X.checked=true;
     try{capNativeInit()}catch(e){}

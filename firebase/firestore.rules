@@ -9,6 +9,10 @@ service cloud.firestore {
     function ownerPhones() { return ['+5521959240452']; }
     function ownerByPhone() { return signed() && request.auth.token.phone_number in ownerPhones(); }
     function isAdmin() { return signed() && ( ownerByPhone() || (exists(adminList()) && request.auth.uid in get(adminList()).data.uids) ); }
+    // Equipe: pessoas cadastradas pelo dono (por telefone). O dono controla a lista.
+    function staffDoc() { return /databases/$(database)/documents/staff/list; }
+    function isStaff() { return signed() && request.auth.token.phone_number != null
+      && exists(staffDoc()) && (request.auth.token.phone_number in get(staffDoc()).data.phones); }
     function own(uid) { return signed() && request.auth.uid == uid; }
 
     // Primeira conta que entrar pode se tornar a dona da loja (uma vez só).
@@ -18,9 +22,15 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
-    // Tudo o que não tem regra própria abaixo: só a loja.
+    // A lista da equipe: qualquer pessoa logada lê (pra saber o próprio perfil); só a loja altera.
+    match /staff/list {
+      allow read: if signed();
+      allow write: if isAdmin();
+    }
+
+    // Tudo o que não tem regra própria abaixo: a loja e a equipe cadastrada.
     match /{col}/{id} {
-      allow read, write: if isAdmin();
+      allow read, write: if isAdmin() || isStaff();
     }
 
     // Catálogo e configurações: todos leem, só a loja altera.
