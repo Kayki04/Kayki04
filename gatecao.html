@@ -3360,7 +3360,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   function coGrab(){
     var v=function(id){var e=$(id);return e?e.value:null};
     if(v('#cname')!=null)state.co.name=v('#cname');
-    if(v('#caddr')!=null){var A=state.ag;A.ltAddr=v('#caddr');A.ltBairro=v('#cbairro');A.ltComp=v('#ccomp');A.ltPhone=v('#cphone');state.co.ref=v('#cref');saveAg()}
+    if(v('#caddr')!=null){var A=state.ag;A.ltAddr=v('#caddr');A.ltBairro=v('#cbairro');A.ltComp=v('#ccomp');A.ltPhone=v('#cphone');state.co.ref=v('#cref');if(v('#cobs')!=null)state.co.obs=v('#cobs');saveAg()}
   }
   function openCart(){
     var lines=cartLines();
@@ -3465,6 +3465,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
         '<div class="two"><label class="f co-f">Bairro'+(zones().length?'<select class="in" id="cbairro"><option value="">Escolha</option>'+zones().map(function(z){return '<option'+(normTxt(z.b)===normTxt(A.ltBairro)?' selected':'')+' value="'+esc(z.b)+'">'+esc(z.b)+(z.fee!==''&&z.fee!=null?' · '+(num(z.fee)?brl(num(z.fee)):'grátis'):'')+'</option>'}).join('')+(A.ltBairro&&!zoneOf(A.ltBairro)?'<option selected value="'+esc(A.ltBairro)+'">'+esc(A.ltBairro)+' (consultar)</option>':'')+'</select>':'<input class="in" id="cbairro" value="'+esc(A.ltBairro)+'" autocomplete="address-level3">')+'</label><label class="f co-f">Complemento<input class="in" id="ccomp" value="'+esc(A.ltComp)+'" placeholder="Apto, bloco"></label></div>'+
         '<label class="f co-f">Ponto de referência <small class="muted">(opcional)</small><input class="in" id="cref" value="'+esc(state.co.ref||'')+'" placeholder="Ex.: ao lado da padaria"></label>'+
         '<label class="f co-f">Telefone para contato<input class="in" id="cphone" inputmode="tel" value="'+esc(A.ltPhone)+'" placeholder="(11) 90000-0000" autocomplete="tel"></label>'+
+        '<label class="f co-f">Observação da entrega <small class="muted">(opcional)</small><input class="in" id="cobs" value="'+esc(state.co.obs||'')+'" placeholder="Ex.: tocar interfone 2x, deixar na portaria"></label>'+
         '</div><p class="hint" style="margin:-2px 0 0">Guardamos este endereço neste aparelho para as próximas compras.</p>';
     }
     h+='<div class="row"><span class="muted">Subtotal</span><span>'+brl(sub)+'</span></div>';
@@ -3513,7 +3514,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
 
   async function finishOrder(lines,sub,pixOff,fee,tot,cashUse,cpn,cmb,rxv){
     var A=state.ag,o={id:'o'+Date.now(),ts:Date.now(),name:state.co.name.trim(),mode:state.co.mode,pay:state.co.pay,
-      addr:state.co.mode==='Entrega'?{addr:A.ltAddr.trim().slice(0,160),bairro:A.ltBairro.trim().slice(0,80),comp:A.ltComp.trim().slice(0,120),ref:String(state.co.ref||'').trim().slice(0,160),phone:String(A.ltPhone).replace(/\D/g,'').slice(0,11)}:null,sub:sub,pixOff:pixOff,fee:fee,cashUse:cashUse||0,total:tot,
+      addr:state.co.mode==='Entrega'?{addr:A.ltAddr.trim().slice(0,160),bairro:A.ltBairro.trim().slice(0,80),comp:A.ltComp.trim().slice(0,120),ref:String(state.co.ref||'').trim().slice(0,160),obs:String(state.co.obs||'').trim().slice(0,160),phone:String(A.ltPhone).replace(/\D/g,'').slice(0,11)}:null,sub:sub,pixOff:pixOff,fee:fee,cashUse:cashUse||0,total:tot,
       items:lines.map(function(l){var it={id:l.p.id,n:pName(l.p),p:l.price,q:l.q,t:l.total};if(l.rec)it.rec=l.rec;if(l.parts&&l.parts.some(function(x){return x.units>1}))it.parts=l.parts;return it})};
     if(cmb&&cmb.saved>0){o.comboOff=cmb.saved;o.combos=cmb.combos.map(function(c){return {label:c.label,saved:c.saved,packs:c.packs}})}
     if(rxv&&rxv.saved>0&&state.rx){var paid=(rxv.lines||[]).reduce(function(a,l){return a+num(l.q)*num(l.unit)},0);o.rx={code:state.rx.code,vetUid:state.rx.vetUid,vetName:state.rx.vetName||'',discPct:rxv.pct,off:rxv.saved,items:rxv.lines,paid:r2(paid),comm:0,credited:false}}
@@ -3527,6 +3528,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
         var whole=s.exists?s.data():{},cur=whole.o||{},nx=Object.assign({},cur);
         nx[o.id]=o;await ref.set(Object.assign({},whole,{o:nx,r:Object.assign({},whole.r||{},recs)}));synced=true;
         if(typeof storeNotify==='function')storeNotify('pedido','Novo pedido de '+o.name,o.items.length+' ite'+(o.items.length>1?'ns':'m')+' · '+brl(o.total)+' · '+o.mode+(Object.keys(recs).length?' · com recompra':''));
+        try{var _res=o.items.map(function(i){return i.q+'x '+i.n}).join(', ');var _ent=o.mode==='Entrega';
+          notifyUser(X.uid,'Pedido recebido! 🐾','Obrigado pela preferência, '+(o.name||'')+'! Recebemos seu pedido: '+_res+'. Total '+brl(o.total)+(_ent?' · entrega':' · retirada na loja')+'. Já avisaremos quando '+(_ent?'sair para entrega':'estiver pronto para retirada')+'. 💛','pedido','rcpt-'+o.id).catch(function(){});}catch(e){}
       }catch(e){}
     }
     o.uid=X.uid||o.uid||'';state.myOrders.unshift(o);save('gc_orders',state.myOrders);
@@ -4878,11 +4881,13 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       '<label class="fld">Rua e número<input class="in" id="maRua" value="'+esc(A.addr||'')+'" placeholder="Ex.: Rua das Flores, 120"></label>'+
       '<div class="two"><label class="fld">Bairro<input class="in" id="maBairro" value="'+esc(A.bairro||'')+'"></label><label class="fld">Complemento<input class="in" id="maComp" value="'+esc(A.comp||'')+'" placeholder="Apto, bloco"></label></div>'+
       '<label class="fld">Ponto de referência<input class="in" id="maRef" value="'+esc(A.ref||'')+'"></label>'+
+      '<label class="fld">Observação da entrega<input class="in" id="maObs" value="'+esc(A.obs||'')+'" placeholder="Ex.: tocar interfone, deixar na portaria"></label>'+
       '<label class="fld">Telefone<input class="in" id="maPhone" inputmode="tel" value="'+esc(A.phone||'')+'"></label></div>';
     $('#maRua').oninput=function(){A.addr=this.value};
     $('#maBairro').oninput=function(){A.bairro=this.value};
     $('#maComp').oninput=function(){A.comp=this.value};
     $('#maRef').oninput=function(){A.ref=this.value};
+    $('#maObs').oninput=function(){A.obs=this.value};
     $('#maPhone').oninput=function(){A.phone=this.value};
   }
   async function mbRegister(){
@@ -4893,7 +4898,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     var addr=null;
     if(MB.mode==='Entrega'){var A=MB.addr||{};
       if(!String(A.addr||'').trim()||!String(A.bairro||'').trim()){toast('Informe rua e bairro da entrega');return}
-      addr={addr:String(A.addr).trim().slice(0,160),bairro:String(A.bairro).trim().slice(0,80),comp:String(A.comp||'').trim().slice(0,120),ref:String(A.ref||'').trim().slice(0,160),phone:String(A.phone||'').replace(/\D/g,'').slice(0,11)};
+      addr={addr:String(A.addr).trim().slice(0,160),bairro:String(A.bairro).trim().slice(0,80),comp:String(A.comp||'').trim().slice(0,120),ref:String(A.ref||'').trim().slice(0,160),obs:String(A.obs||'').trim().slice(0,160),phone:String(A.phone||'').replace(/\D/g,'').slice(0,11)};
     }
     var uid=MB.cust?MB.cust.id:'balcao';
     var _parc=isCreditPay(MB.pay)?Math.max(1,Math.min(3,num(MB.parcelas)||1)):1;
@@ -4906,6 +4911,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       var stt={status:(MB.mode==='Entrega'?'Em separação':'Entregue'),stockApplied:true,cashApplied:0,earnedPts:0,earnedCash:0,earnedBase:0,ts:Date.now()};
       if(MB.cust&&typeof earnFor==='function'){var e=earnFor(sub,wal(uid).life);if(e.pts>0||e.cash>0){try{await walletAdd(uid,{t:'compra',pago:sub,pts:e.pts,cash:e.cash,text:'Compra na loja (balcão)'});stt.earnedPts=e.pts;stt.earnedCash=e.cash;stt.earnedBase=sub}catch(w){}}}
       await X.db.doc('status/'+o.id).set(stt);
+      if(MB.cust){try{var _rz=items.map(function(i){return i.q+'x '+i.n}).join(', ');notifyUser(uid,'Compra registrada! 🐾','Obrigado pela preferência, '+(MB.cust.name||'')+'! Sua compra: '+_rz+'. Total '+brl(sub)+'.'+((stt.earnedPts||stt.earnedCash)?' Você ganhou '+stt.earnedPts+' pontos'+(stt.earnedCash>0?' e '+brl(stt.earnedCash)+' de cashback':'')+'.':'')+' 💛','pedido','rcpt-'+o.id).catch(function(){});}catch(w){}}
       for(var i=0;i<items.length;i++){var p=byId(D.products,items[i].id);if(p){var _sp=stockPatch(p,o.storeId,stockIn(p,o.storeId)-items[i].q);await X.db.doc('products/'+p.id).update(_sp);p.stockBy=_sp.stockBy;p.stock=_sp.stock}}
       if(MB.cust&&addr&&!(MB.cust.addr&&MB.cust.addr.addr)){try{var cref=X.db.doc('customers/'+uid),cc=await cref.get();if(cc.exists)await cref.set(Object.assign({},cc.data(),{addr:addr}))}catch(w){}}
       if(MB.quoteId){try{await X.db.doc('quotes/'+MB.quoteId).delete()}catch(w){}}
@@ -4921,7 +4927,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     var sub=r2(items.reduce(function(a,i){return a+itemTotal(i)},0));
     var addr=null;
     if(MB.mode==='Entrega'){var A=MB.addr||{};
-      addr={addr:String(A.addr||'').trim().slice(0,160),bairro:String(A.bairro||'').trim().slice(0,80),comp:String(A.comp||'').trim().slice(0,120),ref:String(A.ref||'').trim().slice(0,160),phone:String(A.phone||'').replace(/\D/g,'').slice(0,11)};
+      addr={addr:String(A.addr||'').trim().slice(0,160),bairro:String(A.bairro||'').trim().slice(0,80),comp:String(A.comp||'').trim().slice(0,120),ref:String(A.ref||'').trim().slice(0,160),obs:String(A.obs||'').trim().slice(0,160),phone:String(A.phone||'').replace(/\D/g,'').slice(0,11)};
     }
     var id=MB.quoteId||('q'+Date.now());
     var old=byId(D.quotes,id)||{};
@@ -6545,6 +6551,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       '<div class="rowtight"><b>'+esc(o.name||'Cliente')+' · #'+esc(String(o.id).slice(-5))+'</b><b>'+brl(o.total)+'</b></div>'+
       '<div class="muted">'+qtd+' item'+(qtd===1?'':'s')+' · '+esc(o.mode||'')+' · '+esc(o.pay||'')+' · '+fmtTs(o.ts)+'</div>'+
       (a&&a.addr?'<div class="muted">📍 '+esc(a.addr)+(a.bairro?', '+esc(a.bairro):'')+(a.comp?' ('+esc(a.comp)+')':'')+(a.ref?' · Ref.: '+esc(a.ref):'')+(a.phone?' · '+esc(fmtPhone(a.phone)):'')+'</div>':'')+
+      (a&&a.obs?'<div class="muted" style="color:var(--accent-d)">📝 Obs. entrega: '+esc(a.obs)+'</div>':'')+
       '<div class="rowtight" style="gap:8px;flex-wrap:wrap;justify-content:flex-start;margin-top:4px">'+
         (s!=='Entregue'?'<button class="btn" data-act="delAdv" data-id="'+esc(o.uid)+'|'+esc(o.id)+'|'+esc(nx)+'">'+nxLabel+'</button>':'')+
         '<button class="mini" data-act="printOrd" data-id="'+esc(o.uid)+'|'+esc(o.id)+'">🖨️ Separação</button>'+
