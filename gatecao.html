@@ -1023,6 +1023,12 @@ nav.bar button{font-size:10.5px;padding:7px 0;line-height:1.15;text-align:center
 .mbtot{display:grid;gap:4px;margin-top:12px;background:var(--soft);border-radius:14px;padding:14px}
 .mbtot .row b{font-family:var(--font-display)}
 .mbtot .grand{font-size:20px}
+.finrow{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:5px 0;border-top:1px solid var(--line)}
+.finrow:first-of-type{border-top:0}
+.finrow span{color:var(--muted)}
+.finrow b{font-family:var(--font-display)}
+.finrow.grand{border-top:2px solid var(--line);margin-top:4px;padding-top:8px;font-size:17px}
+.finrow.grand span{color:var(--ink)}
 </style>
 <div id="cust">
   <header class="top">
@@ -4795,7 +4801,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       '<label class="fld">Buscar produto<div style="position:relative"><input class="in" id="mbQ" placeholder="Nome ou código do produto" autocomplete="off" style="padding-right:46px"><button id="mbScan" class="scanbtn" type="button" aria-label="Ler código de barras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/><path d="M6 8v8M9.5 8v8M13 8v8M18 8v8" stroke-width="1.6"/></svg></button></div></label><div class="mbres" id="mbRes" hidden></div></div>';
     h+='<div class="acard"><b>Itens da venda</b><div class="gridwrap" id="mbCart" style="border:0"></div><div id="mbTot"></div></div>';
     h+='<div class="acard"><b>Cliente</b><p class="hint" style="margin:0">Busque um cliente cadastrado ou cadastre na hora. Sem cliente, a venda é avulsa.</p><div id="mbCustBox"></div></div>';
-    h+='<div class="acard"><div class="two"><label class="fld">Pagamento<select class="in" id="mbPay">'+opts(['Dinheiro','Pix','Cartão de débito','Cartão de crédito'],MB.pay)+'</select></label>'+
+    h+='<div class="acard"><div class="two"><label class="fld">Pagamento<select class="in" id="mbPay">'+opts(['Dinheiro','Pix','Cartão de débito','Cartão de crédito','Crédito parcelado'],MB.pay)+'</select></label>'+
       '<label class="fld">Como entregar<select class="in" id="mbMode">'+opts(['Balcão','Entrega'],MB.mode)+'</select></label></div>'+
       '<div id="mbAddrBox"></div>'+
       '<button class="primary" id="mbSave">'+(MB.quoteId?'Finalizar venda deste orçamento':'Finalizar venda')+'</button>'+
@@ -4835,14 +4841,14 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     var tv=0,tc=0,rows='';
     ids.forEach(function(id){var p=byId(D.products,id);if(!p)return;var q=MB.items[id],venda=mbVenda(id),custo=num(p.cost),
         pfq=(MB.price[id]!=null)?null:priceForQty(p,q,true),sub=pfq?pfq.total:r2(venda*q),
-        luT=r2(sub-custo*q),marg=sub>0?luT/sub*100:0,
-        fnote=(pfq&&pfq.parts&&pfq.parts.some(function(x){return x.units>1}))?'<br><span class="muted" style="font-size:11px">'+esc(partsLabel(pfq.parts))+'</span>':'';tv+=sub;tc+=custo*q;
-      rows+='<tr><td>'+esc(pName(p))+fnote+'</td><td>'+(custo>0?brl(custo):'—')+'</td><td><input inputmode="decimal" data-mbprice="'+esc(id)+'" value="'+esc(String(venda).replace('.',','))+'"></td><td class="'+(custo>0?(luT>=0?'lucpos':'lucneg'):'')+'">'+(custo>0?brl(luT)+'<br><span style="font-size:12px">'+(marg>=0?'+':'')+marg.toFixed(0)+'%</span>':'—')+'</td><td><div class="stk" style="display:flex;align-items:center;gap:6px;justify-content:flex-end"><button class="mini" data-mbdec="'+esc(id)+'">−</button><b>'+q+'</b><button class="mini" data-mbinc="'+esc(id)+'">+</button></div></td><td><b>'+brl(sub)+'</b><br><button class="mini danger" data-mbdel="'+esc(id)+'" style="padding:2px 8px">tirar</button></td></tr>';
+        cq=custo*q,luT=r2(sub-cq),marg=sub>0?luT/sub*100:0,mkup=cq>0?luT/cq*100:0,
+        fnote=(pfq&&pfq.parts&&pfq.parts.some(function(x){return x.units>1}))?'<br><span class="muted" style="font-size:11px">'+esc(partsLabel(pfq.parts))+'</span>':'';tv+=sub;tc+=cq;
+      rows+='<tr><td>'+esc(pName(p))+fnote+'</td><td>'+(custo>0?brl(custo):'—')+'</td><td><input inputmode="decimal" data-mbprice="'+esc(id)+'" value="'+esc(String(venda).replace('.',','))+'"></td><td class="'+(custo>0?(luT>=0?'lucpos':'lucneg'):'')+'">'+(custo>0?brl(luT)+'<br><span style="font-size:11px">'+(marg>=0?'':'−')+Math.abs(marg).toFixed(0)+'% venda<br>'+(mkup>=0?'':'−')+Math.abs(mkup).toFixed(0)+'% custo</span>':'—')+'</td><td><div class="stk" style="display:flex;align-items:center;gap:6px;justify-content:flex-end"><button class="mini" data-mbdec="'+esc(id)+'">−</button><b>'+q+'</b><button class="mini" data-mbinc="'+esc(id)+'">+</button></div></td><td><b>'+brl(sub)+'</b><br><button class="mini danger" data-mbdel="'+esc(id)+'" style="padding:2px 8px">tirar</button></td></tr>';
     });
-    cart.innerHTML='<table class="mbt"><tr><th>Produto</th><th>Custo</th><th>Venda</th><th>Lucro</th><th>Qtd</th><th>Subtotal</th></tr>'+rows+'</table>';
-    var tl=r2(tv-tc),tm=tv>0?tl/tv*100:0,hasCost=tc>0;
+    cart.innerHTML='<table class="mbt"><tr><th>Produto</th><th>Custo</th><th>Venda</th><th>Lucro</th><th>Qtd</th><th>Subtotal</th></tr>'+rows+'</table><p class="hint" style="margin:6px 2px 0">No lucro: <b>% venda</b> = margem (lucro ÷ venda) · <b>% custo</b> = markup (lucro ÷ custo).</p>';
+    var tl=r2(tv-tc),tm=tv>0?tl/tv*100:0,tmk=tc>0?tl/tc*100:0,hasCost=tc>0;
     tot.innerHTML='<div class="mbtot"><div class="row"><span>Total de custo</span><b>'+(hasCost?brl(r2(tc)):'—')+'</b></div>'+
-      '<div class="row"><span>Lucro'+(hasCost?' ('+tm.toFixed(0)+'% de margem)':'')+'</span><b class="'+(tl>=0?'lucpos':'lucneg')+'">'+(hasCost?brl(tl):'informe o custo')+'</b></div>'+
+      '<div class="row"><span>Lucro'+(hasCost?' ('+tm.toFixed(0)+'% margem · '+tmk.toFixed(0)+'% markup)':'')+'</span><b class="'+(tl>=0?'lucpos':'lucneg')+'">'+(hasCost?brl(tl):'informe o custo')+'</b></div>'+
       '<div class="row grand"><span>Total da venda</span><b>'+brl(r2(tv))+'</b></div></div>';
   }
   function mbAddrRender(){
@@ -4969,6 +4975,39 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     };
   }
   /* ----- Relatórios ----- */
+  function costCfg(){var c=D.settings.costs||{},m=c.maq||{},s=c.site||{};
+    return{maq:{pix:num(m.pix),debito:num(m.debito),credito:num(m.credito),creditoParc:num(m.creditoParc)},site:{pix:num(s.pix),card:num(s.card)},fixoMes:num(c.fixoMes),imposto:num(c.imposto)};}
+  function payKind(o){var s=String(o&&o.pay||'').toLowerCase();
+    if(/parcel/.test(s))return 'creditoParc';
+    if(/d[eé]bito/.test(s))return 'debito';
+    if(/cr[eé]dito|cart[aã]o/.test(s))return 'credito';
+    if(/pix/.test(s))return 'pix';
+    if(/dinheiro/.test(s))return 'dinheiro';
+    return 'outro';}
+  function finData(days){
+    var since=Date.now()-days*864e5,ords=allOrders().filter(function(o){return o.ts>=since&&ordStatus(o)!=='Cancelado'}),C=costCfg();
+    function seg(){return{fat:0,cost:0,costCov:0,costAll:0,tax:0,fee:0,n:0}}
+    var site=seg(),loja=seg();
+    ords.forEach(function(o){var g=o.manual?loja:site,tot=num(o.total);g.fat+=tot;g.n++;
+      (o.items||[]).forEach(function(i){var p=byId(D.products,i.id),v=itemTotal(i);g.costAll+=v;if(p&&num(p.cost)>0){g.cost+=num(p.cost)*num(i.q);g.costCov+=v}});
+      if(o.manual){var k=payKind(o);g.fee+=tot*(C.maq[k]||0)/100;}
+      else{var sf=o.pm==='pix'?C.site.pix:o.pm==='card'?C.site.card:0;g.fee+=tot*sf/100;}
+      g.tax+=tot*C.imposto/100;});
+    var fixo=r2(C.fixoMes*days/30);loja.fixo=fixo;site.fixo=0;
+    [site,loja].forEach(function(g){g.fat=r2(g.fat);g.cost=r2(g.cost);g.fee=r2(g.fee);g.tax=r2(g.tax);
+      g.lucro=r2(g.fat-g.cost-g.fee-g.tax-(g.fixo||0));
+      g.margem=g.fat>0?g.lucro/g.fat*100:null;g.markup=g.cost>0?g.lucro/g.cost*100:null;
+      g.cov=g.costAll>0?Math.round(g.costCov/g.costAll*100):0;});
+    return{site:site,loja:loja,cfg:C};}
+  function finCard(title,sub,g,feeLabel){
+    return '<div class="acard"><div class="rowtight"><b>'+title+'</b><span class="muted">'+g.n+' '+sub+'</span></div>'+
+      '<div class="finrow"><span>Faturamento</span><b>'+brl(g.fat)+'</b></div>'+
+      '<div class="finrow"><span>Custo dos produtos'+(g.cost>0&&g.cov<100?' ('+g.cov+'% das vendas)':'')+'</span><b>− '+brl(g.cost)+'</b></div>'+
+      (g.fee>0?'<div class="finrow"><span>'+feeLabel+'</span><b>− '+brl(g.fee)+'</b></div>':'')+
+      (g.tax>0?'<div class="finrow"><span>Imposto</span><b>− '+brl(g.tax)+'</b></div>':'')+
+      (g.fixo>0?'<div class="finrow"><span>Custos fixos (rateio do período)</span><b>− '+brl(g.fixo)+'</b></div>':'')+
+      '<div class="finrow grand"><span>Lucro líquido</span><b class="'+(g.lucro>=0?'lucpos':'lucneg')+'">'+brl(g.lucro)+'</b></div>'+
+      '<div class="hint" style="margin:6px 0 0">'+(g.margem==null?'Sem vendas no período.':'Margem '+g.margem.toFixed(0)+'% (sobre venda)'+(g.markup==null?' · informe o custo dos produtos para o markup':' · Markup '+g.markup.toFixed(0)+'% (sobre custo)'))+'</div></div>';}
   function repData(days){
     var since=Date.now()-days*864e5,ords=allOrders().filter(function(o){return o.ts>=since&&ordStatus(o)!=='Cancelado'});
     var byDay={},byCat={},byProd={},fat=0,cost=0,costCov=0,costAll=0;
@@ -5000,11 +5039,23 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     return out;
   }
   function aRelatorios(m){
-    var days=state.adm.rd||30,R=repData(days);
+    var days=state.adm.rd||30,R=repData(days),F=finData(days),C=F.cfg;
     var h='<div class="seg">'+[[7,'7 dias'],[30,'30 dias'],[90,'90 dias'],[365,'12 meses']].map(function(x){return '<button data-act="rdays" data-id="'+x[0]+'" aria-pressed="'+(days===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>';
-    h+='<div class="kpis"><div class="kpi hot"><span>Vendas no app</span><b>'+brl(R.fat)+'</b></div><div class="kpi"><span>Pedidos</span><b>'+R.n+'</b></div><div class="kpi"><span>Ticket médio</span><b>'+brl(R.ticket)+'</b></div>'+
-      '<div class="kpi"><span>Lucro estimado</span><b>'+(R.lucro==null?'—':brl(R.lucro))+'</b></div><div class="kpi"><span>Banho e tosa</span><b>'+brl(R.svcV)+'</b></div><div class="kpi"><span>Atendimentos</span><b>'+R.svcN+'</b></div></div>';
-    if(R.lucro==null)h+='<p class="hint">Para ver o lucro, informe o preço de custo nos produtos (Gestão › Produtos › Editar).</p>';else if(R.cov<100)h+='<p class="hint">Lucro calculado sobre '+R.cov+'% das vendas (produtos com preço de custo).</p>';
+    h+='<div class="kpis"><div class="kpi hot"><span>Faturamento total</span><b>'+brl(r2(F.site.fat+F.loja.fat))+'</b></div><div class="kpi"><span>Lucro líquido</span><b>'+brl(r2(F.site.lucro+F.loja.lucro))+'</b></div><div class="kpi"><span>Ticket médio</span><b>'+brl(R.ticket)+'</b></div>'+
+      '<div class="kpi"><span>Banho e tosa</span><b>'+brl(R.svcV)+'</b></div></div>';
+    h+=finCard('Vendas pelo site','pedidos no app',F.site,'Taxas do site (online)');
+    h+=finCard('Vendas na loja (balcão)','vendas no balcão',F.loja,'Taxas da maquininha');
+    var nv=function(x){return x?String(x).replace('.',','):''};
+    h+='<div class="acard"><div class="rowtight"><b>Custos e taxas</b><span class="muted">pra calcular o lucro real</span></div>'+
+      '<p class="hint" style="margin:2px 0 8px">Informe em % (ex.: 1,99). Deixe em branco o que não usar.</p>'+
+      '<div class="rowtight" style="margin:0"><b style="font-size:13px;color:var(--brand)">Maquininha da loja — % por forma de pagamento</b></div>'+
+      '<div class="two"><label class="fld">Pix<input class="in" id="cMaqPix" inputmode="decimal" value="'+nv(C.maq.pix)+'" placeholder="0"></label><label class="fld">Débito<input class="in" id="cMaqDeb" inputmode="decimal" value="'+nv(C.maq.debito)+'" placeholder="0"></label></div>'+
+      '<div class="two"><label class="fld">Crédito à vista<input class="in" id="cMaqCred" inputmode="decimal" value="'+nv(C.maq.credito)+'" placeholder="0"></label><label class="fld">Crédito parcelado<input class="in" id="cMaqParc" inputmode="decimal" value="'+nv(C.maq.creditoParc)+'" placeholder="0"></label></div>'+
+      '<div class="rowtight" style="margin:10px 0 0"><b style="font-size:13px;color:var(--brand)">Site — % das vendas pagas online</b></div>'+
+      '<div class="two"><label class="fld">Pix online<input class="in" id="cSitePix" inputmode="decimal" value="'+nv(C.site.pix)+'" placeholder="0"></label><label class="fld">Cartão online<input class="in" id="cSiteCard" inputmode="decimal" value="'+nv(C.site.card)+'" placeholder="0"></label></div>'+
+      '<div class="rowtight" style="margin:10px 0 0"><b style="font-size:13px;color:var(--brand)">Outros</b></div>'+
+      '<div class="two"><label class="fld">Custos fixos mensais da loja (R$)<input class="in" id="cFixo" inputmode="decimal" value="'+nv(C.fixoMes)+'" placeholder="aluguel, luz, salários…"></label><label class="fld">Imposto (% do faturamento)<input class="in" id="cImp" inputmode="decimal" value="'+nv(C.imposto)+'" placeholder="0"></label></div>'+
+      '<button class="btn" data-act="saveCosts">Salvar custos e taxas</button></div>';
     var nd=Math.min(days,90),vals=[],mx=0;for(var i=nd-1;i>=0;i--){var d=addDays(todayStr(),-i),v=R.byDay[d]||0;vals.push([d,v]);if(v>mx)mx=v}
     h+='<div class="acard"><b>Vendas por dia'+(days>90?' (últimos 90 dias)':'')+'</b>'+(mx?'<div class="rbars" role="img" aria-label="Vendas por dia">'+vals.map(function(x){return '<i style="height:'+Math.max(x[1]?3:0,Math.round(x[1]/mx*100))+'%" title="'+fmtD(x[0])+': '+brl(x[1])+'"></i>'}).join('')+'</div><div class="raxis"><span>'+fmtDM(vals[0][0])+'</span><span>maior dia: '+brl(mx)+'</span><span>'+fmtDM(vals[vals.length-1][0])+'</span></div>':'<p class="hint">Sem vendas no período.</p>')+'</div>';
     var cats=Object.keys(R.byCat).sort(function(a,b){return R.byCat[b]-R.byCat[a]}),cm=cats.length?R.byCat[cats[0]]:0;
@@ -7373,6 +7424,9 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     cpNew:function(){openCoupon(null)},
     autoTog:async function(k){var on=S(k,true)===false;try{var o={};o[k]=on;await X.db.doc('settings/store').set(Object.assign({},D.settings,o));toast(on?'Ligado':'Desligado')}catch(e){wfail(e)}},
     autoSave:async function(){var o={niverPct:Math.min(50,Math.max(1,num($('#aNp').value)||10)),winPct:Math.min(50,Math.max(1,num($('#aWp').value)||10)),winDays:Math.min(365,Math.max(15,Math.round(num($('#aWd').value))||45))};try{await X.db.doc('settings/store').set(Object.assign({},D.settings,o));toast('Regras salvas')}catch(e){wfail(e)}},
+    saveCosts:async function(){var g=function(id){return Math.max(0,num(($('#'+id)||{}).value));},
+      costs={maq:{pix:g('cMaqPix'),debito:g('cMaqDeb'),credito:g('cMaqCred'),creditoParc:g('cMaqParc')},site:{pix:g('cSitePix'),card:g('cSiteCard')},fixoMes:g('cFixo'),imposto:g('cImp')};
+      try{await X.db.doc('settings/store').set(Object.assign({},D.settings,{costs:costs}));D.settings=Object.assign({},D.settings,{costs:costs});toast('Custos e taxas salvos');renderAdmin()}catch(e){wfail(e)}},
     petFicha:function(id){openFicha(id)},
     groomOpen:function(id){openGroom(id)},
     groomNext:async function(id){var ap=allAppts().filter(function(x){return x.id===id})[0];if(!ap)return;var st=apStatus(ap),nx=gNextOf(st);if(!nx)return;await setApptStatus(ap.id,ap.day,ap.slot,ap.uid,nx);if(nx==='Aguardando')openGroom(ap.id)},
