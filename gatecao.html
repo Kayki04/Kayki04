@@ -4791,14 +4791,16 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   function isCreditPay(v){return /cr[eé]dito/i.test(String(v||''))}
   function custResults(q){
     q=normTxt(q);var qd=q.replace(/\D/g,'');
-    return D.customers.filter(function(c){if(!c.name&&!c.phone)return false;var byn=q&&normTxt(c.name||'').indexOf(q)>-1,byp=qd.length>=3&&String(c.phone||'').indexOf(qd)>-1;return byn||byp}).slice(0,8);
+    return D.customers.filter(function(c){if(!c.name&&!c.phone&&!c.cpf)return false;var byn=q&&normTxt(c.name||'').indexOf(q)>-1,byp=qd.length>=3&&String(c.phone||'').indexOf(qd)>-1,byc=qd.length>=3&&String(c.cpf||'').indexOf(qd)>-1;return byn||byp||byc}).slice(0,8);
   }
   function openNewCustomer(phone,cb){
     var ex=phone&&D.customers.filter(function(c){return String(c.phone||'').replace(/\D/g,'')===String(phone).replace(/\D/g,'')&&phone.length>=10})[0];
     var h='<div class="row"><h2>Novo cliente</h2><button class="ghost" id="closeSheet">Fechar</button></div>'+
       (ex?'<p class="loynote">Já existe um cliente com esse telefone: <b>'+esc(ex.name)+'</b>. Você pode usá-lo.</p><button class="btn" id="ncUse">Usar '+esc(ex.name)+'</button>':'')+
-      '<label class="fld">Nome<input class="in" id="ncN" placeholder="Nome do cliente"></label>'+
-      '<label class="fld">Telefone com DDD<input class="in" id="ncT" inputmode="tel" value="'+esc(phone?fmtPhone(phone):'')+'" placeholder="(11) 90000-0000"></label>'+
+      '<p class="hint" style="margin:0 0 6px">Cadastre o cliente para ele juntar <b>pontos e cashback</b>. Basta o CPF — nome e telefone ajudam a reconhecer e a avisar por WhatsApp.</p>'+
+      '<label class="fld">CPF<input class="in" id="ncCpf" inputmode="numeric" placeholder="Só números" maxlength="14"></label>'+
+      '<label class="fld">Nome (opcional)<input class="in" id="ncN" placeholder="Nome do cliente"></label>'+
+      '<label class="fld">Telefone com DDD (opcional)<input class="in" id="ncT" inputmode="tel" value="'+esc(phone?fmtPhone(phone):'')+'" placeholder="(11) 90000-0000"></label>'+
       '<div class="two"><label class="fld">Pet (opcional)<input class="in" id="ncP" placeholder="Nome do pet"></label><label class="fld">Tipo<select class="in" id="ncK">'+opts(['Cachorro','Gato','Outro'],'Cachorro')+'</select></label></div>'+
       '<div class="acard" style="margin:0;gap:8px"><b>Endereço <small class="muted" style="font-weight:600">(opcional — para entregas)</small></b>'+
       '<label class="fld">Rua e número<input class="in" id="ncRua" placeholder="Ex.: Rua das Flores, 120"></label>'+
@@ -4808,14 +4810,16 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     $('#overlay').innerHTML=sheetHtml(h,'Novo cliente');bindClose();
     if(ex){$('#ncUse').onclick=function(){closeSheet();cb({id:ex.id,name:ex.name,phone:ex.phone,pets:ex.pets||[]})}}
     $('#ncSave').onclick=async function(){
-      var name=$('#ncN').value.trim(),ph=$('#ncT').value.replace(/\D/g,'');
-      if(!name){toast('Informe o nome');$('#ncN').focus();return}
+      var name=$('#ncN').value.trim(),ph=$('#ncT').value.replace(/\D/g,''),cpf=($('#ncCpf')?$('#ncCpf').value:'').replace(/\D/g,'');
+      if(!cpf&&!name&&!ph){toast('Informe ao menos o CPF');var _cp=$('#ncCpf');if(_cp)_cp.focus();return}
+      if(cpf&&cpf.length!==11){toast('O CPF deve ter 11 números');$('#ncCpf').focus();return}
       if(ph&&(ph.length<10||ph.length>11)){toast('Confira o telefone com DDD');$('#ncT').focus();return}
+      if(!name)name=cpf?('Cliente '+cpf.slice(0,3)+'…'+cpf.slice(-2)):'Cliente';
       var pets=$('#ncP').value.trim()?[{n:$('#ncP').value.trim().slice(0,40),k:$('#ncK').value}]:[];
       var rua=$('#ncRua').value.trim();
       var addr=rua?{addr:rua.slice(0,160),bairro:$('#ncBairro').value.trim().slice(0,80),comp:$('#ncComp').value.trim().slice(0,120),ref:$('#ncRef').value.trim().slice(0,160),phone:ph}:null;
       var id='loja'+Date.now()+Math.random().toString(36).slice(2,5);
-      var data={name:name,phone:ph,email:'',optin:true,pets:pets,ts:Date.now(),upd:Date.now(),by:'loja'};
+      var data={name:name,phone:ph,cpf:cpf,email:'',optin:true,pets:pets,ts:Date.now(),upd:Date.now(),by:'loja'};
       if(addr)data.addr=addr;
       this.disabled=true;
       try{await X.db.doc('customers/'+id).set(data);closeSheet();toast('Cliente cadastrado');cb(Object.assign({id:id},data))}catch(e){this.disabled=false;wfail(e)}
@@ -4826,7 +4830,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     var cur=get();
     if(cur){box.innerHTML='<div class="rowtight"><span><b>'+esc(cur.name)+'</b>'+(cur.phone?'<br><span class="muted">'+esc(fmtPhone(cur.phone))+'</span>':'')+'</span><button class="mini" data-clr="1">Trocar</button></div>';
       box.querySelector('[data-clr]').onclick=function(){set(null);custPickerBind(prefix,get,set,onpick);if(onpick)onpick(null)};return}
-    box.innerHTML='<label class="fld">Buscar cliente (nome ou telefone)<input class="in" id="'+prefix+'Q" placeholder="Deixe em branco para venda avulsa" autocomplete="off"></label><div class="mbres" id="'+prefix+'Res" hidden></div><button class="mini" type="button" id="'+prefix+'New" style="margin-top:6px">+ Cadastrar novo cliente</button>';
+    box.innerHTML='<label class="fld">Buscar cliente (nome, telefone ou CPF)<input class="in" id="'+prefix+'Q" placeholder="Deixe em branco para venda avulsa" autocomplete="off"></label><div class="mbres" id="'+prefix+'Res" hidden></div><button class="mini" type="button" id="'+prefix+'New" style="margin-top:6px">+ Cadastrar cliente para pontos (CPF)</button>';
     var res=$('#'+prefix+'Res');
     $('#'+prefix+'Q').oninput=function(){var q=this.value;if(!q.trim()){res.hidden=true;return}var list=custResults(q);res.hidden=false;
       res.innerHTML=list.length?list.map(function(c){return '<button data-pc="'+esc(c.id)+'"><span>'+esc(c.name||'Sem nome')+'<br><span class="muted" style="font-size:12px">'+esc(fmtPhone(c.phone))+((c.pets||[]).length?' · '+(c.pets||[]).map(function(x){return esc(x.n)}).join(', '):'')+'</span></span></button>'}).join(''):'<button disabled style="color:var(--muted)">Nenhum cliente. Toque em Cadastrar novo.</button>'};
@@ -4943,8 +4947,9 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       if(MB.cust&&addr&&!(MB.cust.addr&&MB.cust.addr.addr)){try{var cref=X.db.doc('customers/'+uid),cc=await cref.get();if(cc.exists)await cref.set(Object.assign({},cc.data(),{addr:addr}))}catch(w){}}
       if(MB.quoteId){try{await X.db.doc('quotes/'+MB.quoteId).delete()}catch(w){}}
       toast(MB.cust?'Venda registrada para '+MB.cust.name:'Venda avulsa registrada');
-      var oid=o.id;MB.items={};MB.price={};MB.cust=null;MB.addr={};MB.quoteId=null;
-      renderAdmin();openPrintChoice(uid,oid);
+      var oid=o.id;var _wa=MB.cust?{name:MB.cust.name||'',phone:String(MB.cust.phone||'').replace(/\D/g,''),pts:stt.earnedPts||0,cash:stt.earnedCash||0,total:sub}:null;
+      MB.items={};MB.price={};MB.cust=null;MB.addr={};MB.quoteId=null;
+      renderAdmin();openPrintChoice(uid,oid,_wa);
     }catch(e){var _s=$('#mbSave');if(_s)_s.disabled=false;wfail(e)}
   }
   async function mbSaveQuote(){
@@ -7166,12 +7171,22 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     h+='</div>';
     sl.innerHTML=h;setTimeout(function(){window.print()},90);
   }
-  function openPrintChoice(uid,oid){
-    mpBox('<div class="mpcard" style="max-width:360px"><div class="mphd"><b>Venda registrada ✓</b><button class="ghost" id="mpX">Fechar</button></div><p class="hint" style="margin:0">O que você quer imprimir?</p><button class="btn" id="pkGer" style="margin-top:4px">Cupom gerencial (separação)</button><button class="btn alt" id="pkCli">Via do cliente (comprovante)</button><button class="ghost" id="pkNo">Agora não</button></div>');
+  function openPrintChoice(uid,oid,waInfo){
+    var waOk=waInfo&&waInfo.phone&&(waInfo.phone.length===10||waInfo.phone.length===11);
+    var waBtn=waOk?'<button class="btn wa" id="pkWa" style="margin-top:4px">Enviar agradecimento no WhatsApp</button>':'';
+    mpBox('<div class="mpcard" style="max-width:360px"><div class="mphd"><b>Venda registrada ✓</b><button class="ghost" id="mpX">Fechar</button></div><p class="hint" style="margin:0">O que você quer fazer?</p><button class="btn" id="pkGer" style="margin-top:4px">Cupom gerencial (separação)</button><button class="btn alt" id="pkCli">Via do cliente (comprovante)</button>'+waBtn+'<button class="ghost" id="pkNo">Agora não</button></div>');
     var x=$('#mpX');if(x)x.onclick=mpClose;
     var no=$('#pkNo');if(no)no.onclick=mpClose;
     var g=$('#pkGer');if(g)g.onclick=function(){mpClose();printOrder(uid,oid)};
     var c=$('#pkCli');if(c)c.onclick=function(){mpClose();printReceipt(uid,oid)};
+    var w=$('#pkWa');if(w)w.onclick=function(){
+      var ph=waInfo.phone;if(ph.length===10||ph.length===11)ph='55'+ph;
+      var loja=S('lojaName','Gatecão')||'Gatecão';
+      var nm=waInfo.name?(' '+String(waInfo.name).split(' ')[0]):'';
+      var msg='Oi'+nm+'! Obrigado pela compra na '+loja+' 🐾 Total '+brl(waInfo.total)+'.'+((waInfo.pts||waInfo.cash)?' Você ganhou '+waInfo.pts+' pontos'+(waInfo.cash>0?' e '+brl(waInfo.cash)+' de cashback':'')+'.':'')+' Volte sempre!';
+      try{window.open('https://wa.me/'+ph+'?text='+encodeURIComponent(msg),'_blank')}catch(e){}
+      mpClose();
+    };
   }
   /* ===== Etiquetas (bobina) ===== */
   function tabKind(t){return t.rec?'Recorrência':t.balcao?'Balcão':t.app?'App / site':'Tabela'}
