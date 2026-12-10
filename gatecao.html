@@ -47,8 +47,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .hero .cta{justify-self:start;border:0;background:var(--brand);color:#fff;border-radius:999px;padding:8px 15px;font-weight:800;margin-top:2px;font-size:14px}
 .hero .art{position:absolute;right:-6px;bottom:-6px;width:118px;height:118px}
 .hero .dot{position:absolute;border-radius:50%;background:rgba(255,255,255,.22)}
-.sec{display:flex;justify-content:space-between;align-items:baseline;margin-block:14px 8px}
-.sec h2{font-size:18px}.sec span{color:var(--muted);font-size:12.5px;font-weight:700}
+.sec{display:flex;justify-content:space-between;align-items:baseline;margin-block:14px 10px}
+.sec h2{font-size:19px;font-weight:600}.sec span{color:var(--muted);font-size:12.5px;font-weight:700}
 .svcs{display:flex;gap:12px;overflow-x:auto;padding-block:2px 8px;margin-inline:-16px;padding-inline:16px;scrollbar-width:none}
 .svc{flex:none;width:176px;border:0;border-radius:var(--r);padding:12px;text-align:left;display:grid;gap:5px;align-content:start;position:relative;overflow:hidden}
 .svc .si{width:40px;height:40px;border-radius:12px;background:#fff;display:grid;place-items:center}
@@ -622,8 +622,8 @@ button,[data-open]{touch-action:manipulation}
 .pv-cta b{font-family:var(--font-display);font-size:18px;display:block}
 .pv-cta span{font-size:13px;opacity:.85}
 .hscroll{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding:2px 16px 10px;scroll-snap-type:x mandatory}
-.hscroll .card{flex:none;width:152px;scroll-snap-align:start}
-.hscroll .cbody .price{font-size:18px}
+.hscroll .card{flex:none;width:160px;scroll-snap-align:start}
+.hscroll .cbody .price{font-size:17px}
 .pv-bar{position:fixed;left:0;right:0;bottom:0;z-index:16;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line);
   padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 .pv-bar .wrap{max-width:640px;margin-inline:auto;display:flex;gap:12px;align-items:center}
@@ -798,12 +798,15 @@ button.bnmini:hover .hero,button.bnmini:focus-visible .hero{box-shadow:0 0 0 3px
 .recsel{margin-top:6px;padding:7px 10px;font-size:13px}
 .atop .abell{border:2px solid;border-color:rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;width:38px;height:38px}
 .atop .brandact{gap:8px}
-.hrow{margin-top:6px}
-.hrow .sec{margin-block:14px 8px}
-.seeall{border:0;background:none;color:var(--accent-d);font-weight:800;font-size:14px;padding:4px 0;white-space:nowrap}
-.hrow .hscroll .card{width:158px}
+.hrow{margin-top:26px}
+.hrow:first-of-type{margin-top:10px}
+.hrow .sec{margin-block:0 10px}
+.seeall{border:0;background:none;color:var(--muted);font-weight:700;font-size:13px;padding:4px 0;white-space:nowrap}
+.hrow .hscroll .card{width:160px}
 .hrow .hscroll .card .un{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 .hrow .hscroll .card .nm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.5em}
+.hrow .hscroll .card .ppk,.hrow .hscroll .card .rate{display:none}
+.hrow .hscroll .card .cbody{gap:4px}
 .allbtn{margin-top:18px}
 .vchips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .vchip{border:1.5px solid var(--line);background:#fff;border-radius:8px;padding:3px 7px;font-size:12px;font-weight:800;color:var(--brand);min-width:0}
@@ -3020,7 +3023,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     top.sort(function(a,b){return (logos[b]?1:0)-(logos[a]?1:0)});
     top=top.slice(0,16);
     if(top.length<2)return '';
-    return '<div class="sec" style="margin-top:16px"><h2>Marcas parceiras</h2></div><div class="brands" role="group" aria-label="Marcas parceiras">'+top.map(function(b){return '<button class="brandcard" data-brand="'+esc(b)+'" aria-label="'+esc(b)+'">'+(logos[b]?'<img src="/_blob/'+esc(logos[b])+'" alt="'+esc(b)+'" loading="lazy">':'<b>'+esc(b)+'</b>')+'</button>'}).join('')+'</div>';
+    return '<div class="sec" style="margin-top:24px"><h2>Marcas parceiras</h2></div><div class="brands" role="group" aria-label="Marcas parceiras">'+top.map(function(b){return '<button class="brandcard" data-brand="'+esc(b)+'" aria-label="'+esc(b)+'">'+(logos[b]?'<img src="/_blob/'+esc(logos[b])+'" alt="'+esc(b)+'" loading="lazy">':'<b>'+esc(b)+'</b>')+'</button>'}).join('')+'</div>';
   }
   function renderShop(){
     if(D.nodb){view.innerHTML=noDbBox();return}
@@ -3232,7 +3235,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     return L;}
   function servicesBlock(title){
     var sv=D.services.filter(function(s){return s.active!==false&&!isExtra(s)});if(!sv.length)return '';
-    var h='<div class="sec" style="margin-top:4px"><h2>'+esc(title||'Banho e tosa')+'</h2><span>Agende em 1 minuto</span></div><div class="svcs">';
+    var h='<div class="sec" style="margin-top:24px"><h2>'+esc(title||'Banho e tosa')+'</h2><span>Agende em 1 minuto</span></div><div class="svcs">';
     sv.forEach(function(s,i){var mp=mainPrice(s,null);h+='<button class="svc s'+(i%4)+'" data-svc="'+esc(s.id)+'">'+(mp.promo?'<span class="hot">-'+mp.off+'%</span>':s.hot?'<span class="hot">Mais pedido</span>':'')+'<span class="si">'+svg(s.i||'paw')+'</span><b>'+esc(s.name)+'</b><span class="d">'+esc(s.desc||'')+'</span><span class="pp"><span>a partir de '+brl(mp.price)+(mp.promo?' <s style="opacity:.6;font-weight:600">'+brl(mp.full)+'</s>':'')+'</span><i>Agendar</i></span></button>';});
     return h+'</div>';
   }
