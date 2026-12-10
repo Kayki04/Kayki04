@@ -20,7 +20,7 @@ const slowest = tiers => tiers.reduce((a, t) => (TIER_ORDER.indexOf(t) > TIER_OR
 const newId = p => p + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3);
 const newCode = () => String(Math.floor(1000 + Math.random() * 9000));
 
-function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
+function makeHandlers({ db, asaas, cfg, secret, now = Date.now, mp = null }) {
   async function walletOf(uid) {
     const w = await db.get('wallets', uid);
     need(w && w.walletId, 409, 'Esta pessoa ainda não tem carteira no Partz.');
@@ -154,6 +154,95 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
     return { items, subtotal, deliveryMode: mode, deliveryFee: fee, fee: platformFee(subtotal, mode, cfg, pay, store, fee, now()), total: r2(subtotal + fee) };
   }
 
+  /* ---------- Mercado Pago (loja conecta a conta dela; o Partz recebe a comissão no pagamento) ---------- */
+  const mpOn = () => !!(mp && mp.enabled);
+  const site = () => String(cfg.siteUrl || '').replace(/\/$/, '');
+  async function mpConnectUrl(user) {
+    need(mpOn(), 503, 'O Mercado Pago ainda não foi ligado no Partz.');
+    need(user.role === 'lojista' && user.approved && !user.blocked, 403, 'Só loja aprovada conecta o Mercado Pago.');
+    const u = await db.get('users', user.uid) || {};
+    need(u.storeId, 409, 'Loja não encontrada.');
+    const state = seal(JSON.stringify({ uid: user.uid, storeId: u.storeId, exp: now() + 15 * 60000 }), secret);
+    return { url: mp.authorizeUrl({ state, redirectUri: `${site()}/mp/callback` }) };
+  }
+  /** Volta do login no Mercado Pago: guarda os tokens da loja (cifrados) e marca a loja como conectada. */
+  async function mpCallback({ code, state } = {}) {
+    need(mpOn(), 503, 'O Mercado Pago ainda não foi ligado no Partz.');
+    let st; try { st = JSON.parse(open(String(state || ''), secret)); } catch (e) { st = null; }
+    need(st && st.storeId && st.exp > now(), 400, 'O link de conexão expirou. Toque em "Conectar Mercado Pago" de novo.');
+    need(code, 400, 'O Mercado Pago não autorizou a conexão.');
+    const t = await mp.exchangeCode({ code, redirectUri: `${site()}/mp/callback` });
+    need(t && t.access_token, 502, 'O Mercado Pago não devolveu o acesso da loja.');
+    await db.set('mpAccounts', st.storeId, {
+      uid: st.uid, userId: t.user_id || null, accessSealed: seal(t.access_token, secret), refreshSealed: t.refresh_token ? seal(t.refresh_token, secret) : null,
+      expiresAt: now() + Number(t.expires_in || 15552000) * 1000, connectedAt: now()
+    });
+    await db.update('stores', st.storeId, { hasWallet: true, mpConnected: true });
+    return { storeId: st.storeId };
+  }
+  /** Token da loja, renovado quando faltar menos de 7 dias para vencer. */
+  async function mpTokenFor(storeId) {
+    const acc = await db.get('mpAccounts', storeId);
+    if (!acc) return null;
+    if (acc.expiresAt - now() < 7 * 86400000 && acc.refreshSealed) {
+      try {
+        const t = await mp.refresh(open(acc.refreshSealed, secret));
+        await db.update('mpAccounts', storeId, { accessSealed: seal(t.access_token, secret), refreshSealed: t.refresh_token ? seal(t.refresh_token, secret) : acc.refreshSealed, expiresAt: now() + Number(t.expires_in || 15552000) * 1000 });
+        return { token: t.access_token, acc };
+      } catch (e) { /* segue com o token atual; se vencer, a loja conecta de novo */ }
+    }
+    return { token: open(acc.accessSealed, secret), acc };
+  }
+  async function mpOrderCharge(user, o, orderId, method, priced, tk) {
+    const fee = r2(priced.fee + (priced.deliveryMode === 'partz' ? priced.deliveryFee : 0)); // a entrega Partz fica com o Partz (paga o motoboy)
+    const notificationUrl = `${site()}/mp/webhook?s=${encodeURIComponent(o.storeId)}`;
+    await db.update('orders', orderId, { ...priced, pay: method });
+    if (method === 'cartao') {
+      const pref = await mp.preference(tk.token, { amount: priced.total, fee, title: `Partz pedido ${o.code || orderId}`, ref: orderId, notificationUrl, backUrl: `${site()}/#pedido-${orderId}`, maxInstallments: cfg.maxInstallments || 3 });
+      await db.set('charges', orderId, { gateway: 'mp', kind: 'order', storeId: o.storeId, method, total: priced.total, partzFee: fee, preferenceId: pref.id, invoiceUrl: pref.init_point, status: 'PENDING', createdAt: now() });
+      return { gateway: 'mp', total: priced.total, invoiceUrl: pref.init_point };
+    }
+    const u = { ...(await db.get('users', user.uid) || {}), ...(await db.get('userPrivate', user.uid) || {}) };
+    const doc = digits(u.cpf || u.doc), names = String(u.name || 'Cliente Partz').trim().split(/\s+/);
+    const payer = { email: `pedido-${orderId}@ipartz.app`, first_name: names[0], last_name: names.slice(1).join(' ') || undefined, identification: [11, 14].includes(doc.length) ? { type: doc.length === 11 ? 'CPF' : 'CNPJ', number: doc } : undefined };
+    const p = await mp.pix(tk.token, { amount: priced.total, fee, description: `Partz pedido ${o.code || orderId}`, ref: orderId, notificationUrl, payer });
+    const td = (p.point_of_interaction && p.point_of_interaction.transaction_data) || {};
+    need(td.qr_code, 502, 'O Mercado Pago não devolveu o PIX.');
+    const pix = { payload: td.qr_code, encodedImage: td.qr_code_base64 || '', ticketUrl: td.ticket_url || '' };
+    await db.set('charges', orderId, { gateway: 'mp', kind: 'order', storeId: o.storeId, method, total: priced.total, partzFee: fee, paymentId: String(p.id), status: p.status || 'pending', pix, createdAt: now() });
+    return { gateway: 'mp', paymentId: String(p.id), total: priced.total, pix };
+  }
+  /** Aviso do Mercado Pago: confere o pagamento direto no Mercado Pago (com o token da loja) antes de mexer no pedido. */
+  async function mpWebhook(query = {}, body = {}) {
+    const storeId = query.s, id = (body && body.data && body.data.id) || query['data.id'] || query.id;
+    const type = (body && (body.type || body.topic)) || query.type || query.topic;
+    if (!storeId || !id || (type && type !== 'payment')) return { ignored: true };
+    const tk = await mpTokenFor(storeId);
+    if (!tk) return { ignored: true };
+    const p = await mp.getPayment(tk.token, id);
+    if (tk.acc.userId && p.collector_id && String(p.collector_id) !== String(tk.acc.userId)) return { ignored: true };
+    const ref = String(p.external_reference || ''), evId = `mp:${p.id}:${p.status}`;
+    if (!ref || await db.get('webhookEvents', evId)) return { duplicate: true };
+    await db.set('webhookEvents', evId, { event: p.status, paymentId: String(p.id), at: now() });
+    const o = await db.get('orders', ref);
+    if (!o || o.storeId !== storeId) return { ignored: true };
+    if (p.status === 'approved') {
+      const ch = await db.get('charges', ref);
+      need(!ch || Math.abs(Number(p.transaction_amount) - Number(ch.total)) < 0.01, 409, 'Valor pago diferente do pedido.');
+      await markOrderPaid(ref, o, String(p.id), p.payment_type_id === 'credit_card' ? 'cartao' : 'pix');
+      await db.update('charges', ref, { status: 'RECEIVED', paymentId: String(p.id) });
+    }
+    if (p.status === 'refunded' || p.status === 'charged_back') { await db.update('orders', ref, { refundedAt: now() }); await db.update('charges', ref, { status: 'REFUNDED' }); }
+    return { ok: true };
+  }
+  /** Pedido pago: o relógio da loja e o prazo de entrega começam agora. */
+  async function markOrderPaid(id, cur, paymentId, pay) {
+    if (!cur || cur.status !== 'aguardando_pagamento') return false;
+    const t = now();
+    await db.update('orders', id, { status: 'novo', paidAt: t, createdAt: t, orderedAt: cur.createdAt || t, paymentId, pay, history: [...(cur.history || []), { s: 'novo', t }] });
+    return true;
+  }
+
   /** O pedido é lido do banco e o preço recalculado aqui: nunca vem do celular. */
   async function createOrderCharge(user, { orderId, method } = {}) {
     need(['pix', 'cartao'].includes(method), 400, 'Forma de pagamento inválida.');
@@ -163,6 +252,14 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
     need(o.status === 'aguardando_pagamento', 409, 'Este pedido não está esperando pagamento.');
     const buyer = { ...(await db.get('users', user.uid) || {}), role: user.role, approved: user.approved, blocked: user.blocked };
     const priced = await priceOrder(o, buyer, method);
+    if (mpOn()) {
+      const tk = await mpTokenFor(o.storeId);
+      if (tk) {
+        const old = await db.get('charges', orderId);
+        if (old && old.gateway === 'mp' && old.method === method && Math.abs(old.total - priced.total) < 0.01 && (old.pix || old.invoiceUrl)) return { gateway: 'mp', reused: true, total: old.total, pix: old.pix || undefined, invoiceUrl: old.invoiceUrl || undefined };
+        return mpOrderCharge(user, o, orderId, method, priced, tk);
+      }
+    }
     const old = await db.get('charges', orderId);
     if (old && old.paymentId && old.method === method && Math.abs(old.total - priced.total) < 0.01) {
       // Mesmo pedido aberto de novo (ex.: recarregou a página): devolve a mesma cobrança, sem criar outra.
@@ -268,7 +365,7 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
       const cur = await db.get(col, id), pay = p.billingType === 'CREDIT_CARD' ? 'cartao' : 'pix', t = now();
       if (cur && !isQuote && cur.status === 'aguardando_pagamento') {
         // o relógio da loja (aceitar em X minutos) e o prazo de entrega contam a partir do pagamento
-        await db.update(col, id, { status: 'novo', paidAt: t, createdAt: t, orderedAt: cur.createdAt || t, paymentId: p.id, pay, history: [...(cur.history || []), { s: 'novo', t }] });
+        await markOrderPaid(id, cur, p.id, pay);
         const ch = await db.get('charges', ref);
         if (ch && ch.topUp > 0 && ch.storeWallet && !ch.topUpId) {
           try { const tr = await asaas.transferToWallet({ walletId: ch.storeWallet, value: r2(ch.topUp), description: `Partz paga a taxa do pagamento ${cur.code || id}` }); await db.update('charges', ref, { topUpId: tr.id }); }
@@ -298,7 +395,8 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
     need(o.deliveryCode && String(code) === String(o.deliveryCode), 400, 'O código não confere.');
     if (o.status !== 'entregue') await db.update('orders', orderId, { status: 'entregue', deliveredAt: now() });
     if (o.deliveryMode === 'partz' && courier && !o.courierTransferId && o.deliveryFee > 0) {
-      const w = await walletOf(courier);
+      const w = await db.get('wallets', courier);
+      if (!w || !w.walletId) { await db.update('orders', orderId, { courierPayPending: r2(o.deliveryFee) }); return { delivered: true, courierPaid: 0, pending: true }; }
       const t = await asaas.transferToWallet({ walletId: w.walletId, value: r2(o.deliveryFee), description: `Entrega ${o.code || orderId}` });
       await db.update('orders', orderId, { courierTransferId: t.id });
       return { delivered: true, courierPaid: r2(o.deliveryFee) };
@@ -314,12 +412,19 @@ function makeHandlers({ db, asaas, cfg, secret, now = Date.now }) {
     need(allowed, 403, 'Só a loja do pedido ou o Partz podem devolver o dinheiro.');
     const v = value ? r2(Number(value)) : undefined;
     if (v !== undefined) need(v > 0 && v <= c.total, 400, 'Valor de estorno inválido.');
+    if (c.gateway === 'mp') {
+      const tk = await mpTokenFor(c.storeId);
+      need(tk, 409, 'A loja não está mais conectada ao Mercado Pago.');
+      const r = await mp.refund(tk.token, c.paymentId, v);
+      await db.update('charges', ref, { refundRequestedAt: now(), refundValue: v || c.total, status: r.status || 'REFUND_REQUESTED' });
+      return { ok: true, status: r.status };
+    }
     const r = await asaas.refund(c.paymentId, v);
     await db.update('charges', ref, { refundRequestedAt: now(), refundValue: v || c.total, status: r.status || c.status });
     return { ok: true, status: r.status };
   }
 
-  return { createWallet, setPix, balance, withdraw, createOrderCharge, createQuoteCharge, createAdCharge, webhook, orderDelivered, refund };
+  return { createWallet, setPix, balance, withdraw, createOrderCharge, createQuoteCharge, createAdCharge, webhook, orderDelivered, refund, mpConnectUrl, mpCallback, mpWebhook };
 }
 
 module.exports = { makeHandlers, HttpError, PIX_TYPES };

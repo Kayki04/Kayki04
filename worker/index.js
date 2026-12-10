@@ -5,7 +5,7 @@
  * Qualquer pessoa pode chamar /api/notify: o Worker lê o pedido no banco, decide quem avisar pela situação
  * real do pedido e avisa uma única vez por situação. Então chamar de novo não faz nada. */
 
-import { makePayments, paymentsEnabled } from './payments.js';
+import { makePayments, paymentsEnabled, asaasEnabled, mpEnabled } from './payments.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
@@ -17,11 +17,30 @@ export default {
       try { return json(await notify(req, env, url.origin)); }
       catch (e) { return json({ error: e.message }, e.status || 500); }
     }
-    if (url.pathname === '/api/health') return json({ ok: true, asaas: paymentsEnabled(env), env: env.ASAAS_ENV === 'production' ? 'production' : 'sandbox' });
+    if (url.pathname === '/api/health') return json({ ok: true, asaas: paymentsEnabled(env), payments: paymentsEnabled(env), mp: paymentsEnabled(env) && mpEnabled(env), asaasOn: paymentsEnabled(env) && asaasEnabled(env), env: env.ASAAS_ENV === 'production' ? 'production' : 'sandbox' });
+    // Mercado Pago: volta do login da loja e avisos de pagamento
+    if (url.pathname === '/mp/callback' || url.pathname === '/mp/webhook') {
+      if (!paymentsEnabled(env) || !mpEnabled(env)) return json({ error: 'O Mercado Pago ainda não foi ligado no Partz.' }, 503);
+      try {
+        const { h } = await makePayments(env, await google(env), url.origin).deps();
+        if (url.pathname === '/mp/callback') {
+          const q = Object.fromEntries(url.searchParams);
+          if (q.error) return Response.redirect(`${url.origin}/#loja-mp-cancelado`, 302);
+          await h.mpCallback(q);
+          return Response.redirect(`${url.origin}/#loja-mp-ok`, 302);
+        }
+        const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+        return json(await h.mpWebhook(Object.fromEntries(url.searchParams), body));
+      } catch (e) {
+        console.log('[mp]', e.message);
+        if (url.pathname === '/mp/callback') return Response.redirect(`${url.origin}/#loja-mp-erro`, 302);
+        return json({ error: 'erro' }, 500); // o Mercado Pago tenta de novo
+      }
+    }
     if (url.pathname === '/asaas/webhook' || url.pathname.startsWith('/api/')) {
       if (!paymentsEnabled(env)) return json({ error: 'O pagamento online ainda não foi ativado.' }, 503);
       try {
-        const router = makePayments(env, await google(env));
+        const router = makePayments(env, await google(env), url.origin);
         const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
         const out = url.pathname === '/asaas/webhook'
           ? await router.webhook({ method: req.method, headers: Object.fromEntries(req.headers), body })

@@ -16,7 +16,8 @@ const ROUTES = {
   'POST /orcamentos/cobranca': ['createQuoteCharge', false],
   'POST /pedidos/entregue': ['orderDelivered', true],
   'POST /estorno': ['refund', true],
-  'POST /patrocinio/cobranca': ['createAdCharge', true]
+  'POST /patrocinio/cobranca': ['createAdCharge', true],
+  'POST /mp/conectar': ['mpConnectUrl', true]
 };
 
 function makeRouter({ deps, authUser, log = console }) {

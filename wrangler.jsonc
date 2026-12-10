@@ -3,6 +3,7 @@
 // Segredos (Cloudflare → ipartz → Settings → Variables and Secrets, tipo Secret):
 //   FIREBASE_SERVICE_ACCOUNT (avisos e pagamentos) · ASAAS_API_KEY, ASAAS_WEBHOOK_TOKEN, PARTZ_SECRET_KEY (pagamentos)
 //   ASAAS_ENV = production só quando for para valer (sem ele: ambiente de teste da Asaas)
+//   MP_CLIENT_ID, MP_CLIENT_SECRET (Mercado Pago: app criado em mercadopago.com.br/developers → Suas integrações)
 {
   "name": "ipartz",
   "main": "worker/index.js",
@@ -13,6 +14,6 @@
     "directory": "./partz",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/asaas/*"]
+    "run_worker_first": ["/api/*", "/asaas/*", "/mp/*"]
   }
 }

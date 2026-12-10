@@ -890,6 +890,10 @@ function render() {
   app.innerHTML = (opts.noTop ? '' : topbar(u)) + html + (showNav ? navFor(u, r) : '') + (asId ? asBar() : (u || ui.guest ? tipHTML(r) : ''));
   if (!opts.keepScroll) window.scrollTo(0, 0);
   opts.after && opts.after();
+  if (r === 'loja' && /^mp-/.test(arg)) {
+    const m = { 'mp-ok': `${ico('check')} Mercado Pago conectado! Os pagamentos do app caem na sua conta.`, 'mp-cancelado': 'Conexão com o Mercado Pago cancelada.', 'mp-erro': 'Não deu para conectar o Mercado Pago. Tente de novo.' }[arg];
+    history.replaceState(null, '', '#loja'); if (m) setTimeout(() => toast(m, '', 5000), 300); ui.lojaTab = 'loja';
+  }
   if (r === 'cadastro' && ui.prefillPhone) { const w = $('#f-whatsapp'); if (w && !w.value) w.value = ui.prefillPhone; }
   storeAlarm();
 }
@@ -940,6 +944,8 @@ function ledger(u) {
 const relDay = ts => { if (!ts) return 'Depois da entrega'; const d = new Date(ts), t = new Date(); const diff = Math.round((new Date(d.toDateString()) - new Date(t.toDateString())) / DAY); return diff <= 0 ? 'Hoje' : diff === 1 ? 'Amanhã' : `${WEEKDAY[d.getDay()].replace(/^./, c => c.toUpperCase())}, ${dateShort(ts)}`; };
 VIEWS.carteira = (_, u) => {
   const L = ledger(u), back = { lojista: 'loja', mecanico: 'oficina', motoboy: 'motoboy' }[u.role];
+  if (ONLINE && PAY.mp && u.role === 'lojista' && (myStore() || {}).mpConnected) return `<div class="view stack lg">${backBtn(back)}<div class="pagehead"><h1>Carteira</h1></div><div class="banner good">${ico('check')}<div>Sua loja recebe pelo <b>Mercado Pago</b>: cada venda paga no app cai direto na sua conta Mercado Pago, já sem a taxa do Partz. Saldo, extrato e saque ficam no app do Mercado Pago.</div></div></div>`;
+  if (ONLINE && PAY.mp && !PAY.asaasOn && u.role === 'lojista') return `<div class="view stack lg">${backBtn(back)}<div class="pagehead"><h1>Carteira</h1></div><div class="card stack"><p>Para receber os pagamentos do app, conecte a conta Mercado Pago da loja.</p><button class="btn primary block" data-act="loja-mp">Conectar Mercado Pago</button></div></div>`;
   if (ONLINE) return { html: walletOnline(u, L, back), after: () => { if (cloud && cloud.hasApi && !ui.wallet) loadWallet(); } };
   return `<div class="view stack lg">
     ${backBtn(back)}
@@ -1517,7 +1523,7 @@ function pixBlock(o) {
 }
 /* Link de orçamento no modo online: pede nome e CPF (exigência do banco) e gera o PIX ou o cartão. */
 function quotePayOnline(q) {
-  if (!cloud || !cloud.hasApi) return modal(`<h3>Pagamento online em breve</h3><p>O pagamento pelo link ainda está sendo ativado. Fale com a oficina para combinar.</p>${q.mechWhatsapp ? `<a class="btn good block" href="${waLink(q.mechWhatsapp, 'Olá! Quero pagar o orçamento do Partz.')}" target="_blank" rel="noopener">${ico('chat')} Falar com a oficina</a>` : ''}<button class="btn ghost block" data-act="modal-close">Fechar</button>`);
+  if (!cloud || !cloud.hasApi || !PAY.asaasOn) return modal(`<h3>Pagamento online em breve</h3><p>O pagamento pelo link ainda está sendo ativado. Fale com a oficina para combinar.</p>${q.mechWhatsapp ? `<a class="btn good block" href="${waLink(q.mechWhatsapp, 'Olá! Quero pagar o orçamento do Partz.')}" target="_blank" rel="noopener">${ico('chat')} Falar com a oficina</a>` : ''}<button class="btn ghost block" data-act="modal-close">Fechar</button>`);
   modal(`<div class="row between"><h3>Quem vai pagar?</h3><button class="iconbtn" style="background:var(--surface-2);color:var(--ink)" data-act="modal-close" aria-label="Fechar">${ico('x')}</button></div>
     <p class="small muted">O banco pede nome e CPF de quem paga.</p>
     <label class="field"><span>Nome</span><input class="input" id="qp-name" autocomplete="name"></label>
@@ -1842,7 +1848,7 @@ function lojaDestaque(s) {
     </div>
     ${mine.length ? `<section class="stack" style="gap:8px"><p class="label">Seus patrocínios</p>${mine.map(x => { const st = adState(x), [c, l] = AD_STATUS[st] || AD_STATUS.pendente; return `<div class="card flat stack" style="gap:4px"><div class="row between"><b>${esc(adWhat(x))}</b><span class="pill ${c}">${l}</span></div>
       <span class="small muted">${adReach(x.reach)[1]} · ${x.days} dia(s) · ${brl(x.value)}${st === 'ativo' ? ` · até ${dateShort(x.endAt)}` : ''}</span>
-      ${st === 'pendente' ? `<div class="row" style="gap:8px">${ONLINE && cloud && cloud.hasApi ? `<button class="btn sm primary" data-act="ad-pay" data-id="${x.id}">${ico('pix')} Pagar</button>` : `<a class="btn sm good" href="${waLink(CONFIG.PARTZ_WHATSAPP, adMsg(x, s))}" target="_blank" rel="noopener">${ico('chat')} Pagar pelo WhatsApp</a>`}<button class="link small" data-act="ad-cancel" data-id="${x.id}">Cancelar</button></div>` : ''}</div>`; }).join('')}</section>` : ''}
+      ${st === 'pendente' ? `<div class="row" style="gap:8px">${ONLINE && cloud && cloud.hasApi && PAY.asaasOn ? `<button class="btn sm primary" data-act="ad-pay" data-id="${x.id}">${ico('pix')} Pagar</button>` : `<a class="btn sm good" href="${waLink(CONFIG.PARTZ_WHATSAPP, adMsg(x, s))}" target="_blank" rel="noopener">${ico('chat')} Pagar pelo WhatsApp</a>`}<button class="link small" data-act="ad-cancel" data-id="${x.id}">Cancelar</button></div>` : ''}</div>`; }).join('')}</section>` : ''}
     <div class="card flat stack" style="gap:6px"><p class="label">Regras do destaque</p>
       <p class="small">• Com ${CONFIG.SPONSOR_MIN_REVIEWS} avaliações ou mais, nota abaixo de ${fmtRating(CONFIG.SPONSOR_MIN_RATING)} pausa o destaque.</p>
       <p class="small">• Entrega atrasada nos últimos ${CONFIG.SPONSOR_LATE_WINDOW_DAYS} dias pausa o destaque.</p>
@@ -1887,6 +1893,9 @@ function lojaConfig(s, orders) {
       ${s.turboLost ? `<p><span class="pill bad">Perdido</span> ${s.turboLate} atrasos em entregas TURBO.</p><p class="small muted">Fale com o Partz para revisar.</p>`
       : `<p><span class="pill good">Ativo</span> ${s.turboLate || 0} de ${CONFIG.TURBO_MAX_LATE} atrasos.</p><p class="small muted">${turboLeft === 1 ? '<b>Atenção:</b> mais 1 atraso e a loja perde o TURBO.' : `Se atrasar ${CONFIG.TURBO_MAX_LATE} vezes uma entrega prometida em 30 min, a loja perde o selo automaticamente.`}</p>`}</div>
     ${(() => { const u = me(); return `<a class="wcard" href="#carteira"><span class="wic">${ico('pix')}</span><span class="grow"><span class="small muted">Carteira · disponível para sacar</span><br><b class="num">${brl(ledger(u).available)}</b></span><span class="small" style="color:var(--rapido);font-weight:700">Ver ${ico('chev')}</span></a>`; })()}
+    ${ONLINE && PAY.mp ? `<div class="card stack" id="mp-card"><p class="label">Receber pelo app (Mercado Pago)</p>
+      ${s.mpConnected ? `<p><span class="pill good">${ico('check')} Conectado</span></p><p class="small muted">Os clientes pagam no app (PIX ou cartão) e o dinheiro cai na <b>sua conta Mercado Pago</b>, já sem a taxa do Partz. Saldo e saque ficam no app do Mercado Pago.</p><button class="link small" style="align-self:flex-start" data-act="mp-connect">Conectar outra conta</button>`
+      : `<p class="small">Conecte a conta Mercado Pago da loja para o cliente pagar <b>PIX ou cartão dentro do app</b>. O dinheiro cai direto na sua conta, e a taxa do Partz sai sozinha.</p>${s.approved ? `<button class="btn primary block" data-act="mp-connect">Conectar Mercado Pago</button>` : '<p class="small"><b>Disponível depois da aprovação da loja.</b></p>'}`}</div>` : ''}
     ${ONLINE ? (() => { const owe = feesOwed(DB.orders.filter(o => o.storeId === s.id)); return `<div class="card stack"><p class="label">PIX para receber dos clientes</p>
       <p class="small muted">Enquanto o pagamento automático não está ligado, o cliente paga direto para você nesta chave e você confirma no pedido.</p>
       <div class="grid-own" style="grid-template-columns:1fr auto"><input class="input" id="store-pix" value="${esc(s.pixKey || '')}" placeholder="CNPJ, celular, e-mail ou chave aleatória" autocomplete="off"><button class="btn sm" data-act="store-pix-save">Salvar</button></div>
@@ -3082,6 +3091,12 @@ const ACTIONS = {
   'cart-qty': el => { const l = ui.cart.find(c => c.pid === el.dataset.id); if (!l) return; l.qty += +el.dataset.d; if (l.qty <= 0) ui.cart = ui.cart.filter(c => c !== l); saveCart(); render(); },
   checkout: () => go('pagamento'),
   'pay-online': () => payOnline(),
+  'loja-mp': () => { ui.lojaTab = 'loja'; go('loja'); setTimeout(() => { const c = document.getElementById('mp-card'); if (c) c.scrollIntoView({ block: 'center' }); }, 200); },
+  'mp-connect': async el => {
+    el.disabled = true;
+    try { const r = await cloud.call('/mp/conectar'); location.href = r.url; }
+    catch (e) { toast('Não deu para abrir o Mercado Pago: ' + esc(e.message), '', 5000); el.disabled = false; }
+  },
   'delivery-save': () => {
     const s = myStore(); if (!s) return;
     const r = +$('#d-radius').value, n = Math.ceil(r / DELIVERY_STEP - 1e-9), bands = [];
@@ -3101,7 +3116,7 @@ const ACTIONS = {
     DB.ads.push(ad); el.disabled = true;
     const r = await save(); el.disabled = false;
     if (r && r.failed) return;
-    if (cloud && cloud.hasApi) return payAd(ad.id);
+    if (cloud && cloud.hasApi && PAY.asaasOn) return payAd(ad.id);
     render();
     modal(`<h3>Quase lá</h3><p>Seu patrocínio de <b class="num">${brl(ad.value)}</b> foi registrado. Pague pelo WhatsApp do Partz: assim que o pagamento for confirmado, ele entra no ar.</p><a class="btn good block" href="${waLink(CONFIG.PARTZ_WHATSAPP, adMsg(ad, s))}" target="_blank" rel="noopener">${ico('chat')} Pagar pelo WhatsApp</a><button class="btn ghost block" data-act="modal-close">Depois</button>`);
   },
@@ -3420,11 +3435,12 @@ function onCloudData(db, info) {
   if (first || (!typing && !$('#modal').innerHTML)) { const y = window.scrollY; render(); if (!first) window.scrollTo(0, y); }
 }
 /* PARTZ_API = 'auto': o servidor de pagamento é o próprio site; só liga se a Asaas estiver configurada nele. */
+let PAY = { mp: false, asaasOn: false };
 async function resolveApi() {
   const a = window.PARTZ_API || '';
-  if (a !== 'auto') return a;
+  if (a !== 'auto') { PAY = { mp: false, asaasOn: !!a }; return a; }
   // no máximo 4 s: internet ruim não pode travar a abertura do app
-  try { const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 4000); const r = await fetch('/api/health', { cache: 'no-store', signal: ctl.signal }); clearTimeout(t); const d = await r.json(); return d && d.asaas ? location.origin : ''; } catch (e) { return ''; }
+  try { const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 4000); const r = await fetch('/api/health', { cache: 'no-store', signal: ctl.signal }); clearTimeout(t); const d = await r.json(); PAY = { mp: !!(d && d.mp), asaasOn: !!(d && (d.asaasOn !== undefined ? d.asaasOn : d.asaas)) }; return d && (d.payments || d.asaas) ? location.origin : ''; } catch (e) { return ''; }
 }
 function startCloud() {
   Promise.all([import('./cloud.js'), resolveApi()]).then(([m, api]) => {

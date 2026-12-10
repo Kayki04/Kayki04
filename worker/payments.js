@@ -7,11 +7,13 @@ import handlersMod from '../partz/server/lib/handlers.js';
 import routerMod from '../partz/server/lib/router.js';
 import asaasMod from '../partz/server/lib/asaas.js';
 import fbMod from '../partz/server/lib/firebase.js';
+import mpMod from '../partz/server/lib/mercadopago.js';
 
 const { makeHandlers, HttpError } = handlersMod;
 const { makeRouter } = routerMod;
 const { asaasClient } = asaasMod;
 const { loadCfg } = fbMod;
+const { mpClient } = mpMod;
 
 const b64uBytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 const b64uJson = s => JSON.parse(new TextDecoder().decode(b64uBytes(s)));
@@ -45,15 +47,20 @@ export function restDb(g) {
   };
 }
 
-export function paymentsEnabled(env) { return !!(env.ASAAS_API_KEY && env.ASAAS_WEBHOOK_TOKEN && env.PARTZ_SECRET_KEY && env.FIREBASE_SERVICE_ACCOUNT); }
+export const asaasEnabled = env => !!(env.ASAAS_API_KEY && env.ASAAS_WEBHOOK_TOKEN);
+export const mpEnabled = env => !!(env.MP_CLIENT_ID && env.MP_CLIENT_SECRET);
+/** Pagamento online ligado: banco + chave de cifra + pelo menos um meio (Mercado Pago ou Asaas). */
+export function paymentsEnabled(env) { return !!(env.PARTZ_SECRET_KEY && env.FIREBASE_SERVICE_ACCOUNT && (asaasEnabled(env) || mpEnabled(env))); }
 
-export function makePayments(env, g) {
+export function makePayments(env, g, origin = '') {
   const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
   const db = restDb(g);
+  const mp = mpClient({ clientId: env.MP_CLIENT_ID, clientSecret: env.MP_CLIENT_SECRET });
   const asaas = asaasClient({ apiKey: env.ASAAS_API_KEY, env: env.ASAAS_ENV === 'production' ? 'production' : 'sandbox', fetchImpl: (...a) => fetch(...a), userAgent: 'Partz/1.0 (marketplace de autopecas)' });
-  return makeRouter({
+  const deps = async () => ({ db, h: makeHandlers({ db, asaas, mp, cfg: { ...(await loadCfg(db, env.ASAAS_WEBHOOK_TOKEN)), siteUrl: env.SITE_URL || origin }, secret: env.PARTZ_SECRET_KEY }) });
+  const router = makeRouter({
     log: { error: (...a) => console.log('[api]', ...a) },
-    deps: async () => ({ db, h: makeHandlers({ db, asaas, cfg: await loadCfg(db, env.ASAAS_WEBHOOK_TOKEN), secret: env.PARTZ_SECRET_KEY }) }),
+    deps,
     authUser: async (header, dbx) => {
       const m = String(header || '').match(/^Bearer (.+)$/);
       if (!m) throw new HttpError(401, 'Entre na sua conta para continuar.');
@@ -63,4 +70,5 @@ export function makePayments(env, g) {
       return { uid, role: u.role || 'cliente', approved: !!u.approved, blocked: !!u.blocked };
     }
   });
+  return { ...router, deps };
 }

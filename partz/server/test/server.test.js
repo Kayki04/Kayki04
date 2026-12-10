@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { orderSplit, quoteSplit } = require('../lib/split');
+const { orderSplit, quoteSplit, r2 } = require('../lib/split');
 const { makeHandlers } = require('../lib/handlers');
 const { asaasClient } = require('../lib/asaas');
 const { seal, open } = require('../lib/secret-box');
@@ -317,4 +317,105 @@ test('pedido fora da área de entrega da loja é recusado; cobrança usa a faixa
   Object.assign(far.stores.s1, { deliveryMode: 'propria', delivery: { radiusKm: 3, bands: [4, 7] } });
   far.orders.o1.address = { lat: POS.lat + 0.05, lng: POS.lng }; // ~5,5 km
   await assert.rejects(H(far).h.createOrderCharge(CLI, { orderId: 'o1', method: 'pix' }), /fora da área de entrega/);
+});
+
+/* ---------- Mercado Pago (loja conecta a conta; comissão do Partz no pagamento) ---------- */
+function fakeMp() {
+  const calls = [];
+  return {
+    calls, enabled: true,
+    authorizeUrl: ({ state, redirectUri }) => `https://auth.mercadopago.com.br/authorization?state=${encodeURIComponent(state)}&redirect_uri=${encodeURIComponent(redirectUri)}`,
+    exchangeCode: async b => { calls.push(['exchange', b]); return { access_token: 'APP_USR-loja', refresh_token: 'TG-loja', user_id: 777, expires_in: 15552000 }; },
+    refresh: async t => { calls.push(['refresh', t]); return { access_token: 'APP_USR-novo', refresh_token: 'TG-novo', expires_in: 15552000 }; },
+    pix: async (token, b) => { calls.push(['pix', token, b]); return { id: 9001, status: 'pending', point_of_interaction: { transaction_data: { qr_code: '00020126MPPIX', qr_code_base64: 'iVBORmp', ticket_url: 'https://mp/t' } } }; },
+    preference: async (token, b) => { calls.push(['pref', token, b]); return { id: 'pref1', init_point: 'https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=pref1' }; },
+    getPayment: async (token, id) => { calls.push(['get', token, id]); return mpPayment; },
+    refund: async (token, id, amount) => { calls.push(['refund', token, id, amount]); return { status: 'approved' }; }
+  };
+}
+let mpPayment = null;
+const HM = (seed = seedBase()) => { const db = memDb(seed), asaas = fakeAsaas(), mp = fakeMp(); return { db, mp, asaas, h: makeHandlers({ db, asaas, mp, cfg: { ...cfg, siteUrl: 'https://ipartz.example' }, secret: SECRET, now: () => Date.parse('2026-12-02T12:00:00Z') }) }; };
+const LOJ = { uid: 'loj', role: 'lojista', approved: true };
+const withLoj = () => { const s = seedBase(); s.users.loj = { id: 'loj', role: 'lojista', name: 'Marcos', storeId: 's1', approved: true }; return s; };
+
+test('Mercado Pago: loja aprovada conecta a conta; tokens ficam cifrados e a loja fica "conectada"', async () => {
+  const { h, db, mp } = HM(withLoj());
+  await assert.rejects(h.mpConnectUrl(CLI), /Só loja/);
+  const { url } = await h.mpConnectUrl(LOJ);
+  const state = decodeURIComponent(url.match(/state=([^&]+)/)[1]);
+  assert.match(url, /redirect_uri=https%3A%2F%2Fipartz.example%2Fmp%2Fcallback/);
+  await assert.rejects(h.mpCallback({ code: 'x', state: 'falso' }), /expirou/);
+  const r = await h.mpCallback({ code: 'TG-code', state });
+  assert.equal(r.storeId, 's1');
+  const acc = db.data.mpAccounts.s1;
+  assert.equal(JSON.stringify(acc).includes('APP_USR-loja'), false);
+  assert.equal(open(acc.accessSealed, SECRET), 'APP_USR-loja');
+  assert.equal(db.data.stores.s1.mpConnected, true);
+  assert.equal(db.data.stores.s1.hasWallet, true);
+  assert.equal(mp.calls[0][1].redirectUri, 'https://ipartz.example/mp/callback');
+});
+
+test('Mercado Pago: PIX na conta da loja com a comissão do Partz; cartão vai para a página do Mercado Pago', async () => {
+  const seed = withLoj();
+  seed.mpAccounts = { s1: { userId: 777, accessSealed: seal('APP_USR-loja', SECRET), refreshSealed: seal('TG-loja', SECRET), expiresAt: Date.parse('2027-05-01T00:00:00Z') } };
+  const { h, mp, asaas, db } = HM(seed);
+  const r = await h.createOrderCharge(CLI, { orderId: 'o1', method: 'pix' });
+  assert.equal(r.gateway, 'mp');
+  assert.equal(r.pix.payload, '00020126MPPIX');
+  const [, token, body] = mp.calls.find(c => c[0] === 'pix');
+  assert.equal(token, 'APP_USR-loja');
+  assert.equal(body.amount, 145.9);
+  assert.equal(body.fee, 25.67);             // 18,77 de taxa (13,5%) + 6,90 da entrega Partz
+  assert.equal(body.ref, 'o1');
+  assert.equal(body.notificationUrl, 'https://ipartz.example/mp/webhook?s=s1');
+  assert.deepEqual(body.payer.identification, { type: 'CPF', number: '52998224725' });
+  assert.equal(asaas.calls.length, 0);       // nada passa pela Asaas
+  const again = await h.createOrderCharge(CLI, { orderId: 'o1', method: 'pix' });
+  assert.equal(again.reused, true);
+  assert.equal(mp.calls.filter(c => c[0] === 'pix').length, 1);
+  const card = await h.createOrderCharge(CLI, { orderId: 'o1', method: 'cartao' });
+  assert.match(card.invoiceUrl, /checkout\/v1\/redirect/);
+  assert.equal(mp.calls.find(c => c[0] === 'pref')[2].fee, r2(145.9 * 0 + 139 * 0.145 + 6.9));
+  assert.equal(db.data.charges.o1.gateway, 'mp');
+});
+
+test('Mercado Pago: aviso de pagamento é conferido no próprio Mercado Pago antes de marcar o pedido como pago', async () => {
+  const seed = withLoj();
+  seed.mpAccounts = { s1: { userId: 777, accessSealed: seal('APP_USR-loja', SECRET), expiresAt: Date.parse('2027-05-01T00:00:00Z') } };
+  const { h, db } = HM(seed);
+  await h.createOrderCharge(CLI, { orderId: 'o1', method: 'pix' });
+  mpPayment = { id: 9001, status: 'approved', external_reference: 'o1', collector_id: 999, transaction_amount: 145.9, payment_type_id: 'bank_transfer' };
+  assert.equal((await h.mpWebhook({ s: 's1' }, { type: 'payment', data: { id: '9001' } })).ignored, true); // pagamento de outra conta
+  assert.equal(db.data.orders.o1.status, 'aguardando_pagamento');
+  mpPayment = { ...mpPayment, collector_id: 777, transaction_amount: 1 };
+  await assert.rejects(h.mpWebhook({ s: 's1' }, { type: 'payment', data: { id: '9001' } }), /Valor pago diferente/);
+  mpPayment = { id: 9002, status: 'approved', external_reference: 'o1', collector_id: 777, transaction_amount: 145.9, payment_type_id: 'bank_transfer' };
+  const ok = await h.mpWebhook({ s: 's1' }, { type: 'payment', data: { id: '9002' } });
+  assert.equal(ok.ok, true);
+  assert.equal(db.data.orders.o1.status, 'novo');
+  assert.equal(db.data.orders.o1.pay, 'pix');
+  assert.equal((await h.mpWebhook({ s: 's1' }, { type: 'payment', data: { id: '9002' } })).duplicate, true);
+});
+
+test('Mercado Pago: token perto de vencer é renovado; estorno sai pela conta da loja', async () => {
+  const seed = withLoj();
+  seed.mpAccounts = { s1: { userId: 777, accessSealed: seal('APP_USR-loja', SECRET), refreshSealed: seal('TG-loja', SECRET), expiresAt: Date.parse('2026-12-04T00:00:00Z') } };
+  const { h, mp, db } = HM(seed);
+  await h.createOrderCharge(CLI, { orderId: 'o1', method: 'pix' });
+  assert.equal(mp.calls.find(c => c[0] === 'pix')[1], 'APP_USR-novo');
+  assert.equal(open(db.data.mpAccounts.s1.accessSealed, SECRET), 'APP_USR-novo');
+  await h.refund(LOJ, { ref: 'o1', value: 20 });
+  assert.deepEqual(mp.calls.find(c => c[0] === 'refund').slice(1), ['APP_USR-novo', '9001', 20]);
+});
+
+test('loja sem Mercado Pago conectado continua na Asaas; motoboy sem carteira fica para o dono pagar', async () => {
+  const { h, mp, asaas, db } = HM();
+  await h.createOrderCharge(CLI, { orderId: 'o1', method: 'pix' });
+  assert.equal(mp.calls.length, 0);
+  assert.ok(asaas.calls.find(c => c.name === 'createPayment'));
+  delete db.data.wallets.moto;
+  db.data.orders.o1.status = 'em_rota';
+  const r = await h.orderDelivered({ uid: 'moto', role: 'motoboy' }, { orderId: 'o1', code: '4821' });
+  assert.equal(r.pending, true);
+  assert.equal(db.data.orders.o1.courierPayPending, 6.9);
 });

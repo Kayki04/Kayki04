@@ -154,3 +154,14 @@ test('Patrocinado pelo Worker: loja paga por PIX, o aviso da Asaas coloca no ar'
   assert.equal(docs.ads.ad1.status, 'ativo');
   assert.equal(docs.ads.ad1.endAt - docs.ads.ad1.startAt, 7 * 86400000);
 });
+
+test('Mercado Pago no Worker: saúde mostra o MP ligado; aviso de loja sem conta conectada é ignorado; login cancelado volta para a loja', async () => {
+  const mpEnv = { ...env, PARTZ_SECRET_KEY: 'segredo-de-teste-com-32-caracteres!!', MP_CLIENT_ID: '123', MP_CLIENT_SECRET: 'sec' };
+  withAsaas(seed());
+  const hl = await worker.fetch(new Request('https://x/api/health'), mpEnv).then(r => r.json());
+  assert.equal(hl.mp, true); assert.equal(hl.asaasOn, false); assert.equal(hl.payments, true);
+  const w = await worker.fetch(new Request('https://x/mp/webhook?s=s1', { method: 'POST', body: JSON.stringify({ type: 'payment', data: { id: '1' } }) }), mpEnv).then(r => r.json());
+  assert.equal(w.ignored, true);
+  const cb = await worker.fetch(new Request('https://x/mp/callback?error=access_denied'), mpEnv);
+  assert.equal(cb.status, 302); assert.equal(cb.headers.get('location'), 'https://x/#loja-mp-cancelado');
+});
