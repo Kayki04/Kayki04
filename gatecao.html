@@ -4838,7 +4838,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   }
 
   /* ----- Balcão (retaguarda): venda e agendamento manual ----- */
-  var MB={items:{},price:{},pay:'Dinheiro',mode:'Balcão',cust:null,addr:{},tab:'venda',fromCaixa:false,quoteId:null,store:'',parcelas:1};
+  var MB={items:{},price:{},pay:'Dinheiro',mode:'Balcão',cust:null,addr:{},tab:'venda',fromCaixa:false,quoteId:null,store:'',parcelas:1,split:false,pay2:null,val2:'',recebido:''};
   function mbStore(){var s=MB.store;return (s&&storeIds().indexOf(s)>-1)?s:primaryStore();}
   function isCreditPay(v){return /cr[eé]dito/i.test(String(v||''))}
   function custResults(q){
@@ -4905,6 +4905,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       '<div class="two"><label class="fld">Pagamento<select class="in" id="mbPay">'+opts(['Dinheiro','Pix','Cartão de débito','Cartão de crédito'],MB.pay)+'</select></label>'+
       '<label class="fld">Como entregar<select class="in" id="mbMode">'+opts(['Balcão','Entrega'],MB.mode)+'</select></label></div>'+
       '<label class="fld" id="mbParcWrap"'+(isCreditPay(MB.pay)?'':' hidden')+'>Parcelamento<select class="in" id="mbParc">'+[1,2,3].map(function(n){return '<option value="'+n+'"'+(num(MB.parcelas)===n?' selected':'')+'>'+(n===1?'À vista (1x)':n+'x sem juros')+'</option>'}).join('')+'</select></label>'+
+      '<div id="mbPayExtra"></div>'+
       '<div id="mbAddrBox"></div>'+
       '<button class="primary" id="mbSave">'+(MB.quoteId?'Finalizar venda deste orçamento':'Finalizar venda')+'</button>'+
       '<button class="btn line" id="mbQuote" style="margin-top:8px">'+(MB.quoteId?'Salvar alterações do orçamento':'Salvar como orçamento')+'</button>'+
@@ -4930,13 +4931,48 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       if(c){if(c.addr&&c.addr.addr)MB.addr=Object.assign({},c.addr);if(!MB.addr.phone&&c.phone)MB.addr.phone=fmtPhone(c.phone)}
       mbAddrRender();
     });
-    $('#mbPay').onchange=function(){MB.pay=this.value;var w=$('#mbParcWrap');if(w){if(isCreditPay(this.value))w.removeAttribute('hidden');else{w.setAttribute('hidden','');MB.parcelas=1}}};
+    $('#mbPay').onchange=function(){MB.pay=this.value;var w=$('#mbParcWrap');if(w){if(isCreditPay(this.value))w.removeAttribute('hidden');else{w.setAttribute('hidden','');MB.parcelas=1}}mbPayExtra()};
     var mbpc=$('#mbParc');if(mbpc)mbpc.onchange=function(){MB.parcelas=Math.max(1,Math.min(3,num(this.value)||1))};
     var mbst=$('#mbStore');if(mbst)mbst.onchange=function(){MB.store=this.value;mbRender()};
     $('#mbMode').onchange=function(){MB.mode=this.value;mbAddrRender()};
     $('#mbSave').onclick=mbRegister;
     $('#mbQuote').onclick=mbSaveQuote;
-    mbRender();mbAddrRender();
+    mbRender();mbAddrRender();mbPayExtra();
+  }
+  function mbTotalNow(){var ids=Object.keys(MB.items).filter(function(k){return MB.items[k]>0});return r2(ids.map(mbItem).reduce(function(a,i){return a+itemTotal(i)},0));}
+  function mbCashAmt(total){
+    if(MB.split){var v2=Math.max(0,Math.min(total,num(MB.val2)||0)),v1=r2(total-v2);return (MB.pay==='Dinheiro'?v1:0)+(MB.pay2==='Dinheiro'?v2:0)}
+    return MB.pay==='Dinheiro'?total:0;
+  }
+  function mbTrocoRefresh(){
+    var total=mbTotalNow(),cash=mbCashAmt(total),rec=num(MB.recebido)||0,troco=rec>0?r2(rec-cash):null,d=$('#mbTrocoDisp');
+    if(d)d.innerHTML=troco==null?'<span class="muted">informe o valor recebido</span>':(troco<0?'<b class="lucneg">Faltam '+brl(-troco)+'</b>':'<b class="lucpos">'+brl(troco)+'</b>');
+  }
+  function mbSplitRefresh(){
+    var total=mbTotalNow(),v2=Math.max(0,Math.min(total,num(MB.val2)||0)),v1=r2(total-v2),a=$('#mbV1Disp'),b=$('#mbV2Disp');
+    if(a)a.textContent=brl(v1);if(b)b.textContent=brl(v2);
+  }
+  function mbPayExtra(){
+    var box=$('#mbPayExtra');if(!box)return;
+    var total=mbTotalNow(),h='';
+    h+='<label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:4px;font-weight:600"><input type="checkbox" id="mbSplit"'+(MB.split?' checked':'')+'> Dividir em 2 formas de pagamento</label>';
+    if(MB.split){
+      var v2=Math.max(0,Math.min(total,num(MB.val2)||0)),v1=r2(total-v2);
+      h+='<div class="two"><label class="fld">2ª forma<select class="in" id="mbPay2">'+opts(['Dinheiro','Pix','Cartão de débito','Cartão de crédito'],MB.pay2||'Pix')+'</select></label>'+
+         '<label class="fld">Valor na 2ª forma (R$)<input class="in" id="mbVal2" inputmode="decimal" value="'+esc(MB.val2!=null&&MB.val2!==''?String(MB.val2).replace('.',','):'')+'" placeholder="0,00"></label></div>';
+      h+='<div class="mbtot"><div class="row"><span>'+esc(MB.pay)+' (1ª)</span><b id="mbV1Disp">'+brl(v1)+'</b></div><div class="row"><span>'+esc(MB.pay2||'Pix')+' (2ª)</span><b id="mbV2Disp">'+brl(v2)+'</b></div></div>';
+    }
+    var cash=mbCashAmt(total);
+    if(cash>0){
+      h+='<label class="fld" style="margin-top:4px">Valor recebido em dinheiro (R$)<input class="in" id="mbRec" inputmode="decimal" value="'+esc(MB.recebido!=null&&MB.recebido!==''?String(MB.recebido).replace('.',','):'')+'" placeholder="'+esc(brl(cash).replace('R$ ',''))+'"></label>';
+      h+='<div class="mbtot"><div class="row grand"><span>Troco</span><span id="mbTrocoDisp"><span class="muted">informe o valor recebido</span></span></div></div>';
+    }
+    box.innerHTML=h;
+    var sp=$('#mbSplit');if(sp)sp.onchange=function(){MB.split=this.checked;if(!MB.split){MB.pay2=null;MB.val2=''}mbPayExtra()};
+    var p2=$('#mbPay2');if(p2)p2.onchange=function(){MB.pay2=this.value;mbPayExtra()};
+    var v2i=$('#mbVal2');if(v2i)v2i.oninput=function(){MB.val2=this.value;mbSplitRefresh();mbTrocoRefresh()};
+    var rc=$('#mbRec');if(rc)rc.oninput=function(){MB.recebido=this.value;mbTrocoRefresh()};
+    mbTrocoRefresh();
   }
   function mbRender(){
     var cart=$('#mbCart'),tot=$('#mbTot');if(!cart)return;
@@ -4954,6 +4990,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     tot.innerHTML='<div class="mbtot"><div class="row"><span>Total de custo</span><b>'+(hasCost?brl(r2(tc)):'—')+'</b></div>'+
       '<div class="row"><span>Lucro'+(hasCost?' ('+tm.toFixed(0)+'% margem · '+tmk.toFixed(0)+'% markup)':'')+'</span><b class="'+(tl>=0?'lucpos':'lucneg')+'">'+(hasCost?brl(tl):'informe o custo')+'</b></div>'+
       '<div class="row grand"><span>Total da venda</span><b>'+brl(r2(tv))+'</b></div></div>';
+    mbPayExtra();
   }
   function mbAddrRender(){
     var box=$('#mbAddrBox');if(!box)return;
@@ -4987,7 +5024,10 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     var _parc=isCreditPay(MB.pay)?Math.max(1,Math.min(3,num(MB.parcelas)||1)):1;
     var _payLbl=isCreditPay(MB.pay)?('Cartão de crédito'+(_parc>1?' '+_parc+'x':' à vista')):MB.pay;
     var _cpf=(MB.cust&&(MB.cust.cpf||((byId(D.customers,MB.cust.id)||{}).cpf)))||'';
-    var o={id:'o'+Date.now(),ts:Date.now(),name:MB.cust?MB.cust.name:'Venda balcão',cpf:_cpf,mode:MB.mode,pay:_payLbl,parcelas:_parc,addr:addr,sub:sub,pixOff:0,fee:0,cashUse:0,total:sub,items:items,manual:true,storeId:mbStore()};
+    var _pays=null;
+    if(MB.split){var _v2=Math.max(0,Math.min(sub,num(MB.val2)||0)),_v1=r2(sub-_v2),_lbl2=MB.pay2||'Pix';_pays=[{m:_payLbl,v:_v1},{m:_lbl2,v:_v2}];_payLbl=_payLbl+' + '+_lbl2;}
+    var _cash=mbCashAmt(sub),_rec=num(MB.recebido)||0,_troco=(_cash>0&&_rec>0)?r2(_rec-_cash):0;
+    var o={id:'o'+Date.now(),ts:Date.now(),name:MB.cust?MB.cust.name:'Venda balcão',cpf:_cpf,mode:MB.mode,pay:_payLbl,pays:_pays,parcelas:_parc,recebido:(_cash>0&&_rec>0)?_rec:0,troco:_troco>0?_troco:0,addr:addr,sub:sub,pixOff:0,fee:0,cashUse:0,total:sub,items:items,manual:true,storeId:mbStore()};
     var _sb=$('#mbSave');if(_sb)_sb.disabled=true;
     try{
       var ref=X.db.doc('orders/'+uid),cs=await ref.get(),whole=cs.exists?cs.data():{},nx=Object.assign({},whole.o||{});nx[o.id]=o;
@@ -5001,7 +5041,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       if(MB.quoteId){try{await X.db.doc('quotes/'+MB.quoteId).delete()}catch(w){}}
       toast(MB.cust?'Venda registrada para '+MB.cust.name:'Venda avulsa registrada');
       var oid=o.id;var _wa=MB.cust?{name:MB.cust.name||'',phone:String(MB.cust.phone||'').replace(/\D/g,''),pts:stt.earnedPts||0,cash:stt.earnedCash||0,total:sub}:null;
-      MB.items={};MB.price={};MB.cust=null;MB.addr={};MB.quoteId=null;
+      MB.items={};MB.price={};MB.cust=null;MB.addr={};MB.quoteId=null;MB.split=false;MB.pay2=null;MB.val2='';MB.recebido='';
       renderAdmin();openPrintChoice(uid,oid,_wa);
     }catch(e){var _s=$('#mbSave');if(_s)_s.disabled=false;wfail(e)}
   }
@@ -7245,6 +7285,9 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     if(num(o.cashUse))h+='<div class="row"><span>Cashback</span><span>- '+brl(o.cashUse)+'</span></div>';
     if(num(o.fee))h+='<div class="row"><span>Entrega</span><span>'+brl(o.fee)+'</span></div>';
     h+='<div class="row big"><span>TOTAL</span><span>'+brl(o.total)+'</span></div>';
+    if(o.pays&&o.pays.length){o.pays.forEach(function(pp){if(num(pp.v))h+='<div class="row"><span>'+esc(pp.m)+'</span><span>'+brl(pp.v)+'</span></div>'});}
+    if(num(o.recebido))h+='<div class="row"><span>Recebido</span><span>'+brl(o.recebido)+'</span></div>';
+    if(num(o.troco))h+='<div class="row"><span>Troco</span><span>'+brl(o.troco)+'</span></div>';
     h+='<hr><div class="mut">Separado por: ____________________</div><div class="mut">Conferido por: ___________________</div>';
     h+='<div class="ph mut" style="margin-top:8px">Gatecão Pet Shop · obrigado!</div>';
     sl.innerHTML=h;
@@ -7278,11 +7321,15 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     h+='<div class="row"><span>Itens</span><span>'+qt+'</span></div>';
     var econ=0;(o.items||[]).forEach(function(i){econ+=Math.max(0,num(i.q)*num(i.p)-itemTotal(i))});
     if(econ>0.009)h+='<div class="row"><span>Você economizou</span><span>'+brl(r2(econ))+'</span></div>';
+    if(o.coupon&&num(o.coupon.off))h+='<div class="row"><span>Cupom '+esc(o.coupon.code||'')+'</span><span>- '+brl(o.coupon.off)+'</span></div>';
     if(num(o.pixOff))h+='<div class="row"><span>Desconto</span><span>- '+brl(o.pixOff)+'</span></div>';
     if(num(o.cashUse))h+='<div class="row"><span>Cashback</span><span>- '+brl(o.cashUse)+'</span></div>';
     if(num(o.fee))h+='<div class="row"><span>Entrega</span><span>'+brl(o.fee)+'</span></div>';
     h+='<div class="row big"><span>TOTAL</span><span>'+brl(o.total)+'</span></div>';
-    h+='<div class="row"><span>Pagamento</span><span>'+esc(o.pay||'')+'</span></div>';
+    if(o.pays&&o.pays.length){o.pays.forEach(function(pp){if(num(pp.v))h+='<div class="row"><span>'+esc(pp.m)+'</span><span>'+brl(pp.v)+'</span></div>'});}
+    else h+='<div class="row"><span>Pagamento</span><span>'+esc(o.pay||'')+'</span></div>';
+    if(num(o.recebido))h+='<div class="row"><span>Recebido (dinheiro)</span><span>'+brl(o.recebido)+'</span></div>';
+    if(num(o.troco))h+='<div class="row"><span>Troco</span><span>'+brl(o.troco)+'</span></div>';
     h+='<hr><div class="ctr">Obrigado pela preferência!</div>';
     if(qr)h+='<img class="qr" src="'+qr+'" alt="QR do site">';
     h+='<div class="ctr">'+esc(url.replace(/^https?:\/\//,''))+'</div>';
