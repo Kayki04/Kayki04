@@ -6679,7 +6679,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     return 'nv';
   }
   function ordNext(o,s){
-    var deliv=o.mode==='Entrega',pickup=o.mode==='Retirada';
+    var deliv=/entrega/i.test(o.mode||''),pickup=/retir/i.test(o.mode||'');
     if(s==='Novo')return ['Confirmado','✅ Confirmar'];
     if(s==='Confirmado')return ['Em separação','📦 Separar'];
     if(s==='Em separação')return deliv?['Saiu para entrega','🚚 Saiu p/ entrega']:pickup?['Pronto para retirada','📦 Pronto p/ retirada']:['Entregue','✅ Concluir'];
@@ -6688,7 +6688,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     return null;
   }
   function ordBoardCard(o){
-    var s=ordStatus(o),a=o.addr,deliv=o.mode==='Entrega',done=s==='Entregue';
+    var s=ordStatus(o),a=o.addr,deliv=/entrega/i.test(o.mode||''),done=s==='Entregue';
     var sid=o.storeId||onlineStore(),multi=stores().length>1,did=esc(o.uid)+'|'+esc(o.id);
     var qtd=(o.items||[]).reduce(function(x,i){return x+num(i.q)},0),nx=ordNext(o,s);
     var its=(o.items||[]);
@@ -6712,6 +6712,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     h+='</div>';
     return h;
   }
+  function isDeliveryOrder(o){var m=String(o&&o.mode||'').toLowerCase();return m.indexOf('entrega')>-1||m.indexOf('retir')>-1;}
   function ordMatchQ(o,q){
     var s=String(q||'').toLowerCase().trim();if(!s)return true;
     var hay=[o.name,String(o.id),o.pay,o.mode];
@@ -6736,7 +6737,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     return h;
   }
   function aEntregasHtml(stFilter,q){
-    var all=allOrders().filter(function(o){return (o.mode==='Entrega'||o.mode==='Retirada')&&(!stFilter||(o.storeId||onlineStore())===stFilter)&&ordMatchQ(o,q)});
+    var all=allOrders().filter(function(o){return isDeliveryOrder(o)&&(!stFilter||(o.storeId||onlineStore())===stFilter)&&ordMatchQ(o,q)});
     var empty=q?'<div class="empty-card"><h2>Nada encontrado</h2><p class="muted">Nenhuma entrega bate com "'+esc(q)+'". Tente outro nome, número do pedido, endereço ou produto.</p></div>':'<div class="empty-card"><h2>Nenhuma entrega</h2><p class="muted">Pedidos de entrega e retirada — do balcão e do app — aparecem aqui conforme forem criados.</p></div>';
     return ordBoard(all,empty,!!q);
   }
@@ -6797,7 +6798,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   async function quoteSetCancel(id){var q=byId(D.quotes,id);if(!q)return;try{await X.db.doc('quotes/'+id).set(Object.assign({},q,{status:'cancelado',upd:Date.now()}));toast('Orçamento cancelado')}catch(e){wfail(e)}}
   async function quoteDelete(id){try{await X.db.doc('quotes/'+id).delete();toast('Orçamento excluído')}catch(e){wfail(e)}}
   function aPedidos(m){
-    var delN=allOrders().filter(function(o){var s=ordStatus(o);return o.mode==='Entrega'&&s!=='Entregue'&&s!=='Cancelado'}).length;
+    var delN=allOrders().filter(function(o){var s=ordStatus(o);return isDeliveryOrder(o)&&s!=='Entregue'&&s!=='Cancelado'}).length;
     var quoN=(D.quotes||[]).filter(function(q){return q.status!=='cancelado'}).length;
     var seg=state.adm.ord,h='<div class="seg"><button data-act="seg" data-id="pedidos" aria-pressed="'+(seg==='pedidos')+'">Pedidos da loja</button><button data-act="seg" data-id="entregas" aria-pressed="'+(seg==='entregas')+'">Entregas'+(delN?' ('+delN+')':'')+'</button><button data-act="seg" data-id="orcamentos" aria-pressed="'+(seg==='orcamentos')+'">Orçamentos'+(quoN?' ('+quoN+')':'')+'</button><button data-act="seg" data-id="agenda" aria-pressed="'+(seg==='agenda')+'">Banho e tosa</button><button data-act="seg" data-id="rec" aria-pressed="'+(seg==='rec')+'">Recompras'+(recDue().length?' ('+recDue().length+')':'')+'</button></div>';
     var plReq=D.orders.filter(function(d){return d.pl&&d.pl.id});
@@ -6822,7 +6823,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     if(seg==='orcamentos'){m.innerHTML=h+aOrcamentosHtml();return}
     if(seg==='rec'){m.innerHTML=h+aRecHtml();return}
     if(seg==='pedidos'){
-      var list=allOrders().filter(function(o){return o.mode!=='Entrega'&&o.mode!=='Retirada'});
+      var list=allOrders().filter(function(o){return !isDeliveryOrder(o)});
       h+=ordBoard(list,'<div class="empty-card"><h2>Nenhum pedido aqui</h2><p class="muted">Pedidos de <b>entrega</b> e <b>retirada</b> ficam na aba <b>Entregas</b>. Esta lista mostra os demais pedidos (balcão).</p></div>');
       m.innerHTML=h;return;
     }
@@ -7770,7 +7771,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     tblNewRec:function(){openTable(false)},
     svcEdit:function(id){openService(id)},
     svcOn:async function(id){var s=byId(D.services,id);if(!s)return;try{await X.db.doc('services/'+id).update({active:s.active===false})}catch(e){wfail(e)}},
-    seg:function(id){state.adm.ord=id;renderAdmin()},
+    seg:function(id){state.adm.ord=id;state.adm.ordQ='';renderAdmin()},
     rdays:function(id){state.adm.rd=+id;renderAdmin()},
     expProd:function(){exportCsv()},
     expOrd:function(){var days=state.adm.rd||30,R=repData(days),L=[csvLine(['Pedido','Data','Cliente','Situação','Recebimento','Pagamento','Itens','Subtotal','Cupom','Desconto Pix','Cashback','Entrega','Total'])];
