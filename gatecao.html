@@ -5280,8 +5280,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       '<div class="two"><label class="fld">Valor total (R$)<input class="in" id="mbPrice" inputmode="decimal" value="'+esc(A.price!==''?String(A.price).replace('.',','):'')+'" placeholder="Preço combinado"></label><span></span></div>'+
       '<label class="fld">Observações<input class="in" id="mbObs" value="'+esc(A.obs)+'" placeholder="Ex.: tosa na máquina 2"></label>'+
       '<button class="primary" id="mbAgSave">Agendar</button>'+
-      '<button class="btn wa" id="mbAgQuote" style="margin-top:8px">💬 Enviar orçamento no WhatsApp</button>'+
-      '<p class="hint" style="margin:6px 0 0">O orçamento envia o serviço e o valor sem reservar horário. Ao agendar, você também pode enviar a confirmação pelo WhatsApp.</p></div>';
+      '<div class="two" style="margin-top:8px"><button class="btn wa" id="mbAgQuote">💬 Orçamento no WhatsApp</button><button class="btn line" id="mbAgQuoteSave">💾 Salvar orçamento</button></div>'+
+      '<p class="hint" style="margin:6px 0 0">O orçamento envia/guarda o serviço e o valor sem reservar horário. Os salvos ficam em Pedidos › Orçamentos. Ao agendar, você também pode enviar a confirmação pelo WhatsApp.</p></div>';
     return h;
   }
   function mbSlotOpts(day,sel){
@@ -5312,6 +5312,20 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       var price=num(A.price)||suggest()||mainPrice(main,pet0()).price;
       var ph=A.cust?A.cust.phone:'';
       openWaShare(ph,agQuoteMsg(($('#mbPet').value||'').trim(),names,r2(price),A.day,A.slot));
+    };
+    var qsb=$('#mbAgQuoteSave');if(qsb)qsb.onclick=async function(){
+      grab();var main=byId(D.services,A.svc);
+      if(!main){toast('Escolha o serviço principal para orçar');return}
+      var names=[main.name].concat(effExtras().map(function(id){return byId(D.services,id).name}));
+      var price=r2(num(A.price)||suggest()||mainPrice(main,pet0()).price);
+      var pet=($('#mbPet').value||'').trim();
+      var qid='q'+Date.now(),qrec={id:qid,ts:Date.now(),upd:Date.now(),kind:'banho',
+        name:(A.cust?A.cust.name:(pet?('Banho · '+pet):'Orçamento de banho e tosa')),
+        cust:A.cust?{id:A.cust.id,name:A.cust.name,phone:A.cust.phone||'',pets:A.cust.pets||[]}:null,
+        mode:'Banho e tosa',pay:'',items:[{id:'banho',n:names.join(' + '),q:1,p:price,t:price}],total:price,
+        pet:pet,petKind:A.kind,svc:A.svc,extras:effExtras(),weight:A.weight,coat:A.coat,breed:($('#mbBreed').value||'').trim(),day:A.day,slot:A.slot,status:'aberto'};
+      this.disabled=true;
+      try{await X.db.doc('quotes/'+qid).set(qrec);toast('Orçamento salvo em Orçamentos')}catch(e){this.disabled=false;wfail(e)}
     };
     $('#mbAgSave').onclick=async function(){
       grab();A.day=$('#mbDay').value;A.slot=$('#mbSlot').value;
@@ -6969,12 +6983,14 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     if(!L.length)return h+'<div class="empty-card"><h2>Nenhum orçamento</h2><p class="muted">No Balcão, monte os itens e toque em "Salvar como orçamento".</p></div>';
     L.forEach(function(q){
       var canceled=q.status==='cancelado',qtd=(q.items||[]).reduce(function(x,i){return x+num(i.q)},0);
-      h+='<div class="acard'+(canceled?' off':'')+'"><div class="rowtight"><b>'+esc(q.name||'Orçamento')+' · #'+esc(String(q.id).slice(-5))+'</b><span class="st '+(canceled?'bad':'info')+'">'+(canceled?'Cancelado':'Aberto')+'</span></div>'+
+      var isBanho=q.kind==='banho';
+      h+='<div class="acard'+(canceled?' off':'')+'"><div class="rowtight"><b>'+esc(q.name||'Orçamento')+' · #'+esc(String(q.id).slice(-5))+'</b><span>'+(isBanho?'<span class="st warn" style="margin-right:4px">Banho e tosa</span>':'')+'<span class="st '+(canceled?'bad':'info')+'">'+(canceled?'Cancelado':'Aberto')+'</span></span></div>'+
         '<div class="items">'+(q.items||[]).map(function(i){return '<div class="rowtight"><span>'+num(i.q)+' x '+esc(i.n)+'</span><span>'+brl(itemTotal(i))+'</span></div>'}).join('')+'</div>'+
         (q.addr&&q.addr.addr?'<div class="muted">Entregar em: '+esc(q.addr.addr)+(q.addr.bairro?', '+esc(q.addr.bairro):'')+'</div>':'')+
         '<div class="rowtight"><span class="muted">'+fmtTs(q.upd||q.ts)+' · '+esc(q.mode||'')+' · '+esc(q.pay||'')+(q.cust&&q.cust.phone?' · '+esc(fmtPhone(q.cust.phone)):'')+'</span><b>'+brl(q.total)+'</b></div>'+
         (canceled?'<div class="rowtight" style="gap:8px;flex-wrap:wrap;justify-content:flex-start"><button class="mini danger" data-act="quoteDel" data-id="'+esc(q.id)+'">Excluir</button></div>'
-        :'<div class="rowtight" style="gap:8px;flex-wrap:wrap;justify-content:flex-start;margin-top:4px"><button class="btn" data-act="quoteFin" data-id="'+esc(q.id)+'">Finalizar venda</button><button class="mini" data-act="quoteEdit" data-id="'+esc(q.id)+'">✏️ Editar</button><button class="mini" data-act="quotePrint" data-id="'+esc(q.id)+'">🖨️ Imprimir</button><a class="mini" style="text-decoration:none" href="'+esc(quoteWa(q))+'" target="_blank" rel="noopener">📱 WhatsApp</a><button class="mini danger" data-act="quoteCancel" data-id="'+esc(q.id)+'">Cancelar</button></div>')+
+        :(isBanho?'<div class="rowtight" style="gap:8px;flex-wrap:wrap;justify-content:flex-start;margin-top:4px"><button class="btn" data-act="quoteBanho" data-id="'+esc(q.id)+'">📅 Agendar</button><button class="mini" data-act="quotePrint" data-id="'+esc(q.id)+'">🖨️ Imprimir</button><a class="mini" style="text-decoration:none" href="'+esc(quoteWa(q))+'" target="_blank" rel="noopener">📱 WhatsApp</a><button class="mini danger" data-act="quoteCancel" data-id="'+esc(q.id)+'">Cancelar</button></div>'
+        :'<div class="rowtight" style="gap:8px;flex-wrap:wrap;justify-content:flex-start;margin-top:4px"><button class="btn" data-act="quoteFin" data-id="'+esc(q.id)+'">Finalizar venda</button><button class="mini" data-act="quoteEdit" data-id="'+esc(q.id)+'">✏️ Editar</button><button class="mini" data-act="quotePrint" data-id="'+esc(q.id)+'">🖨️ Imprimir</button><a class="mini" style="text-decoration:none" href="'+esc(quoteWa(q))+'" target="_blank" rel="noopener">📱 WhatsApp</a><button class="mini danger" data-act="quoteCancel" data-id="'+esc(q.id)+'">Cancelar</button></div>'))+
         '</div>';
     });
     return h;
@@ -7001,6 +7017,12 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     MB.mode=q.mode||'Balcão';MB.pay=q.pay||'Dinheiro';MB.cust=q.cust||null;MB.addr=q.addr?Object.assign({},q.addr):{};
     MB.tab='venda';state.adm.tab='balcao';renderAdmin();
     toast('Orçamento aberto para edição no Balcão');
+  }
+  function quoteBanho(id){
+    var q=byId(D.quotes,id);if(!q)return;
+    MB.ag={pet:q.pet||'',tutor:(q.cust&&q.cust.name)||'',kind:q.petKind||'Cachorro',svc:q.svc||'',day:q.day||todayStr(),slot:q.slot||'',price:q.total!=null?String(q.total):'',obs:'',weight:q.weight||'',coat:q.coat||'',breed:q.breed||'',extras:(q.extras||[]).slice(),cust:q.cust||null,fromQuote:q.id};
+    MB.fromCaixa=true;MB.tab='banho';state.adm.tab='balcao';renderAdmin();
+    toast('Orçamento aberto para agendar');
   }
   async function finalizeQuote(id){
     var q=byId(D.quotes,id);if(!q)return;
@@ -7922,6 +7944,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     quoteNew:function(){MB.quoteId=null;MB.items={};MB.price={};MB.cust=null;MB.addr={};MB.tab='venda';state.adm.tab='balcao';renderAdmin()},
     quoteFin:function(id){finalizeQuote(id)},
     quoteEdit:function(id){quoteEdit(id)},
+    quoteBanho:function(id){quoteBanho(id)},
     quotePrint:function(id){printQuote(id)},
     quoteCancel:function(id,el){if(el&&el.getAttribute&&el.getAttribute('data-sure')!=='1'){el.setAttribute('data-sure','1');el.textContent='Confirmar';return}quoteSetCancel(id)},
     quoteDel:function(id,el){if(el&&el.getAttribute&&el.getAttribute('data-sure')!=='1'){el.setAttribute('data-sure','1');el.textContent='Confirmar exclusão';return}quoteDelete(id)},
