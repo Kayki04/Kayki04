@@ -6852,7 +6852,13 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     h+='</div>';
     return h;
   }
-  function isDeliveryOrder(o){var m=String(o&&o.mode||'').toLowerCase();return m.indexOf('entrega')>-1||m.indexOf('retir')>-1;}
+  function isDeliveryOrder(o){var m=String(o&&o.mode||'').toLowerCase();return m.indexOf('entrega')>-1;}
+  function lojaModeKey(o){var m=String(o&&o.mode||'').toLowerCase();return m.indexOf('retir')>-1?'retirada':m.indexOf('balc')>-1?'balcao':'outros'}
+  function aLojaHtml(q,f){
+    var all=allOrders().filter(function(o){return !isDeliveryOrder(o)&&(!f||f==='todos'||lojaModeKey(o)===f)&&ordMatchQ(o,q)});
+    var empty=q?'<div class="empty-card"><h2>Nada encontrado</h2><p class="muted">Nenhum pedido da loja bate com "'+esc(q)+'". Tente outro nome, número do pedido ou produto.</p></div>':'<div class="empty-card"><h2>Nenhum pedido da loja</h2><p class="muted">Vendas no balcão e pedidos para retirar na loja aparecem aqui. Pedidos de <b>entrega</b> ficam só na aba <b>Entregas</b>.</p></div>';
+    return ordBoard(all,empty,!!q);
+  }
   function ordMatchQ(o,q){
     var s=String(q||'').toLowerCase().trim();if(!s)return true;
     var hay=[o.name,String(o.id),o.pay,o.mode];
@@ -6878,7 +6884,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   }
   function aEntregasHtml(stFilter,q){
     var all=allOrders().filter(function(o){return isDeliveryOrder(o)&&(!stFilter||(o.storeId||onlineStore())===stFilter)&&ordMatchQ(o,q)});
-    var empty=q?'<div class="empty-card"><h2>Nada encontrado</h2><p class="muted">Nenhuma entrega bate com "'+esc(q)+'". Tente outro nome, número do pedido, endereço ou produto.</p></div>':'<div class="empty-card"><h2>Nenhuma entrega</h2><p class="muted">Pedidos de entrega e retirada — do balcão e do app — aparecem aqui conforme forem criados.</p></div>';
+    var empty=q?'<div class="empty-card"><h2>Nada encontrado</h2><p class="muted">Nenhuma entrega bate com "'+esc(q)+'". Tente outro nome, número do pedido, endereço ou produto.</p></div>':'<div class="empty-card"><h2>Nenhuma entrega</h2><p class="muted">Pedidos de entrega — do balcão e do app — aparecem aqui conforme forem criados. Retiradas na loja ficam em Pedidos da loja.</p></div>';
     return ordBoard(all,empty,!!q);
   }
   function quoteWa(q){
@@ -6940,7 +6946,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   function aPedidos(m){
     var delN=allOrders().filter(function(o){var s=ordStatus(o);return isDeliveryOrder(o)&&s!=='Entregue'&&s!=='Cancelado'}).length;
     var quoN=(D.quotes||[]).filter(function(q){return q.status!=='cancelado'}).length;
-    var seg=state.adm.ord,h='<div class="seg"><button data-act="seg" data-id="pedidos" aria-pressed="'+(seg==='pedidos')+'">Pedidos da loja</button><button data-act="seg" data-id="entregas" aria-pressed="'+(seg==='entregas')+'">Entregas'+(delN?' ('+delN+')':'')+'</button><button data-act="seg" data-id="orcamentos" aria-pressed="'+(seg==='orcamentos')+'">Orçamentos'+(quoN?' ('+quoN+')':'')+'</button><button data-act="seg" data-id="agenda" aria-pressed="'+(seg==='agenda')+'">Banho e tosa</button><button data-act="seg" data-id="rec" aria-pressed="'+(seg==='rec')+'">Recompras'+(recDue().length?' ('+recDue().length+')':'')+'</button></div>';
+    var lojaN=allOrders().filter(function(o){var s=ordStatus(o);return !isDeliveryOrder(o)&&s!=='Entregue'&&s!=='Cancelado'}).length;
+    var seg=state.adm.ord,h='<div class="seg"><button data-act="seg" data-id="pedidos" aria-pressed="'+(seg==='pedidos')+'">Pedidos da loja'+(lojaN?' ('+lojaN+')':'')+'</button><button data-act="seg" data-id="entregas" aria-pressed="'+(seg==='entregas')+'">Entregas'+(delN?' ('+delN+')':'')+'</button><button data-act="seg" data-id="orcamentos" aria-pressed="'+(seg==='orcamentos')+'">Orçamentos'+(quoN?' ('+quoN+')':'')+'</button><button data-act="seg" data-id="agenda" aria-pressed="'+(seg==='agenda')+'">Banho e tosa</button><button data-act="seg" data-id="rec" aria-pressed="'+(seg==='rec')+'">Recompras'+(recDue().length?' ('+recDue().length+')':'')+'</button></div>';
     var plReq=D.orders.filter(function(d){return d.pl&&d.pl.id});
     h=h.replace('</div>','<button data-act="seg" data-id="planos" aria-pressed="'+(seg==='planos')+'">Planos'+(plReq.filter(function(d){return !D.status['plan_'+d.id]}).length?' ('+plReq.filter(function(d){return !D.status['plan_'+d.id]}).length+')':'')+'</button></div>');
     if(seg==='planos'){
@@ -6963,9 +6970,15 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     if(seg==='orcamentos'){m.innerHTML=h+aOrcamentosHtml();return}
     if(seg==='rec'){m.innerHTML=h+aRecHtml();return}
     if(seg==='pedidos'){
-      var list=allOrders().filter(function(o){return !isDeliveryOrder(o)});
-      h+=ordBoard(list,'<div class="empty-card"><h2>Nenhum pedido aqui</h2><p class="muted">Pedidos de <b>entrega</b> e <b>retirada</b> ficam na aba <b>Entregas</b>. Esta lista mostra os demais pedidos (balcão).</p></div>');
-      m.innerHTML=h;return;
+      var lq=state.adm.ordQ||'',lf=state.adm.lojaF||'todos';
+      h+='<div class="chips" style="margin-top:4px">'+[['todos','Todos'],['balcao','Balcão'],['retirada','Retirada na loja']].map(function(c){return '<button class="chip" data-lojaf="'+c[0]+'" aria-pressed="'+(lf===c[0])+'">'+c[1]+'</button>'}).join('')+'</div>';
+      h+='<label class="fld" style="margin-top:4px">Buscar pedido da loja<input class="in" id="ordSearch" placeholder="🔎 cliente, nº do pedido, telefone ou produto" value="'+esc(lq)+'">'+(lq?'<button class="mini" id="ordQclear" style="justify-self:start;margin-top:4px">✕ limpar busca</button>':'')+'</label>';
+      h+='<div id="ordBoardWrap">'+aLojaHtml(lq,lf)+'</div>';
+      m.innerHTML=h;
+      var ls=$('#ordSearch');if(ls){ls.oninput=function(){state.adm.ordQ=this.value;var w=$('#ordBoardWrap');if(w)w.innerHTML=aLojaHtml(this.value,state.adm.lojaF||'todos')};ls.onfocus=function(){var v=this.value;this.value='';this.value=v};}
+      var lc=$('#ordQclear');if(lc)lc.onclick=function(){state.adm.ordQ='';renderAdmin()};
+      $$('[data-lojaf]').forEach(function(b){b.onclick=function(){state.adm.lojaF=b.getAttribute('data-lojaf');renderAdmin()}});
+      return;
     }
     if(seg!=='agenda'){m.innerHTML=h;return}
     {
@@ -9594,7 +9607,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   var ADM={known:null,booted:0};
   function admEvents(){
     var ev=[];
-    allOrders().forEach(function(o){ev.push({id:'o_'+o.id,ts:o.ts,title:(o.fromRec?'Pedido de recompra':'Novo pedido')+' · '+o.name,body:o.items.map(function(i){return i.q+' x '+i.n}).join(', ')+' · '+brl(o.total)+' · '+o.mode,tab:'pedidos',seg:'pedidos'})});
+    allOrders().forEach(function(o){ev.push({id:'o_'+o.id,ts:o.ts,title:(o.fromRec?'Pedido de recompra':'Novo pedido')+' · '+o.name,body:o.items.map(function(i){return i.q+' x '+i.n}).join(', ')+' · '+brl(o.total)+' · '+o.mode,tab:'pedidos',seg:isDeliveryOrder(o)?'entregas':'pedidos'})});
     allAppts().forEach(function(a){
       ev.push({id:'a_'+a.id,ts:a.ts,title:'Novo agendamento · '+a.pet,body:a.svc+' · '+fmtDay(a.day)+' às '+a.slot+(a.lt?' · leva e traz':''),tab:'pedidos',seg:'agenda'});
       if(a.canceled)ev.push({id:'c_'+a.id,ts:a.cancelTs||a.ts,title:'Agendamento cancelado · '+a.pet,body:a.svc+' · '+fmtDay(a.day)+' às '+a.slot+' (cancelado pelo cliente)',tab:'pedidos',seg:'agenda'});
