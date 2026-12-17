@@ -4961,19 +4961,19 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       '<button class="primary" id="cxAbrir" style="max-width:320px;margin:10px auto 0">Abrir caixa</button></div>';
   }
   function aBalcao(m){
-    var openCx=caixaOf(mbStore());
-    var h='<div class="seg"><button data-act="mbTab" data-id="pdv" aria-pressed="'+(MB.tab==='pdv')+'">🛒 PDV</button><button data-act="mbTab" data-id="venda" aria-pressed="'+(MB.tab==='venda')+'">Venda manual</button><button data-act="mbTab" data-id="banho" aria-pressed="'+(MB.tab==='banho')+'">Agendar banho e tosa</button></div>';
+    if(MB.tab==='pdv')MB.tab='venda';
+    var h='<div class="seg"><button data-act="mbTab" data-id="venda" aria-pressed="'+(MB.tab==='venda')+'">Venda manual</button><button data-act="mbTab" data-id="banho" aria-pressed="'+(MB.tab==='banho')+'">Agendar banho e tosa</button></div>';
     if(stores().length>1){h+='<div class="acard" style="border-color:var(--brand);padding:10px">'+(isStaffRole()?'<div class="rowtight" style="margin-bottom:6px"><b>Logado: '+esc((X.staff&&X.staff.name)||'Equipe')+'</b><span class="st info">'+esc(roleLabel(X.role))+'</span></div>':'')+'<label class="fld" style="margin:0">Loja que você está atendendo<select class="in" id="mbStore">'+stores().map(function(s){return '<option value="'+esc(s.id)+'"'+(mbStore()===s.id?' selected':'')+'>'+esc(s.name)+'</option>'}).join('')+'</select></label></div>';}
     if(MB.tab==='banho'){m.innerHTML=h+mbBanhoHtml();var mbst0=$('#mbStore');if(mbst0)mbst0.onchange=function(){MB.store=this.value;renderAdmin()};mbBanhoBind();return}
-    if(!openCx){m.innerHTML=h+caixaFechadoHtml();var mbst1=$('#mbStore');if(mbst1)mbst1.onchange=function(){MB.store=this.value;renderAdmin()};bindCaixaAbrir();return}
-    h+=caixaBarHtml(openCx);
-    if(MB.tab==='pdv'){m.innerHTML=h+aPdvHtml();bindCaixaBar();bindMbStore();aPdvBind();return}
+    h+='<div class="rowtight" style="margin:2px 0 6px;justify-content:flex-end"><button class="mini" data-act="caixaFechar">🔒 Fechamento de caixa</button></div>';
     if(MB.quoteId){h+='<div class="acard" style="border-color:var(--accent)"><div class="rowtight"><b>✏️ Editando orçamento #'+esc(String(MB.quoteId).slice(-5))+'</b><button class="mini" id="mbQuoteCancelEdit">Sair da edição</button></div><p class="hint" style="margin:0">Altere os itens, o cliente ou a forma de entrega. Você pode salvar as alterações ou finalizar a venda.</p></div>';}
     h+='<div class="acard"><b>Nova venda no balcão</b><p class="hint">Retaguarda: você vê o custo, o preço de venda e o lucro de cada item. Ao registrar, o estoque é baixado e a venda entra nos relatórios.</p>'+
       '<label class="fld">Buscar produto<div style="position:relative"><input class="in" id="mbQ" placeholder="Nome ou código do produto" autocomplete="off" style="padding-right:46px"><button id="mbScan" class="scanbtn" type="button" aria-label="Ler código de barras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/><path d="M6 8v8M9.5 8v8M13 8v8M18 8v8" stroke-width="1.6"/></svg></button></div></label><div class="mbres" id="mbRes" hidden></div></div>';
     h+='<div class="acard"><b>Itens da venda</b><div class="gridwrap" id="mbCart" style="border:0"></div><div id="mbTot"></div></div>';
     h+='<div class="acard"><b>Cliente</b><p class="hint" style="margin:0">Busque um cliente cadastrado ou cadastre na hora. Sem cliente, a venda é avulsa.</p><div id="mbCustBox"></div></div>';
+    var _vops=operOptions();
     h+='<div class="acard">'+
+      '<label class="fld">Vendedor <small class="muted" style="font-weight:600">(quem fez a venda)</small><input class="in" id="mbVend" list="mbVendList" value="'+esc(operName())+'" placeholder="Nome do vendedor"><datalist id="mbVendList">'+_vops.map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist></label>'+
       '<div class="two"><label class="fld">Pagamento<select class="in" id="mbPay">'+opts(['Dinheiro','Pix','Cartão de débito','Cartão de crédito'],MB.pay)+'</select></label>'+
       '<label class="fld">Como entregar<select class="in" id="mbMode">'+opts(['Balcão','Entrega'],MB.mode)+'</select></label></div>'+
       '<label class="fld" id="mbParcWrap"'+(isCreditPay(MB.pay)?'':' hidden')+'>Parcelamento<select class="in" id="mbParc">'+[1,2,3].map(function(n){return '<option value="'+n+'"'+(num(MB.parcelas)===n?' selected':'')+'>'+(n===1?'À vista (1x)':n+'x sem juros')+'</option>'}).join('')+'</select></label>'+
@@ -5005,7 +5005,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     });
     $('#mbPay').onchange=function(){MB.pay=this.value;var w=$('#mbParcWrap');if(w){if(isCreditPay(this.value))w.removeAttribute('hidden');else{w.setAttribute('hidden','');MB.parcelas=1}}mbPayExtra()};
     var mbpc=$('#mbParc');if(mbpc)mbpc.onchange=function(){MB.parcelas=Math.max(1,Math.min(3,num(this.value)||1))};
-    bindMbStore();bindCaixaBar();
+    bindMbStore();
+    var mbvd=$('#mbVend');if(mbvd)mbvd.oninput=function(){MB.oper=this.value};
     $('#mbMode').onchange=function(){MB.mode=this.value;mbAddrRender()};
     $('#mbSave').onclick=mbRegister;
     $('#mbQuote').onclick=mbSaveQuote;
@@ -5038,26 +5039,35 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       await X.db.doc('caixa/'+cx.id).update({movs:movs});toast(tipo==='sangria'?'Sangria registrada':'Suprimento registrado');renderAdmin();
     }catch(e){wfail(e)}
   }
+  function dayFechamento(sid){
+    var start=new Date();start.setHours(0,0,0,0);var t0=start.getTime();
+    var ords=allOrders().filter(function(o){return o.manual&&(o.storeId||primaryStore())===sid&&num(o.ts)>=t0&&ordStatus(o)!=='Cancelado'});
+    var byForm={dinheiro:0,pix:0,debito:0,credito:0,outro:0},total=0,n=0;
+    ords.forEach(function(o){n++;payGroupOf(o).forEach(function(p){byForm[payKind(p.m)]=r2((byForm[payKind(p.m)]||0)+num(p.v))});total=r2(total+num(o.total))});
+    return {byForm:byForm,total:r2(total),n:n};
+  }
   function openFechamento(){
-    var cx=caixaOf(mbStore());if(!cx){toast('Nenhum caixa aberto');return}
-    var s=caixaSummary(cx);
+    var sid=mbStore(),s=dayFechamento(sid);
     var rows=['dinheiro','pix','debito','credito','outro'].filter(function(k){return s.byForm[k]>0||k==='dinheiro'}).map(function(k){return '<div class="row"><span>'+PAYK_LBL[k]+'</span><b>'+brl(s.byForm[k])+'</b></div>'}).join('');
-    var html='<div class="mpcard" style="max-width:420px"><div class="mphd"><b>Fechar caixa · '+esc(storeName(cx.storeId))+'</b><button class="ghost" id="mpX">Fechar</button></div>'+
-      '<div class="small muted">Aberto '+fmtTs(cx.openedTs)+(cx.openedBy?' por '+esc(cx.openedBy):'')+' · '+s.n+' venda'+(s.n===1?'':'s')+'</div>'+
+    var html='<div class="mpcard" style="max-width:420px"><div class="mphd"><b>🔒 Fechamento de caixa'+(stores().length>1?' · '+esc(storeName(sid)):'')+'</b><button class="ghost" id="mpX">Fechar</button></div>'+
+      '<div class="small muted">Vendas de hoje no balcão · '+s.n+' venda'+(s.n===1?'':'s')+'</div>'+
       '<div class="mbtot" style="margin-top:8px">'+rows+'<div class="row grand"><span>Total vendido</span><b>'+brl(s.total)+'</b></div></div>'+
-      '<div class="mbtot" style="margin-top:8px"><div class="row"><span>Fundo de troco</span><b>'+brl(cx.fundo)+'</b></div>'+(s.sup?'<div class="row"><span>Suprimentos</span><b>+ '+brl(s.sup)+'</b></div>':'')+(s.sang?'<div class="row"><span>Sangrias</span><b>− '+brl(s.sang)+'</b></div>':'')+'<div class="row"><span>Vendas em dinheiro</span><b>+ '+brl(s.byForm.dinheiro)+'</b></div><div class="row grand"><span>Esperado na gaveta</span><b>'+brl(s.espDinheiro)+'</b></div></div>'+
-      '<label class="fld" style="margin-top:8px">Dinheiro contado na gaveta (R$)<input class="in" id="cxContado" inputmode="decimal" placeholder="0,00"></label>'+
-      '<div class="mbtot"><div class="row grand"><span>Diferença</span><span id="cxDif"><span class="muted">informe o contado</span></span></div></div>'+
+      '<label class="fld" style="margin-top:8px">Fundo de troco inicial (R$)<input class="in" id="cxFundo" inputmode="decimal" placeholder="0,00"></label>'+
+      '<label class="fld">Dinheiro contado na gaveta (R$)<input class="in" id="cxContado" inputmode="decimal" placeholder="0,00"></label>'+
+      '<div class="mbtot"><div class="row"><span>Esperado em dinheiro</span><b id="cxEsp">'+brl(s.byForm.dinheiro)+'</b></div><div class="row grand"><span>Diferença</span><span id="cxDif"><span class="muted" style="font-size:13px;font-weight:400">informe o contado</span></span></div></div>'+
       '<label class="fld">Observação<input class="in" id="cxObs" placeholder="opcional (ex.: sobra devolvida)"></label>'+
-      '<button class="primary" id="cxConfirm">🔒 Fechar caixa</button><button class="ghost" id="cxCancel" style="margin-top:4px">Voltar</button></div>';
+      '<button class="primary" id="cxConfirm">🔒 Registrar fechamento</button><button class="ghost" id="cxCancel" style="margin-top:4px">Voltar</button></div>';
     mpBox(html);
     var x=$('#mpX');if(x)x.onclick=mpClose;var cc=$('#cxCancel');if(cc)cc.onclick=mpClose;
-    var ci=$('#cxContado');if(ci)ci.oninput=function(){var cont=num(this.value),dif=r2(cont-s.espDinheiro),d=$('#cxDif');if(d)d.innerHTML=this.value===''?'<span class="muted">informe o contado</span>':(dif===0?'<b class="lucpos">Caixa bateu ✓</b>':dif<0?'<b class="lucneg">Falta '+brl(-dif)+'</b>':'<b class="lucpos">Sobra '+brl(dif)+'</b>')};
+    function esp(){return r2(num(($('#cxFundo')||{}).value)+s.byForm.dinheiro)}
+    function refresh(){var e=esp(),ee=$('#cxEsp');if(ee)ee.textContent=brl(e);var cv=($('#cxContado')||{}).value,cont=num(cv),dif=r2(cont-e),d=$('#cxDif');if(d)d.innerHTML=cv===''||cv==null?'<span class="muted" style="font-size:13px;font-weight:400">informe o contado</span>':(dif===0?'<b class="lucpos">Caixa bateu ✓</b>':dif<0?'<b class="lucneg">Falta '+brl(-dif)+'</b>':'<b class="lucpos">Sobra '+brl(dif)+'</b>')}
+    var ff=$('#cxFundo');if(ff)ff.oninput=refresh;var ci=$('#cxContado');if(ci)ci.oninput=refresh;
     var cf=$('#cxConfirm');if(cf)cf.onclick=async function(){this.disabled=true;try{
-      var cont=num(($('#cxContado')||{}).value),obs=(($('#cxObs')||{}).value||'').trim().slice(0,160);
-      await X.db.doc('caixa/'+cx.id).update({status:'fechado',closedBy:operName()||'',closedTs:Date.now(),contado:r2(cont),dif:r2(cont-s.espDinheiro),obs:obs,resumo:s.byForm,totalVendido:s.total});
-      mpClose();toast('Caixa fechado');renderAdmin();
-    }catch(e){this.disabled=false;wfail(e)}};
+      var fundo=num(($('#cxFundo')||{}).value),cont=num(($('#cxContado')||{}).value),e=r2(fundo+s.byForm.dinheiro),obs=(($('#cxObs')||{}).value||'').trim().slice(0,160);
+      var id='cx'+Date.now();
+      await X.db.doc('caixa/'+id).set({id:id,storeId:sid,status:'fechado',fundo:r2(fundo),closedBy:operName()||'',closedTs:Date.now(),contado:r2(cont),esperado:e,dif:r2(cont-e),obs:obs,resumo:s.byForm,totalVendido:s.total,vendas:s.n});
+      mpClose();toast('Fechamento registrado');renderAdmin();
+    }catch(e2){this.disabled=false;wfail(e2)}};
   }
   /* ----- PDV (venda rápida) ----- */
   function pdvProducts(){
@@ -5184,8 +5194,6 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     $('#maPhone').oninput=function(){A.phone=this.value};
   }
   async function mbRegister(){
-    var _cx=caixaOf(mbStore());
-    if(!_cx){toast('Abra o caixa antes de registrar a venda');renderAdmin();return}
     var ids=Object.keys(MB.items).filter(function(k){return MB.items[k]>0});
     if(!ids.length){toast('Adicione ao menos um produto');return}
     var items=ids.map(mbItem);
@@ -5203,7 +5211,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     var _pays=null;
     if(MB.split){var _v2=Math.max(0,Math.min(sub,num(MB.val2)||0)),_v1=r2(sub-_v2),_lbl2=MB.pay2||'Pix';_pays=[{m:_payLbl,v:_v1},{m:_lbl2,v:_v2}];_payLbl=_payLbl+' + '+_lbl2;}
     var _cash=mbCashAmt(sub),_rec=num(MB.recebido)||0,_troco=(_cash>0&&_rec>0)?r2(_rec-_cash):0;
-    var o={id:'o'+Date.now(),ts:Date.now(),name:MB.cust?MB.cust.name:'Venda balcão',cpf:_cpf,mode:MB.mode,pay:_payLbl,pays:_pays,parcelas:_parc,recebido:(_cash>0&&_rec>0)?_rec:0,troco:_troco>0?_troco:0,addr:addr,sub:_disc>0?gross:sub,desconto:_disc>0?_disc:0,pixOff:0,fee:0,cashUse:0,total:sub,items:items,manual:true,storeId:mbStore(),caixaId:_cx.id,operador:operName()};
+    var o={id:'o'+Date.now(),ts:Date.now(),name:MB.cust?MB.cust.name:'Venda balcão',cpf:_cpf,mode:MB.mode,pay:_payLbl,pays:_pays,parcelas:_parc,recebido:(_cash>0&&_rec>0)?_rec:0,troco:_troco>0?_troco:0,addr:addr,sub:_disc>0?gross:sub,desconto:_disc>0?_disc:0,pixOff:0,fee:0,cashUse:0,total:sub,items:items,manual:true,storeId:mbStore(),operador:operName()};
     var _sb=$('#mbSave');if(_sb)_sb.disabled=true;
     try{
       var ref=X.db.doc('orders/'+uid),cs=await ref.get(),whole=cs.exists?cs.data():{},nx=Object.assign({},whole.o||{});nx[o.id]=o;
