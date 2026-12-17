@@ -4924,8 +4924,35 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       :('<label class="fld" style="margin:0"><span class="muted">Operador desta venda</span>'+(ops.length?('<select class="in" id="mbOper"><option value="">— selecione —</option>'+ops.map(function(n){return '<option'+(n===cur?' selected':'')+'>'+esc(n)+'</option>'}).join('')+'<option value="__free"'+(cur&&ops.indexOf(cur)<0?' selected':'')+'>Outro…</option></select>'):('<input class="in" id="mbOperTxt" placeholder="Nome de quem está vendendo" value="'+esc(cur)+'">'))+'</label>');
     return '<div class="acard" style="border-color:var(--brand)"><div class="rowtight"><b>🟢 Caixa aberto</b><button class="mini" data-act="caixaFechar">🔒 Fechar caixa</button></div>'+
       '<div class="small muted">Loja '+esc(storeName(cx.storeId))+' · aberto '+fmtTs(cx.openedTs)+(cx.openedBy?' por '+esc(cx.openedBy):'')+' · fundo '+brl(cx.fundo)+'</div>'+
-      '<div class="rowtight" style="gap:6px;justify-content:flex-start;flex-wrap:wrap;margin-top:4px"><button class="mini" data-act="caixaMov" data-id="suprimento">➕ Suprimento</button><button class="mini" data-act="caixaMov" data-id="sangria">➖ Sangria</button></div>'+
+      '<div class="rowtight" style="gap:6px;justify-content:flex-start;flex-wrap:wrap;margin-top:4px"><button class="mini" data-act="caixaMovBox">💰 Movimentar caixa</button></div>'+
       '<div style="margin-top:6px">'+operCtl+'</div></div>';
+  }
+  function openMovCaixa(){
+    var cx=caixaOf(mbStore());if(!cx){toast('Nenhum caixa aberto');return}
+    var movs=(cx.movs||[]).slice().reverse();
+    var hist=movs.length?('<div class="mbtot" style="margin-top:8px">'+movs.slice(0,8).map(function(mv){return '<div class="row"><span>'+(mv.t==='sangria'?'➖ Sangria':'➕ Suprimento')+(mv.note?' · '+esc(mv.note):'')+'</span><b class="'+(mv.t==='sangria'?'lucneg':'lucpos')+'">'+(mv.t==='sangria'?'− ':'+ ')+brl(mv.v)+'</b></div>'}).join('')+'</div>'):'<p class="hint" style="margin:6px 0 0">Nenhuma movimentação ainda.</p>';
+    var html='<div class="mpcard" style="max-width:400px"><div class="mphd"><b>💰 Movimentar caixa</b><button class="ghost" id="mpX">Fechar</button></div>'+
+      '<p class="hint" style="margin:0 0 6px">Suprimento coloca dinheiro no caixa (reforço de troco); sangria tira dinheiro do caixa (ex.: levar ao banco).</p>'+
+      '<div class="seg" style="margin-top:4px"><button id="mvSup" aria-pressed="true">➕ Suprimento</button><button id="mvSang" aria-pressed="false">➖ Sangria</button></div>'+
+      '<label class="fld" style="margin-top:8px">Valor (R$)<input class="in" id="mvVal" inputmode="decimal" placeholder="0,00"></label>'+
+      '<label class="fld">Observação<input class="in" id="mvNote" placeholder="opcional (ex.: troco, depósito)"></label>'+
+      '<button class="primary" id="mvSave">Registrar</button>'+hist+'</div>';
+    mpBox(html);
+    var tipo='suprimento';
+    var x=$('#mpX');if(x)x.onclick=mpClose;
+    var bs=$('#mvSup'),bg=$('#mvSang');
+    function setT(t){tipo=t;if(bs)bs.setAttribute('aria-pressed',t==='suprimento');if(bg)bg.setAttribute('aria-pressed',t==='sangria')}
+    if(bs)bs.onclick=function(){setT('suprimento')};if(bg)bg.onclick=function(){setT('sangria')};
+    var sv=$('#mvSave');if(sv)sv.onclick=async function(){
+      var v=num(String(($('#mvVal')||{}).value||'').replace(',','.'));
+      if(!(v>0)){toast('Informe o valor');return}
+      var note=String(($('#mvNote')||{}).value||'').trim().slice(0,120);
+      this.disabled=true;
+      try{var mv=(cx.movs||[]).concat([{t:tipo,v:r2(v),note:note,by:operName()||'',ts:Date.now()}]);
+        await X.db.doc('caixa/'+cx.id).update({movs:mv});
+        mpClose();toast(tipo==='sangria'?'Sangria registrada':'Suprimento registrado');renderAdmin();
+      }catch(e){this.disabled=false;wfail(e)}
+    };
   }
   function caixaFechadoHtml(){
     return '<div class="empty-card"><h2>🔒 Caixa fechado</h2><p class="muted">Para vender no balcão (venda manual ou PDV) é preciso abrir o caixa da loja '+esc(storeName(mbStore()))+'.</p>'+
@@ -5039,8 +5066,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   }
   function aPdvHtml(){
     var scan='<button id="pdvScan" class="scanbtn" type="button" aria-label="Ler código de barras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/><path d="M6 8v8M9.5 8v8M13 8v8M18 8v8" stroke-width="1.6"/></svg></button>';
-    var h='<div class="acard"><label class="fld" style="margin:0">Buscar ou bipar produto<div style="position:relative"><input class="in" id="pdvQ" placeholder="Nome ou código do produto" autocomplete="off" value="'+esc(MB.pdvQ||'')+'" style="padding-right:46px">'+scan+'</div></label></div>';
-    h+='<div class="acard"><b>Produtos</b><div class="pdvgrid" id="pdvGrid"></div></div>';
+    var h='<div class="acard"><label class="fld" style="margin:0">Buscar ou bipar produto<div style="position:relative"><input class="in" id="pdvQ" placeholder="Nome ou código do produto" autocomplete="off" style="padding-right:46px">'+scan+'</div></label><div class="mbres" id="pdvRes" hidden></div></div>';
     h+='<div class="acard"><b>Carrinho</b><div id="pdvCart"></div><div id="pdvTot"></div></div>';
     h+='<div class="acard"><b>Cliente (opcional)</b><p class="hint" style="margin:0">Informe o CPF/telefone para dar pontos, ou deixe em branco para venda avulsa.</p><div id="mbCustBox"></div></div>';
     h+='<div class="acard"><label class="fld">Pagamento<select class="in" id="mbPay">'+opts(['Dinheiro','Pix','Cartão de débito','Cartão de crédito'],MB.pay)+'</select></label>'+
@@ -5056,7 +5082,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   function pdvCartRender(){
     var c=$('#pdvCart'),t=$('#pdvTot');if(!c)return;
     var ids=Object.keys(MB.items).filter(function(k){return MB.items[k]>0});
-    if(!ids.length){c.innerHTML='<p class="hint" style="margin:0">Toque nos produtos acima para adicionar.</p>';t.innerHTML='';mbPayExtra();return}
+    if(!ids.length){c.innerHTML='<p class="hint" style="margin:0">Busque ou bipe um produto acima para adicionar.</p>';t.innerHTML='';mbPayExtra();return}
     var tot=0,rows='';
     ids.forEach(function(id){var p=byId(D.products,id);if(!p)return;var lt=itemTotal(mbItem(id));tot+=lt;
       rows+='<div class="pdvrow"><span class="nm">'+esc(pName(p))+'</span><div class="qc"><button class="mini" data-pdvdec="'+esc(id)+'">−</button><b>'+MB.items[id]+'</b><button class="mini" data-pdvinc="'+esc(id)+'">+</button></div><b class="lt">'+brl(lt)+'</b><button class="mini danger" data-pdvdel="'+esc(id)+'">✕</button></div>';
@@ -5065,17 +5091,19 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     t.innerHTML='<div class="mbtot"><div class="row grand"><span>Total</span><b>'+brl(r2(tot))+'</b></div></div>';
     mbPayExtra();
   }
+  function pdvAdd(id){var p=byId(D.products,id);if(!p)return;if(stockIn(p,mbStore())<=(MB.items[id]||0)){toast('Estoque insuficiente');return}MB.items[id]=(MB.items[id]||0)+1;pdvCartRender()}
   function aPdvBind(){
     bindMbStore();bindCaixaBar();
-    var q=$('#pdvQ');if(q)q.oninput=function(){MB.pdvQ=this.value;pdvGridRender()};
-    var sc=$('#pdvScan');if(sc)sc.onclick=function(){openScanner(function(code){var pp=prodByCode(code);if(pp){MB.items[pp.id]=(MB.items[pp.id]||0)+1;pdvGridRender();pdvCartRender();toast('Adicionado: '+pName(pp))}else toast('Nenhum produto com esse código')})};
-    var g=$('#pdvGrid');if(g)g.onclick=function(e){var b=e.target.closest('[data-pdvadd]');if(!b)return;var id=b.getAttribute('data-pdvadd');if(stockIn(byId(D.products,id),mbStore())<=(MB.items[id]||0)){toast('Estoque insuficiente');return}MB.items[id]=(MB.items[id]||0)+1;pdvGridRender();pdvCartRender()};
-    var c=$('#pdvCart');if(c)c.onclick=function(e){var b=e.target.closest('[data-pdvinc],[data-pdvdec],[data-pdvdel]');if(!b)return;var id=b.getAttribute('data-pdvinc')||b.getAttribute('data-pdvdec')||b.getAttribute('data-pdvdel');if(b.hasAttribute('data-pdvinc'))MB.items[id]=(MB.items[id]||0)+1;else if(b.hasAttribute('data-pdvdec'))MB.items[id]=Math.max(0,(MB.items[id]||0)-1);else{delete MB.items[id];delete MB.price[id]}if(!MB.items[id])delete MB.items[id];pdvGridRender();pdvCartRender()};
+    var q=$('#pdvQ'),res=$('#pdvRes');
+    if(q)q.oninput=function(){var v=this.value;if(!v.trim()){if(res)res.hidden=true;return}var list=prodSearch(v,12);if(res){res.hidden=false;res.innerHTML=list.length?list.map(function(p){return '<button data-pdvadd="'+esc(p.id)+'"><span>'+esc(pName(p))+'<br><span class="muted" style="font-size:12px">estoque '+stockIn(p,mbStore())+(stores().length>1?' ('+esc(storeName(mbStore()))+')':'')+'</span></span><span class="pz">'+brl(balcaoPrice(p))+'</span></button>'}).join(''):'<button disabled style="color:var(--muted)">Nenhum produto</button>'}};
+    if(res)res.onclick=function(e){var b=e.target.closest('[data-pdvadd]');if(!b)return;pdvAdd(b.getAttribute('data-pdvadd'));if(q){q.value='';q.focus()}res.hidden=true};
+    var sc=$('#pdvScan');if(sc)sc.onclick=function(){openScanner(function(code){var pp=prodByCode(code);if(pp){pdvAdd(pp.id);toast('Adicionado: '+pName(pp))}else toast('Nenhum produto com esse código')})};
+    var c=$('#pdvCart');if(c)c.onclick=function(e){var b=e.target.closest('[data-pdvinc],[data-pdvdec],[data-pdvdel]');if(!b)return;var id=b.getAttribute('data-pdvinc')||b.getAttribute('data-pdvdec')||b.getAttribute('data-pdvdel');if(b.hasAttribute('data-pdvinc'))MB.items[id]=(MB.items[id]||0)+1;else if(b.hasAttribute('data-pdvdec'))MB.items[id]=Math.max(0,(MB.items[id]||0)-1);else{delete MB.items[id];delete MB.price[id]}if(!MB.items[id])delete MB.items[id];pdvCartRender()};
     custPickerBind('mbCust',function(){return MB.cust},function(v){MB.cust=v},function(){});
     $('#mbPay').onchange=function(){MB.pay=this.value;var w=$('#mbParcWrap');if(w){if(isCreditPay(this.value))w.removeAttribute('hidden');else{w.setAttribute('hidden','');MB.parcelas=1}}mbPayExtra()};
     var pc=$('#mbParc');if(pc)pc.onchange=function(){MB.parcelas=Math.max(1,Math.min(3,num(this.value)||1))};
     $('#mbSave').onclick=function(){MB.mode='Balcão';MB.addr={};mbRegister()};
-    pdvGridRender();pdvCartRender();
+    pdvCartRender();
   }
   function mbTotalNow(){var ids=Object.keys(MB.items).filter(function(k){return MB.items[k]>0});return r2(ids.map(mbItem).reduce(function(a,i){return a+itemTotal(i)},0));}
   function mbCashAmt(total){
@@ -5084,7 +5112,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   }
   function mbTrocoRefresh(){
     var total=mbTotalNow(),cash=mbCashAmt(total),rec=num(MB.recebido)||0,troco=rec>0?r2(rec-cash):null,d=$('#mbTrocoDisp');
-    if(d)d.innerHTML=troco==null?'<span class="muted">informe o valor recebido</span>':(troco<0?'<b class="lucneg">Faltam '+brl(-troco)+'</b>':'<b class="lucpos">'+brl(troco)+'</b>');
+    if(d)d.innerHTML=troco==null?'<span class="muted" style="font-size:13px;font-weight:400">informe o valor pago</span>':(troco<0?'<b class="lucneg">Faltam '+brl(-troco)+'</b>':'<b class="lucpos">'+brl(troco)+'</b>');
   }
   function mbSplitRefresh(){
     var total=mbTotalNow(),v2=Math.max(0,Math.min(total,num(MB.val2)||0)),v1=r2(total-v2),a=$('#mbV1Disp'),b=$('#mbV2Disp');
@@ -5102,8 +5130,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     }
     var cash=mbCashAmt(total);
     if(cash>0){
-      h+='<label class="fld" style="margin-top:6px">Recebido em dinheiro (R$)<input class="in" id="mbRec" inputmode="decimal" value="'+esc(MB.recebido!=null&&MB.recebido!==''?String(MB.recebido).replace('.',','):'')+'" placeholder="'+esc(brl(cash).replace('R$ ',''))+'"></label>';
-      h+='<div class="small" style="margin:4px 2px 0">Troco: <span id="mbTrocoDisp"><span class="muted">informe o valor recebido</span></span></div>';
+      h+='<label class="fld" style="margin-top:6px">💵 Valor pago pelo cliente (R$)<input class="in" id="mbRec" inputmode="decimal" value="'+esc(MB.recebido!=null&&MB.recebido!==''?String(MB.recebido).replace('.',','):'')+'" placeholder="'+esc(brl(cash).replace('R$ ',''))+'"></label>';
+      h+='<div class="mbtot" style="margin-top:4px"><div class="row grand"><span>Troco</span><span id="mbTrocoDisp"><span class="muted" style="font-size:13px;font-weight:400">informe o valor pago</span></span></div></div>';
     }
     box.innerHTML=h;
     var sp=$('#mbSplit');if(sp)sp.onchange=function(){MB.split=this.checked;if(!MB.split){MB.pay2=null;MB.val2=''}mbPayExtra()};
@@ -7856,7 +7884,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     quoteDel:function(id,el){if(el&&el.getAttribute&&el.getAttribute('data-sure')!=='1'){el.setAttribute('data-sure','1');el.textContent='Confirmar exclusão';return}quoteDelete(id)},
     mbTab:function(id){MB.tab=id;renderAdmin()},
     caixaFechar:function(){openFechamento()},
-    caixaMov:function(id){caixaMov(id)},
+    caixaMovBox:function(){openMovCaixa()},
     layUp:function(id){var i=+id,L=state.adm.lay;if(L&&i>0){var t=L[i-1];L[i-1]=L[i];L[i]=t;renderAdmin()}},
     layDn:function(id){var i=+id,L=state.adm.lay;if(L&&i<L.length-1){var t=L[i+1];L[i+1]=L[i];L[i]=t;renderAdmin()}},
     layTog:function(id){var b=state.adm.lay&&state.adm.lay[+id];if(b){b.on=b.on===false;renderAdmin()}},
