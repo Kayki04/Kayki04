@@ -1005,20 +1005,20 @@ nav.bar button{font-size:10.5px;padding:7px 0;line-height:1.15;text-align:center
 @media print{
   body{visibility:hidden}
   #printSlip,#printSlip *{visibility:visible}
-  #printSlip{display:block;position:absolute;left:0;top:0;width:72mm;box-sizing:border-box;color:#000;background:#fff;font-family:'Arial','Helvetica',sans-serif;font-size:13px;font-weight:400;line-height:1.4;padding:0 2mm;word-break:break-word;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #printSlip{display:block;position:absolute;left:0;top:0;width:72mm;box-sizing:border-box;color:#000;background:#fff;font-family:'Arial','Helvetica',sans-serif;font-size:16px;font-weight:700;line-height:1.42;padding:0 2mm;word-break:break-word;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   @page{size:80mm auto;margin:3mm}
 }
-#printSlip{font-weight:400}
+#printSlip{font-weight:700}
 #printSlip .ph{text-align:center}
-#printSlip .ph b{font-size:22px;letter-spacing:.5px;font-weight:800}
-#printSlip .big{font-size:16px;font-weight:700}
-#printSlip hr{border:0;border-top:1.5px solid #000;margin:6px 0}
-#printSlip .it{display:flex;gap:8px;align-items:flex-start;margin:6px 0}
-#printSlip .it .bx{width:16px;height:16px;border:2px solid #000;border-radius:3px;flex:none;margin-top:1px}
-#printSlip .it .q{font-size:17px;font-weight:800;min-width:26px}
-#printSlip .it .nm{flex:1;font-size:14px;font-weight:600}
-#printSlip .row{display:flex;justify-content:space-between;gap:10px;margin:2px 0}
-#printSlip .mut{font-size:12px;font-weight:400}
+#printSlip .ph b{font-size:24px;letter-spacing:.5px;font-weight:800}
+#printSlip .big{font-size:19px;font-weight:800}
+#printSlip hr{border:0;border-top:2px solid #000;margin:6px 0}
+#printSlip .it{display:flex;gap:8px;align-items:flex-start;margin:7px 0}
+#printSlip .it .bx{width:18px;height:18px;border:2.5px solid #000;border-radius:3px;flex:none;margin-top:1px}
+#printSlip .it .q{font-size:21px;font-weight:800;min-width:28px}
+#printSlip .it .nm{flex:1;font-size:16px;font-weight:700}
+#printSlip .row{display:flex;justify-content:space-between;gap:10px;margin:3px 0}
+#printSlip .mut{font-size:14px;font-weight:600}
 #printSlip .ctr{text-align:center}
 #printSlip .qr{display:block;margin:8px auto 4px;width:40mm;height:40mm;image-rendering:pixelated}
 #printSlip .fiscal{font-size:13px;font-weight:800;text-align:center;border:2px solid #000;padding:4px;margin:7px 0;letter-spacing:.5px}
@@ -4955,17 +4955,17 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   function mbPayExtra(){
     var box=$('#mbPayExtra');if(!box)return;
     var total=mbTotalNow(),h='';
-    h+='<label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:4px;font-weight:600"><input type="checkbox" id="mbSplit"'+(MB.split?' checked':'')+'> Dividir em 2 formas de pagamento</label>';
+    h+='<label style="display:flex;gap:8px;align-items:center;margin-top:6px;font-size:13px;color:var(--muted);cursor:pointer"><input type="checkbox" id="mbSplit" style="width:18px;height:18px;flex:none"'+(MB.split?' checked':'')+'> Dividir em 2 formas de pagamento</label>';
     if(MB.split){
       var v2=Math.max(0,Math.min(total,num(MB.val2)||0)),v1=r2(total-v2);
-      h+='<div class="two"><label class="fld">2ª forma<select class="in" id="mbPay2">'+opts(['Dinheiro','Pix','Cartão de débito','Cartão de crédito'],MB.pay2||'Pix')+'</select></label>'+
-         '<label class="fld">Valor na 2ª forma (R$)<input class="in" id="mbVal2" inputmode="decimal" value="'+esc(MB.val2!=null&&MB.val2!==''?String(MB.val2).replace('.',','):'')+'" placeholder="0,00"></label></div>';
-      h+='<div class="mbtot"><div class="row"><span>'+esc(MB.pay)+' (1ª)</span><b id="mbV1Disp">'+brl(v1)+'</b></div><div class="row"><span>'+esc(MB.pay2||'Pix')+' (2ª)</span><b id="mbV2Disp">'+brl(v2)+'</b></div></div>';
+      h+='<div class="two" style="margin-top:4px"><label class="fld">2ª forma<select class="in" id="mbPay2">'+opts(['Dinheiro','Pix','Cartão de débito','Cartão de crédito'],MB.pay2||'Pix')+'</select></label>'+
+         '<label class="fld">Valor na 2ª (R$)<input class="in" id="mbVal2" inputmode="decimal" value="'+esc(MB.val2!=null&&MB.val2!==''?String(MB.val2).replace('.',','):'')+'" placeholder="0,00"></label></div>';
+      h+='<div class="small muted" style="margin:2px 2px 0">'+esc(MB.pay)+': <b id="mbV1Disp">'+brl(v1)+'</b> · '+esc(MB.pay2||'Pix')+': <b id="mbV2Disp">'+brl(v2)+'</b></div>';
     }
     var cash=mbCashAmt(total);
     if(cash>0){
-      h+='<label class="fld" style="margin-top:4px">Valor recebido em dinheiro (R$)<input class="in" id="mbRec" inputmode="decimal" value="'+esc(MB.recebido!=null&&MB.recebido!==''?String(MB.recebido).replace('.',','):'')+'" placeholder="'+esc(brl(cash).replace('R$ ',''))+'"></label>';
-      h+='<div class="mbtot"><div class="row grand"><span>Troco</span><span id="mbTrocoDisp"><span class="muted">informe o valor recebido</span></span></div></div>';
+      h+='<label class="fld" style="margin-top:6px">Recebido em dinheiro (R$)<input class="in" id="mbRec" inputmode="decimal" value="'+esc(MB.recebido!=null&&MB.recebido!==''?String(MB.recebido).replace('.',','):'')+'" placeholder="'+esc(brl(cash).replace('R$ ',''))+'"></label>';
+      h+='<div class="small" style="margin:4px 2px 0">Troco: <span id="mbTrocoDisp"><span class="muted">informe o valor recebido</span></span></div>';
     }
     box.innerHTML=h;
     var sp=$('#mbSplit');if(sp)sp.onchange=function(){MB.split=this.checked;if(!MB.split){MB.pay2=null;MB.val2=''}mbPayExtra()};
