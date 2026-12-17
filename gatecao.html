@@ -5249,6 +5249,21 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     MB.items={};MB.price={};MB.cust=null;MB.addr={};MB.quoteId=null;
     state.adm.tab='pedidos';state.adm.ord='orcamentos';renderAdmin();
   }
+  function agSiteUrl(){var u=String(S('reciboUrl','')||'https://gatecao.com.br').trim();if(!/^https?:\/\//i.test(u))u='https://'+u;return u.replace(/^https?:\/\//,'')}
+  function openWaShare(ph,msg){var d=String(ph||'').replace(/\D/g,'');if(d&&d.length<=11)d='55'+d;var base=d&&d.length>=12?('https://wa.me/'+d):'https://wa.me/';try{window.open(base+'?text='+encodeURIComponent(msg),'_blank')}catch(e){}}
+  function agQuoteMsg(pet,names,price,day,slot){
+    return 'Olá! 🐾 Segue o orçamento de banho e tosa'+(pet?' para '+pet:'')+':\n'+names.map(function(n){return '• '+n}).join('\n')+'\n\nValor: '+brl(price)+(day&&slot?'\nSugestão de horário: '+fmtDay(day)+' às '+slot:'')+'\n\nQuer agendar? É só responder por aqui ou pelo nosso site '+agSiteUrl()+'. Gatecão Pet Shop 💛';
+  }
+  function agApptMsg(rec,tutor){
+    return 'Olá'+(tutor?' '+tutor:'')+'! Seu agendamento na Gatecão está confirmado 🐾\n\nPet: '+rec.pet+'\nServiço: '+rec.svc+'\nDia: '+fmtDay(rec.day)+' às '+rec.slot+'\nValor: '+brl(rec.price)+(rec.obs?'\nObs.: '+rec.obs:'')+'\n\nQualquer dúvida, estamos à disposição! 💛';
+  }
+  function openAgDone(rec,cust){
+    var ph=cust?String(cust.phone||'').replace(/\D/g,''):'';var waOk=ph&&(ph.length===10||ph.length===11);
+    var msg=agApptMsg(rec,rec.tutor||(cust&&cust.name)||'');
+    mpBox('<div class="mpcard" style="max-width:360px"><div class="mphd"><b>Agendamento criado ✓</b><button class="ghost" id="mpX">Fechar</button></div><p class="hint" style="margin:0"><b>'+esc(rec.pet)+'</b> · '+esc(rec.svc)+'<br>'+esc(fmtDay(rec.day))+' às '+esc(rec.slot)+' · '+brl(rec.price)+'</p>'+(waOk?'<button class="btn wa" id="agWa" style="margin-top:6px">📱 Enviar agendamento no WhatsApp</button>':'<p class="hint" style="margin:6px 0 0">Cadastre o telefone do cliente para enviar por WhatsApp.</p>')+'<button class="ghost" id="agNo">Fechar</button></div>');
+    var x=$('#mpX');if(x)x.onclick=mpClose;var no=$('#agNo');if(no)no.onclick=mpClose;
+    var w=$('#agWa');if(w)w.onclick=function(){openWaShare(ph,msg)};
+  }
   function mbBanhoHtml(){
     var A=MB.ag||(MB.ag={pet:'',tutor:'',kind:'Cachorro',svc:'',day:todayStr(),slot:'',price:'',obs:'',weight:'',coat:'',breed:'',extras:[]});
     if(!A.extras)A.extras=[];
@@ -5264,7 +5279,9 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       '<div class="two"><label class="fld">Dia<input class="in" type="date" id="mbDay" min="'+todayStr()+'" value="'+esc(A.day)+'"></label><label class="fld">Horário<select class="in" id="mbSlot">'+mbSlotOpts(A.day,A.slot)+'</select></label></div>'+
       '<div class="two"><label class="fld">Valor total (R$)<input class="in" id="mbPrice" inputmode="decimal" value="'+esc(A.price!==''?String(A.price).replace('.',','):'')+'" placeholder="Preço combinado"></label><span></span></div>'+
       '<label class="fld">Observações<input class="in" id="mbObs" value="'+esc(A.obs)+'" placeholder="Ex.: tosa na máquina 2"></label>'+
-      '<button class="primary" id="mbAgSave">Agendar</button></div>';
+      '<button class="primary" id="mbAgSave">Agendar</button>'+
+      '<button class="btn wa" id="mbAgQuote" style="margin-top:8px">💬 Enviar orçamento no WhatsApp</button>'+
+      '<p class="hint" style="margin:6px 0 0">O orçamento envia o serviço e o valor sem reservar horário. Ao agendar, você também pode enviar a confirmação pelo WhatsApp.</p></div>';
     return h;
   }
   function mbSlotOpts(day,sel){
@@ -5288,6 +5305,14 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     $$('[data-mbx]',$('#mbExtras')).forEach(function(c){c.onchange=function(){var id=c.getAttribute('data-mbx');if(c.checked){if(A.extras.indexOf(id)<0)A.extras.push(id)}else{A.extras=A.extras.filter(function(x){return x!==id})}refreshPrice()}});
     $('#mbDay').onchange=function(){grab();A.day=this.value;A.slot='';$('#mbSlot').innerHTML=mbSlotOpts(A.day,'')};
     $('#mbSlot').onchange=function(){A.slot=this.value};
+    var qb=$('#mbAgQuote');if(qb)qb.onclick=function(){
+      grab();var main=byId(D.services,A.svc);
+      if(!main){toast('Escolha o serviço principal para orçar');return}
+      var names=[main.name].concat(effExtras().map(function(id){return byId(D.services,id).name}));
+      var price=num(A.price)||suggest()||mainPrice(main,pet0()).price;
+      var ph=A.cust?A.cust.phone:'';
+      openWaShare(ph,agQuoteMsg(($('#mbPet').value||'').trim(),names,r2(price),A.day,A.slot));
+    };
     $('#mbAgSave').onclick=async function(){
       grab();A.day=$('#mbDay').value;A.slot=$('#mbSlot').value;
       if(!A.pet.trim()){toast('Informe o nome do pet');return}
@@ -5305,7 +5330,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
         if(!okR){this.disabled=false;toast('Esse horário lotou. Escolha outro.');$('#mbSlot').innerHTML=mbSlotOpts(A.day,'');return}
         var ref=X.db.doc('appts/'+uid),cs=await ref.get(),nx=Object.assign({},(cs.exists&&cs.data().a)||{});nx[id]=rec;await ref.set({a:nx});
         if(A.cust&&petN&&!(A.cust.pets||[]).some(function(x){return normTxt(x.n)===normTxt(petN)})){try{var cref=X.db.doc('customers/'+uid),cc=await cref.get();if(cc.exists){var cd=cc.data(),pets=(cd.pets||[]).concat([{n:petN,k:A.kind,w:num(A.weight)||'',coat:A.coat||'',b:($('#mbBreed').value||'').trim()}]);await cref.set(Object.assign({},cd,{pets:pets}))}}catch(w){}}
-        toast('Agendamento criado'+(A.cust?' para '+A.cust.name:''));MB.ag={pet:'',tutor:'',kind:'Cachorro',svc:'',day:todayStr(),slot:'',price:'',obs:'',weight:'',coat:'',breed:'',extras:[],cust:null};renderAdmin();
+        var _cust=A.cust;toast('Agendamento criado'+(A.cust?' para '+A.cust.name:''));MB.ag={pet:'',tutor:'',kind:'Cachorro',svc:'',day:todayStr(),slot:'',price:'',obs:'',weight:'',coat:'',breed:'',extras:[],cust:null};renderAdmin();openAgDone(rec,_cust);
       }catch(e){this.disabled=false;wfail(e)}
     };
   }
@@ -7164,7 +7189,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     D.services.forEach(function(sv){var on=g.done.length?g.done.indexOf(sv.name)>=0:(ap.svc&&String(ap.svc).toLowerCase().indexOf(String(sv.name).toLowerCase())>=0);h+='<label class="gdo"><input type="checkbox" data-gdo="'+esc(sv.name)+'"'+(on?' checked':'')+'><span>'+esc(sv.name)+'</span></label>'});
     h+='</div>';
     h+='<label class="fld">Observações para o cliente<textarea class="in" id="gObs" rows="2" maxlength="400" placeholder="Ex.: pet muito comportado. Recomendamos voltar em 30 dias.">'+esc(g.obs)+'</textarea></label>';
-    h+='<div class="apact"><button class="ghost" id="gSave">Salvar ficha</button><button class="primary" id="gReport">Enviar relatório ao cliente</button></div>';
+    h+='<div class="apact"><button class="ghost" id="gSave">Salvar ficha</button>'+(ph?'<button class="btn wa" id="gAgWa">📅 Enviar agendamento</button>':'')+'<button class="primary" id="gReport">Enviar relatório ao cliente</button></div>';
     if(g.reportSent)h+='<span class="hint" style="text-align:center;display:block">✓ Relatório enviado em '+fmtTs(g.reportSent)+'.</span>';
     $('#overlay').innerHTML=sheetHtml(h,'Ficha de banho');bindClose();bindGroom();
   }
@@ -7176,6 +7201,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     var cf=$('#gCondPhoto',ov);if(cf)cf.onchange=async function(){var fs=[].slice.call(this.files||[]);if(!fs.length)return;gReadInputs();toast('Enviando foto(s)…');for(var i=0;i<fs.length;i++){var id=await gUpload(fs[i]);if(id)GD.g.condPhotos.push(id)}await persistGroom();renderGroom()};
     $$('[data-grm]',ov).forEach(function(b){b.onclick=async function(){gReadInputs();var old=GD.g.photo;GD.g.photo='';await persistGroom();if(old)X.assets.delete(old).catch(function(){});renderGroom()}});
     $$('[data-grmphoto]',ov).forEach(function(b){b.onclick=async function(){gReadInputs();var id=b.getAttribute('data-grmphoto'),i=GD.g.condPhotos.indexOf(id);if(i>=0)GD.g.condPhotos.splice(i,1);await persistGroom();if(id)X.assets.delete(id).catch(function(){});renderGroom()}});
+    var aw=$('#gAgWa',ov);if(aw)aw.onclick=function(){var ph=String((D.customers.filter(function(x){return x.id===GD.uid})[0]||{}).phone||'').replace(/\D/g,'');openWaShare(ph,agApptMsg(GD.ap,GD.ap.tutor||custName(GD.uid)))};
     var sv=$('#gSave',ov);if(sv)sv.onclick=async function(){this.disabled=true;gReadInputs();try{await persistGroom();toast('Ficha salva')}catch(e){wfail(e)}this.disabled=false};
     var rp=$('#gReport',ov);if(rp)rp.onclick=async function(){this.disabled=true;gReadInputs();try{await sendGroomReport()}catch(e){wfail(e)}this.disabled=false};
   }
