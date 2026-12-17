@@ -764,6 +764,24 @@ button.bnmini:hover .hero,button.bnmini:focus-visible .hero{box-shadow:0 0 0 3px
 .gstage button{flex:1;min-width:84px;border:0;border-radius:10px;padding:9px 6px;font-weight:800;font-size:12.5px;cursor:pointer;background:var(--sunk);color:var(--ink)}
 .gstage button.cur{background:var(--brand);color:#fff}
 .gphoto-big{width:100%;max-height:220px;object-fit:cover;border-radius:14px;background:var(--sunk)}
+/* Quadro de pedidos (kanban por etapa) */
+.gcol.o-nv{--gc:#2F6BD8;--gcs:#E7EFFF}
+.gcol.o-cf{--gc:#7A3FD8;--gcs:#F0E8FF}
+.gcol.o-sp{--gc:#C77700;--gcs:#FFF1D6}
+.gcol.o-sa{--gc:#0E8F8F;--gcs:#DBF3F3}
+.gcol.o-en{--gc:#1D7F53;--gcs:#E2F4EA}
+.ocard .oitems{background:var(--sunk);border-radius:10px;padding:6px 8px;font-size:12px;display:flex;flex-direction:column;gap:2px}
+.ocard .oitems .ln{display:flex;justify-content:space-between;gap:8px}
+.ocard .oitems .ln b{font-weight:800}
+.ocard .oaddr{font-size:11.5px;color:var(--muted);line-height:1.3}
+.ocard .oobs{font-size:11.5px;color:var(--accent-d);font-weight:700}
+.ocard .ometa{font-size:11.5px;color:var(--muted)}
+.ocard .ott{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ocard .ott .tot{font-weight:800;font-size:15px;white-space:nowrap}
+.ocard .ofld{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--muted);font-weight:700}
+.ocard .ofld .in{padding:7px 9px;font-size:13px}
+.ocard .orow{display:flex;gap:6px;flex-wrap:wrap}
+.ocard .orow .mini{flex:1}
 .gnav{display:flex;align-items:center;gap:8px;margin:2px 0 2px;flex-wrap:wrap}
 .gnavb{width:38px;height:38px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-size:20px;font-weight:800;color:var(--brand);cursor:pointer;flex:none;line-height:1}
 .gnavd{position:relative;font-family:var(--font-display);font-size:15px;font-weight:600;color:var(--ink);background:var(--sunk);border:1.5px solid var(--line);border-radius:12px;padding:8px 14px;cursor:pointer;text-transform:capitalize}
@@ -6613,51 +6631,66 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     }
   }
   function orderSrcTag(o){return o.manual?'<span class="srctag bal">BALCÃO</span>':'<span class="srctag onl">ONLINE</span>';}
-  function aEntregasHtml(stFilter){
-    var all=allOrders().filter(function(o){return ordStatus(o)!=='Cancelado'&&(o.mode==='Entrega'||o.mode==='Retirada')&&(!stFilter||(o.storeId||onlineStore())===stFilter)});
-    var cut=Date.now()-2*864e5;
-    var B={sep:[],saiu:[],chegou:[]};
-    all.forEach(function(o){var s=ordStatus(o);var b=(s==='Saiu para entrega'||s==='Pronto para retirada')?'saiu':(s==='Entregue'?'chegou':'sep');
-      if(b==='chegou'){var t=(D.status[o.id]&&D.status[o.id].ts)||o.ts;if(t<cut)return}
-      B[b].push(o);});
-    var cols=[['sep','📦 Separados / a separar'],['saiu','🚚 Saíram / prontos'],['chegou','✅ Chegaram / entregues (48h)']];
-    var total=B.sep.length+B.saiu.length+B.chegou.length;
-    if(!total)return '<div class="empty-card"><h2>Nenhuma entrega</h2><p class="muted">Pedidos de entrega e retirada — do balcão e do app — aparecem aqui conforme forem criados.</p></div>';
-    var h='<p class="hint">Acompanhe os pedidos por etapa. Cada card mostra se é do <b>balcão</b> ou <b>online</b> (site e app). Toque no botão para avançar a etapa.</p>';
-    cols.forEach(function(c){var L=B[c[0]];
-      h+='<div class="sec" style="margin-top:14px"><h2 style="font-size:19px">'+c[1]+'</h2><span>'+L.length+'</span></div>';
-      if(!L.length){h+='<div class="empty-card"><p class="muted" style="margin:0">Nada nesta etapa.</p></div>';return}
-      L.forEach(function(o){h+=entregaCard(o)});
-    });
+  function ordStageKey(s){
+    if(s==='Entregue')return 'en';
+    if(s==='Saiu para entrega'||s==='Pronto para retirada')return 'sa';
+    if(s==='Em separação')return 'sp';
+    if(s==='Confirmado')return 'cf';
+    return 'nv';
+  }
+  function ordNext(o,s){
+    var deliv=o.mode==='Entrega',pickup=o.mode==='Retirada';
+    if(s==='Novo')return ['Confirmado','✅ Confirmar'];
+    if(s==='Confirmado')return ['Em separação','📦 Separar'];
+    if(s==='Em separação')return deliv?['Saiu para entrega','🚚 Saiu p/ entrega']:pickup?['Pronto para retirada','📦 Pronto p/ retirada']:['Entregue','✅ Concluir'];
+    if(s==='Saiu para entrega')return ['Entregue','✅ Entregue'];
+    if(s==='Pronto para retirada')return ['Entregue','✅ Retirado'];
+    return null;
+  }
+  function ordBoardCard(o){
+    var s=ordStatus(o),a=o.addr,deliv=o.mode==='Entrega',done=s==='Entregue';
+    var sid=o.storeId||onlineStore(),multi=stores().length>1,did=esc(o.uid)+'|'+esc(o.id);
+    var qtd=(o.items||[]).reduce(function(x,i){return x+num(i.q)},0),nx=ordNext(o,s);
+    var its=(o.items||[]);
+    var h='<div class="gcard ocard o-'+ordStageKey(s)+'">';
+    h+='<div class="rowtight" style="gap:5px;justify-content:flex-start;flex-wrap:wrap">'+orderSrcTag(o)+(multi?'<span class="srctag loja">'+esc(storeName(sid))+'</span>':'')+(o.payState==='pendente'&&!o.paid?'<span class="st bad">Aguard. pgto</span>':'')+'</div>';
+    h+='<div class="ott"><span class="nm">'+esc(o.name||'Cliente')+'</span><span class="tot">'+brl(o.total)+'</span></div>';
+    h+='<div class="ometa">#'+esc(String(o.id).slice(-5))+' · '+esc(o.mode||'')+' · '+esc(o.pay||'')+' · '+fmtTs(o.ts)+'</div>';
+    h+='<div class="oitems">'+its.slice(0,6).map(function(i){return '<div class="ln"><span><b>'+num(i.q)+'x</b> '+esc(i.n)+'</span></div>'}).join('')+(its.length>6?'<div class="ln" style="color:var(--muted)">+'+(its.length-6)+' outro(s)</div>':'')+'<div class="ln" style="border-top:1px dashed var(--line);margin-top:3px;padding-top:3px"><span>'+qtd+' item'+(qtd===1?'':'s')+'</span><b>'+brl(o.total)+'</b></div></div>';
+    if(a&&a.addr)h+='<div class="oaddr">📍 '+esc(a.addr)+(a.bairro?', '+esc(a.bairro):'')+(a.comp?' ('+esc(a.comp)+')':'')+(a.ref?' · Ref.: '+esc(a.ref):'')+(a.phone?'<br>☎ '+esc(fmtPhone(a.phone)):'')+'</div>';
+    if(a&&a.obs)h+='<div class="oobs">📝 '+esc(a.obs)+'</div>';
+    if(done){
+      h+='<div class="ometa">✅ Finalizado</div>';
+      h+='<button class="mini" data-act="printOrd" data-id="'+did+'">🖨️ Separação</button>';
+      h+='<label class="ofld">Mover para<select class="in" data-chg="ordSt" data-id="'+did+'">'+opts(ORDER_ST,s)+'</select></label>';
+    }else{
+      if(nx)h+='<button class="gnext" data-act="delAdv" data-id="'+did+'|'+esc(nx[0])+'">'+esc(nx[1])+' →</button>';
+      if(deliv&&multi)h+='<label class="ofld">Sai da loja<select class="in" data-chg="ordStore" data-id="'+did+'">'+stores().map(function(st){return '<option value="'+esc(st.id)+'"'+(st.id===sid?' selected':'')+'>'+esc(st.name)+'</option>'}).join('')+'</select></label>';
+      h+='<label class="ofld">Mover para<select class="in" data-chg="ordSt" data-id="'+did+'">'+opts(ORDER_ST,s)+'</select></label>';
+      h+='<div class="orow"><button class="mini" data-act="printOrd" data-id="'+did+'">🖨️ Separação</button></div>';
+    }
+    h+='</div>';
     return h;
   }
-  function entregaCard(o){
-    var s=ordStatus(o),a=o.addr,deliv=o.mode==='Entrega',done=s==='Entregue';
-    var nx=(s==='Saiu para entrega'||s==='Pronto para retirada')?'Entregue':(deliv?'Saiu para entrega':'Pronto para retirada');
-    var nxLabel=(nx==='Entregue')?(deliv?'✅ Marcar entregue':'✅ Marcar retirado'):(deliv?'🚚 Saiu para entrega':'📦 Pronto para retirada');
-    var qtd=(o.items||[]).reduce(function(x,i){return x+num(i.q)},0);
-    var sid=o.storeId||onlineStore(),multi=stores().length>1,did=esc(o.uid)+'|'+esc(o.id);
-    var h='<div class="acard ord delrow'+(done?' off':'')+'">';
-    h+='<div class="delinfo">';
-    h+='<div class="rowtight" style="gap:6px;justify-content:flex-start;flex-wrap:wrap">'+orderSrcTag(o)+'<span class="st '+stClass(s)+'">'+esc(s)+'</span>'+(multi?'<span class="srctag loja">'+esc(storeName(sid))+'</span>':'')+'</div>';
-    h+='<div class="rowtight" style="justify-content:flex-start;gap:10px"><b style="font-size:16px">'+esc(o.name||'Cliente')+' · #'+esc(String(o.id).slice(-5))+'</b><b>'+brl(o.total)+'</b></div>';
-    h+='<div class="muted">'+qtd+' item'+(qtd===1?'':'s')+' · '+esc(o.mode||'')+' · '+esc(o.pay||'')+' · '+fmtTs(o.ts)+'</div>';
-    if(a&&a.addr)h+='<div class="muted">📍 '+esc(a.addr)+(a.bairro?', '+esc(a.bairro):'')+(a.comp?' ('+esc(a.comp)+')':'')+(a.ref?' · Ref.: '+esc(a.ref):'')+(a.phone?' · '+esc(fmtPhone(a.phone)):'')+'</div>';
-    if(a&&a.obs)h+='<div class="muted" style="color:var(--accent-d)">📝 Obs. entrega: '+esc(a.obs)+'</div>';
+  function ordBoard(list,emptyMsg){
+    var cut=Date.now()-2*864e5;
+    var B={nv:[],cf:[],sp:[],sa:[],en:[]};
+    list.forEach(function(o){var s=ordStatus(o);if(s==='Cancelado')return;var k=ordStageKey(s);
+      if(k==='en'){var t=(D.status[o.id]&&D.status[o.id].ts)||o.ts;if(t<cut)return}
+      B[k].push(o);});
+    Object.keys(B).forEach(function(k){B[k].sort(function(a,b){return k==='en'?(b.ts-a.ts):(a.ts-b.ts)})});
+    var total=B.nv.length+B.cf.length+B.sp.length+B.sa.length+B.en.length;
+    if(!total)return emptyMsg;
+    var cols=[['nv','🆕 Novos'],['cf','✅ Confirmados'],['sp','📦 Em separação'],['sa','🚚 Saiu / pronto'],['en','🏁 Concluídos']];
+    var h='<p class="hint">Cada coluna é uma etapa. Toque em <b>→</b> no card para avançar, ou use <b>Mover para</b> para corrigir/cancelar. Arraste para o lado para ver todas as colunas.</p>';
+    h+='<div class="gboard">';
+    cols.forEach(function(c){var L=B[c[0]];h+='<div class="gcol o-'+c[0]+'"><h3>'+c[1]+'<span class="cnt">'+L.length+'</span></h3>';if(!L.length)h+='<div class="gempty">—</div>';L.forEach(function(o){h+=ordBoardCard(o)});h+='</div>';});
     h+='</div>';
-    h+='<div class="delctl">';
-    if(done){
-      h+='<span class="st ok" style="align-self:flex-start">✅ Entregue</span>'+
-        '<span class="small muted">Entrega finalizada — não pode mais ser editada.</span>'+
-        '<button class="mini" data-act="printOrd" data-id="'+did+'">🖨️ Separação</button>';
-    }else{
-      if(multi)h+='<label class="fld"><span class="muted">Sai da loja</span><select class="in" data-chg="ordStore" data-id="'+did+'">'+stores().map(function(st){return '<option value="'+esc(st.id)+'"'+(st.id===sid?' selected':'')+'>'+esc(st.name)+'</option>'}).join('')+'</select></label>';
-      h+='<label class="fld"><span class="muted">Situação (editável)</span><select class="in" data-chg="ordSt" data-id="'+did+'">'+opts(ORDER_ST,s)+'</select></label>';
-      h+='<button class="btn" data-act="delAdv" data-id="'+did+'|'+esc(nx)+'">'+nxLabel+'</button>';
-      h+='<div class="rowtight" style="gap:6px;justify-content:flex-start;flex-wrap:wrap"><button class="mini" data-act="printOrd" data-id="'+did+'">🖨️ Separação</button><button class="mini danger" data-act="delCancel" data-id="'+did+'">Cancelar</button></div>';
-    }
-    h+='</div></div>';
     return h;
+  }
+  function aEntregasHtml(stFilter){
+    var all=allOrders().filter(function(o){return (o.mode==='Entrega'||o.mode==='Retirada')&&(!stFilter||(o.storeId||onlineStore())===stFilter)});
+    return ordBoard(all,'<div class="empty-card"><h2>Nenhuma entrega</h2><p class="muted">Pedidos de entrega e retirada — do balcão e do app — aparecem aqui conforme forem criados.</p></div>');
   }
   function quoteWa(q){
     var ph=q.cust&&q.cust.phone?String(q.cust.phone).replace(/\D/g,''):'';
@@ -6734,17 +6767,11 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     if(seg==='rec'){m.innerHTML=h+aRecHtml();return}
     if(seg==='pedidos'){
       var list=allOrders().filter(function(o){return o.mode!=='Entrega'&&o.mode!=='Retirada'});
-      if(!list.length)h+='<div class="empty-card"><h2>Nenhum pedido aqui</h2><p class="muted">Pedidos de <b>entrega</b> e <b>retirada</b> ficam na aba <b>Entregas</b>. Esta lista mostra os demais pedidos.</p></div>';
-      list.forEach(function(o){
-        var st=ordStatus(o),applied=D.status[o.id]&&D.status[o.id].stockApplied;
-        h+='<div class="acard ord"><div class="rowtight"><b>'+esc(o.name)+' · #'+esc(String(o.id).slice(-5))+'</b><span class="st '+stClass(st)+'">'+esc(st)+'</span>'+(o.payState==='pendente'&&!o.paid?'<span class="st bad">Aguardando pagamento</span>':o.paid?'<span class="st ok">Pago</span>':'')+'</div>'+
-          '<div class="items">'+o.items.map(function(i){return '<div class="rowtight"><span>'+i.q+' x '+esc(i.n)+'</span><span>'+brl(itemTotal(i))+'</span></div>'}).join('')+'</div>'+
-          (o.addr?'<div class="muted">Entregar em: '+esc(o.addr.addr)+', '+esc(o.addr.bairro)+(o.addr.comp?' · '+esc(o.addr.comp):'')+(o.addr.ref?' · Ref.: '+esc(o.addr.ref):'')+(o.addr.phone?' · '+esc(fmtPhone(o.addr.phone)):'')+'</div>':'')+(o.coupon?'<span class="muted">Cupom '+esc(o.coupon.code)+(o.coupon.off?': - '+brl(o.coupon.off):'')+(o.coupon.ship?' (frete grátis)':'')+'</span>':'')+'<div class="rowtight"><span class="muted">'+fmtTs(o.ts)+' · '+esc(o.mode)+' · '+esc(o.pay)+'</span><b>'+brl(o.total)+'</b></div>'+
-          '<div class="rowtight"><button class="mini" data-act="printOrd" data-id="'+esc(o.uid)+'|'+esc(o.id)+'">🖨️ Imprimir separação</button></div>'+
-          '<label class="fld">Situação<select class="in" data-chg="ordSt" data-id="'+esc(o.uid)+'|'+esc(o.id)+'">'+opts(ORDER_ST,st)+'</select></label>'+
-          (applied?'<span class="hint">Estoque já descontado deste pedido.</span>':'<span class="hint">Ao confirmar, o estoque dos produtos é descontado.</span>')+'</div>';
-      });
-    }else{
+      h+=ordBoard(list,'<div class="empty-card"><h2>Nenhum pedido aqui</h2><p class="muted">Pedidos de <b>entrega</b> e <b>retirada</b> ficam na aba <b>Entregas</b>. Esta lista mostra os demais pedidos (balcão).</p></div>');
+      m.innerHTML=h;return;
+    }
+    if(seg!=='agenda'){m.innerHTML=h;return}
+    {
       var aps=allAppts(),t0=todayStr(),tm=new Date();tm.setDate(tm.getDate()+1);var t1=iso(tm);
       var f=state.adm.agf||'hoje';
       var F=[['hoje','Hoje'],['amanha','Amanhã'],['prox','Próximos'],['ant','Anteriores'],['canc','Cancelados']];
