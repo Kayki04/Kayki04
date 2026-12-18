@@ -4796,7 +4796,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     admEl.innerHTML=h;
     var _lo2=$('#aLogout');if(_lo2)_lo2.onclick=staffLogout;
     var _bk=$('#aBack');if(_bk)_bk.onclick=function(){go('loja')};
-    var _cx=$('#aCaixa');if(_cx)_cx.onclick=function(){MB.fromCaixa=true;state.adm.tab='balcao';MB.tab='venda';window.scrollTo(0,0);renderAdmin()};
+    var _cx=$('#aCaixa');if(_cx)_cx.onclick=function(){go('caixa')};
     var _bl=$('#aBell');if(_bl)_bl.onclick=openAdmAlerts;
     $$('[data-agrp]',admEl).forEach(function(b){b.onclick=function(){var id=b.getAttribute('data-agrp');var G=AGROUPS.filter(function(x){return x[0]===id})[0];if(G){state.adm.tab=G[2][0];window.scrollTo(0,0);renderAdmin()}}});
     $$('[data-atab]',admEl).forEach(function(b){b.onclick=function(){state.adm.tab=b.getAttribute('data-atab');window.scrollTo(0,0);renderAdmin()}});
