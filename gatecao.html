@@ -2563,7 +2563,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     clock:'<circle cx="24" cy="24" r="16"/><path d="M24 15v9l6 4"/>',
     globe:'<circle cx="24" cy="24" r="16"/><path d="M8 24h32M24 8c5.5 5 5.5 27 0 32M24 8c-5.5 5-5.5 27 0 32"/>',
     edit:'<path d="M33 9l6 6M9 39l2.5-8.5L32.5 9l6 6L17.5 36.5z"/>',
-    dots:'<circle cx="24" cy="11" r="2.4"/><circle cx="24" cy="24" r="2.4"/><circle cx="24" cy="37" r="2.4"/>'
+    dots:'<circle cx="24" cy="11" r="2.4"/><circle cx="24" cy="24" r="2.4"/><circle cx="24" cy="37" r="2.4"/>',
+    home:'<path d="M9 23 24 10l15 13"/><path d="M13 21v16h22V21"/><path d="M20 37V27h8v10"/>'
   };
   function svg(name,cls){return '<svg class="'+(cls||'')+'" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICONS[name]+'</svg>'}
   var HERO_ART='<svg class="art" viewBox="0 0 160 160" aria-hidden="true"><circle cx="86" cy="92" r="60" fill="#fff" opacity=".28"/><path d="M34 40l26 20a52 52 0 0148 0l26-20v60a50 50 0 01-100 0z" fill="#fff"/><path d="M34 40l14 11v18l-14-4zM134 40l-14 11v18l14-4z" fill="#FFB866"/><circle cx="62" cy="96" r="7" fill="#0B2A5B"/><circle cx="106" cy="96" r="7" fill="#0B2A5B"/><circle cx="64" cy="94" r="2" fill="#fff"/><circle cx="108" cy="94" r="2" fill="#fff"/><path d="M76 112h16l-8 9z" fill="#FF7A00"/><path d="M84 121q-8 9-18 5M84 121q8 9 18 5" stroke="#0B2A5B" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
@@ -2585,7 +2586,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   function fmtTs(ts){return new Date(ts).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}
   function toast(t){var el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){el.hidden=true},2800)}
 
-  var CATS=[['Todos','all'],['Cães','paw'],['Gatos','cat'],['Rações','bag'],['Petiscos','bone'],['Antiparasitários','shield'],['Farmácia','pill'],['Higiene','drop'],['Brinquedos','ball'],['Acessórios','tag']];
+  var CATS=[['Todos','all'],['Cães','paw'],['Gatos','cat'],['Rações','bag'],['Petiscos','bone'],['Antiparasitários','shield'],['Farmácia','pill'],['Higiene','drop'],['Brinquedos','ball'],['Acessórios','tag'],['Casa e Jardim','home']];
   var VERM_RE=/vermifug|verm[íi]fugo|endogard|drontal|\bendal\b|helmex|praziquantel|pamoato|febendazol|fembendazol|milbem|\bvermic|vermivet|\bcanex\b|giardicid|panacur|prazitel|endoshield|vermplex|vermpet|nemato|anti-?helmint|helmint/i;
   function normProdCats(p){
     var orig=(p.t||[]).slice();
@@ -3229,8 +3230,8 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       (ri?'<div class="recnote">Recompra: '+brl(ri.price)+'</div>':'')+
       '</div></article>';
   }
-  var HOME_CATS=['Rações','Antiparasitários','Petiscos','Higiene','Farmácia','Brinquedos','Acessórios'];
-  var CAT_ICON={'Rações':'bag','Antiparasitários':'shield','Petiscos':'bone','Higiene':'drop','Farmácia':'pill','Brinquedos':'ball','Acessórios':'tag'};
+  var HOME_CATS=['Rações','Antiparasitários','Petiscos','Higiene','Farmácia','Brinquedos','Acessórios','Casa e Jardim'];
+  var CAT_ICON={'Rações':'bag','Antiparasitários':'shield','Petiscos':'bone','Higiene':'drop','Farmácia':'pill','Brinquedos':'ball','Acessórios':'tag','Casa e Jardim':'home'};
   function homeCats(){var c=D.settings&&D.settings.homeCats;return (Array.isArray(c)&&c.length)?c.filter(function(x){return x&&x.name&&!x.off}).map(function(x){return x.name}):HOME_CATS.slice()}
   function catList(){return [['Todos','all'],['Cães','paw'],['Gatos','cat']].concat(homeCats().map(function(n){return [n,CAT_ICON[n]||'tag']}))}
   function homeRows(list){
