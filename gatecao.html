@@ -39,6 +39,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .cat .ci{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--accent-d)}
 .cat .ci svg{width:24px;height:24px;stroke-width:4.6}
 .cat[aria-pressed="true"] .ci{background:var(--accent);color:#fff}
+.catsep{flex:none;width:1.5px;align-self:center;height:34px;background:var(--line);border-radius:2px;margin:0 6px}
 .hero{position:relative;overflow:hidden;margin-block:10px 14px;border-radius:20px;background:linear-gradient(135deg,#FF7A00,#FFA23A);color:var(--brand);padding:16px 118px 16px 18px;min-height:128px;display:grid;align-content:center;gap:6px}
 .hero .tag{justify-self:start;background:#fff;color:var(--accent-d);font-weight:800;font-size:12px;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:4px 10px}
 .hero h2{font-size:20px;line-height:1.08}
@@ -2564,7 +2565,10 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     globe:'<circle cx="24" cy="24" r="16"/><path d="M8 24h32M24 8c5.5 5 5.5 27 0 32M24 8c-5.5 5-5.5 27 0 32"/>',
     edit:'<path d="M33 9l6 6M9 39l2.5-8.5L32.5 9l6 6L17.5 36.5z"/>',
     dots:'<circle cx="24" cy="11" r="2.4"/><circle cx="24" cy="24" r="2.4"/><circle cx="24" cy="37" r="2.4"/>',
-    home:'<path d="M9 23 24 10l15 13"/><path d="M13 21v16h22V21"/><path d="M20 37V27h8v10"/>'
+    home:'<path d="M9 23 24 10l15 13"/><path d="M13 21v16h22V21"/><path d="M20 37V27h8v10"/>',
+    bird:'<path d="M9 31c10 0 16-6 16-14a5 5 0 0110 0c0 2 1 3 3 3h4l-6 6h-3c0 7-6 12-13 12-5 0-9-3-11-7z"/><circle cx="31" cy="17.5" r="1.7" fill="currentColor" stroke="none"/>',
+    fish:'<path d="M7 24c6-9 21-9 28 0-7 9-22 9-28 0z"/><path d="M35 24l6-5v10z"/><circle cx="15" cy="21" r="1.7" fill="currentColor" stroke="none"/>',
+    reptile:'<path d="M11 28a13 8 0 0126 0z"/><path d="M37 25c3-1 3 3 0 2"/><path d="M15 28l-1 4M22 29v4M27 29v4M33 28l1 4"/>'
   };
   function svg(name,cls){return '<svg class="'+(cls||'')+'" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICONS[name]+'</svg>'}
   var HERO_ART='<svg class="art" viewBox="0 0 160 160" aria-hidden="true"><circle cx="86" cy="92" r="60" fill="#fff" opacity=".28"/><path d="M34 40l26 20a52 52 0 0148 0l26-20v60a50 50 0 01-100 0z" fill="#fff"/><path d="M34 40l14 11v18l-14-4zM134 40l-14 11v18l14-4z" fill="#FFB866"/><circle cx="62" cy="96" r="7" fill="#0B2A5B"/><circle cx="106" cy="96" r="7" fill="#0B2A5B"/><circle cx="64" cy="94" r="2" fill="#fff"/><circle cx="108" cy="94" r="2" fill="#fff"/><path d="M76 112h16l-8 9z" fill="#FF7A00"/><path d="M84 121q-8 9-18 5M84 121q8 9 18 5" stroke="#0B2A5B" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
@@ -2586,7 +2590,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
   function fmtTs(ts){return new Date(ts).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}
   function toast(t){var el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){el.hidden=true},2800)}
 
-  var CATS=[['Todos','all'],['Cães','paw'],['Gatos','cat'],['Rações','bag'],['Petiscos','bone'],['Antiparasitários','shield'],['Farmácia','pill'],['Higiene','drop'],['Brinquedos','ball'],['Acessórios','tag'],['Casa e Jardim','home']];
+  var CATS=[['Todos','all'],['Pássaros','bird'],['Cães','paw'],['Gatos','cat'],['Peixes','fish'],['Répteis','reptile'],['Rações','bag'],['Medicamentos','pill'],['Higiene','drop'],['Casa e Jardim','home'],['Petiscos','bone'],['Brinquedos','ball'],['Acessórios','tag']];
   var VERM_RE=/vermifug|verm[íi]fugo|endogard|drontal|\bendal\b|helmex|praziquantel|pamoato|febendazol|fembendazol|milbem|\bvermic|vermivet|\bcanex\b|giardicid|panacur|prazitel|endoshield|vermplex|vermpet|nemato|anti-?helmint|helmint/i;
   function normProdCats(p){
     var orig=(p.t||[]).slice();
@@ -2768,11 +2772,14 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     var el=$('#cats'),sl=el.scrollLeft;el.innerHTML='';
     var act=D.products.filter(function(p){return p.active!==false});
     catList().forEach(function(c){
-      if(c[0]!=='Todos'&&c[0]!==state.cat&&D.ready.products&&!act.some(function(p){return (p.t||[]).indexOf(c[0])>-1}))return;
+      if(c[0]==='__sep__'){var sp=document.createElement('span');sp.className='catsep';el.appendChild(sp);return}
+      if(c[0]!=='Todos'&&c[0]!==state.cat&&D.ready.products&&!act.some(function(p){return pInCat(p,c[0])}))return;
       var b=document.createElement('button');b.className='cat';b.setAttribute('aria-pressed',state.cat===c[0]);
       b.innerHTML='<span class="ci">'+svg(c[1])+'</span><span>'+c[0]+'</span>';
       b.onclick=function(){state.cat=c[0];state.showAll=false;renderCats();renderShop()};el.appendChild(b);
     });
+    var _lc=el.lastElementChild;if(_lc&&_lc.className==='catsep')el.removeChild(_lc);
+    var _fc=el.firstElementChild;if(_fc&&_fc.className==='catsep')el.removeChild(_fc);
     el.scrollLeft=sl;
   }
 
@@ -3081,7 +3088,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     if(state.fCat!==state.cat){state.fCat=state.cat;state.f={}}
     var q=state.q.trim(),qs=q?searchScores(q):null;
     var all=D.products.filter(function(p){return p.active!==false});
-    var base=all.filter(function(p){return (state.cat==='Todos'||(p.t||[]).indexOf(state.cat)>-1)&&(!q||(qs&&qs.s[p.id]>0))});
+    var base=all.filter(function(p){return (state.cat==='Todos'||pInCat(p,state.cat))&&(!q||(qs&&qs.s[p.id]>0))});
     var nF=fCount();
     var pref=qs?function(g,l){var d=varDefault(g),ds=l.indexOf(d)>-1?(qs.s[d.id]||0):-1,best=null,bs=-1;g.items.forEach(function(it){var v=qs.s[it.p.id]||0;if(v>bs&&l.indexOf(it.p)>-1){bs=v;best=it.p}});return ds>=bs-1e-6?d:best}:null;
     var list=sortList(collapse(base.filter(function(p){return fMatch(p,state.f)}),pref),qs);
@@ -3230,10 +3237,14 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
       (ri?'<div class="recnote">Recompra: '+brl(ri.price)+'</div>':'')+
       '</div></article>';
   }
-  var HOME_CATS=['Rações','Antiparasitários','Petiscos','Higiene','Farmácia','Brinquedos','Acessórios','Casa e Jardim'];
-  var CAT_ICON={'Rações':'bag','Antiparasitários':'shield','Petiscos':'bone','Higiene':'drop','Farmácia':'pill','Brinquedos':'ball','Acessórios':'tag','Casa e Jardim':'home'};
+  var HOME_CATS=['Rações','Medicamentos','Higiene','Casa e Jardim','Petiscos','Brinquedos','Acessórios'];
+  var CAT_ICON={'Rações':'bag','Antiparasitários':'shield','Petiscos':'bone','Higiene':'drop','Farmácia':'pill','Medicamentos':'pill','Brinquedos':'ball','Acessórios':'tag','Casa e Jardim':'home'};
+  var CAT_ALIAS={'Medicamentos':['Medicamentos','Farmácia','Antiparasitários']};
+  function pInCat(p,c){var t=(p&&p.t)||[],al=CAT_ALIAS[c]||[c];for(var i=0;i<al.length;i++)if(t.indexOf(al[i])>-1)return true;return false}
+  function catChecked(p,c){var t=(p&&p.t)||[];if(t.indexOf(c)>-1)return true;if(c==='Medicamentos')return t.indexOf('Farmácia')>-1||t.indexOf('Antiparasitários')>-1;return false}
+  var SPECIES=[['Pássaros','bird'],['Cães','paw'],['Gatos','cat'],['Peixes','fish'],['Répteis','reptile']];
   function homeCats(){var c=D.settings&&D.settings.homeCats;return (Array.isArray(c)&&c.length)?c.filter(function(x){return x&&x.name&&!x.off}).map(function(x){return x.name}):HOME_CATS.slice()}
-  function catList(){return [['Todos','all'],['Cães','paw'],['Gatos','cat']].concat(homeCats().map(function(n){return [n,CAT_ICON[n]||'tag']}))}
+  function catList(){return [['Todos','all']].concat(SPECIES).concat([['__sep__','sep']]).concat(homeCats().map(function(n){return [n,CAT_ICON[n]||'tag']}))}
   function homeRows(list){
     var used={},h='',rows=0,PER=10;
     function score(p){var pr=priced(p);return (p.img?100:0)+(pr.off?50:0)+(p.badge?20:0)+(stockOf(p)>0?10:0)}
@@ -5556,7 +5567,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     h+='<label class="fld">Nome<input class="in" id="pn" value="'+esc(p.name)+'" placeholder="Ex.: Ração Premium Gatos"></label>';
     h+='<label class="fld">Código (EAN ou SKU)<div style="position:relative"><input class="in" id="pcode" value="'+esc(p.code||'')+'" placeholder="Ex.: 7891000100103" inputmode="numeric" style="padding-right:46px"><button id="pscan" class="scanbtn" type="button" aria-label="Ler código de barras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/><path d="M6 8v8M9.5 8v8M13 8v8M18 8v8" stroke-width="1.6"/></svg></button></div></label>';
     h+='<label class="fld">Descrição curta<input class="in" id="pd" value="'+esc(p.desc||'')+'" placeholder="Ex.: Frango e arroz, 1 kg"></label>';
-    h+='<div class="fld"><span>Categorias</span><div class="checks">'+CATS.slice(1).map(function(c){return '<label><input type="checkbox" value="'+c[0]+'"'+((p.t||[]).indexOf(c[0])>-1?' checked':'')+'>'+c[0]+'</label>'}).join('')+'</div></div>';
+    h+='<div class="fld"><span>Categorias</span><div class="checks">'+CATS.slice(1).map(function(c){return '<label><input type="checkbox" value="'+c[0]+'"'+(catChecked(p,c[0])?' checked':'')+'>'+c[0]+'</label>'}).join('')+'</div></div>';
     if(stores().length>1){
       h+='<label class="fld">Preço base (R$)<input class="in" id="pp" inputmode="decimal" value="'+esc(p.price===''?'':String(p.price).replace('.',','))+'" placeholder="0,00"></label>';
       h+='<div class="fld"><span>Estoque por loja</span><div class="pstores">'+stores().map(function(s){return '<label class="fld" style="margin:0"><small class="muted">'+esc(s.name)+'</small><input class="in" data-pstore="'+esc(s.id)+'" inputmode="numeric" value="'+esc(String(stockIn(p,s.id)))+'"></label>'}).join('')+'</div></div>';
@@ -5938,7 +5949,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0;width:100%}
     if((v=g('rxpet'))!==undefined)RXD.petName=v;if((v=g('rxpk'))!==undefined)RXD.petKind=v;if((v=g('rxobs'))!==undefined)RXD.obs=v;
     if((v=g('rxbreed'))!==undefined)RXD.petBreed=v;if((v=g('rxweight'))!==undefined)RXD.petWeight=v;
     if((v=g('rxcn'))!==undefined)RXD.clientName=v;if((v=g('rxcp'))!==undefined)RXD.clientPhone=v;if((v=g('rxq'))!==undefined)RXD.q=v;}
-  var RX_CATS=['Rações','Petiscos','Antiparasitários','Farmácia','Higiene','Brinquedos','Acessórios'];
+  var RX_CATS=['Rações','Petiscos','Medicamentos','Higiene','Brinquedos','Acessórios'];
   function vetPartnerCard(){
     var w=X.uid?wal(X.uid):{points:0,cash:0};
     if(partnerType(D.partner)==='cvet'){
